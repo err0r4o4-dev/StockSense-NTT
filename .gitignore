@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*.local
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.pyc
+*.exe
+*.log
+cdk.out/
+test-results/
+playwright-report/
+.local/
+data/synthetic/generated/

@@ -1,0 +1,41 @@
+-- Run with psql variables, for example: psql -v runtime_password='...' -v migration_role='stocksense' -f runtime-role.sql
+\if :{?runtime_password}
+\else
+\quit 1
+\endif
+\if :{?migration_role}
+\else
+\set migration_role stocksense
+\endif
+
+DO $$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'stocksense_runtime') THEN
+  CREATE ROLE stocksense_runtime NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS LOGIN;
+ END IF;
+END $$;
+
+ALTER ROLE stocksense_runtime NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS LOGIN PASSWORD :'runtime_password';
+GRANT USAGE ON SCHEMA public TO stocksense_runtime;
+
+-- Bootstrap identity tables intentionally remain outside forced tenant RLS.
+GRANT SELECT, INSERT ON organizations TO stocksense_runtime;
+GRANT SELECT, INSERT ON users TO stocksense_runtime;
+GRANT SELECT, INSERT, UPDATE ON memberships TO stocksense_runtime;
+GRANT SELECT, INSERT ON organization_creation_requests TO stocksense_runtime;
+
+GRANT SELECT, INSERT, UPDATE ON branches, locations, products, suppliers, supplier_products,
+ inventory_balances, import_jobs, sales_records, forecast_runs, approval_policies, purchase_orders,
+ purchase_order_items, transfer_orders, transfer_order_items, goods_receipts,
+ simulations, idempotency_records, stock_counts, stock_count_items, transfer_policies, replenishment_tasks, replenishment_items,
+ product_categories, product_barcodes, product_units TO stocksense_runtime;
+GRANT DELETE ON purchase_order_items TO stocksense_runtime;
+-- The inventory ledger is append-only even if an application query is compromised.
+GRANT SELECT, INSERT ON inventory_movements, approval_decisions, audit_events, outbox_events TO stocksense_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON auth_sessions TO stocksense_runtime;
+
+ALTER DEFAULT PRIVILEGES FOR ROLE :"migration_role" IN SCHEMA public
+ REVOKE ALL ON TABLES FROM stocksense_runtime;
+ALTER DEFAULT PRIVILEGES FOR ROLE :"migration_role" IN SCHEMA public
+ GRANT USAGE, SELECT ON SEQUENCES TO stocksense_runtime;
+REVOKE UPDATE, DELETE ON inventory_movements, approval_decisions, audit_events, outbox_events FROM stocksense_runtime;

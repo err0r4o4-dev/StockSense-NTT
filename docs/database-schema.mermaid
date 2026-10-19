@@ -1,0 +1,58 @@
+erDiagram
+  ORGANIZATIONS ||--o{ MEMBERSHIPS : has
+  USERS ||--o{ MEMBERSHIPS : holds
+  ORGANIZATIONS ||--o{ BRANCHES : contains
+  BRANCHES ||--o{ LOCATIONS : contains
+  ORGANIZATIONS ||--o{ PRODUCTS : contains
+  ORGANIZATIONS ||--o{ PRODUCT_CATEGORIES : contains
+  PRODUCT_CATEGORIES ||--o{ PRODUCTS : categorizes
+  PRODUCTS ||--o{ PRODUCT_BARCODES : identifies
+  PRODUCTS ||--o{ PRODUCT_UNITS : converts
+  ORGANIZATIONS ||--o{ SUPPLIERS : contains
+  SUPPLIERS ||--o{ SUPPLIER_PRODUCTS : offers
+  PRODUCTS ||--o{ SUPPLIER_PRODUCTS : maps
+  LOCATIONS ||--o{ INVENTORY_BALANCES : stores
+  PRODUCTS ||--o{ INVENTORY_BALANCES : balances
+  INVENTORY_BALANCES ||--o{ INVENTORY_MOVEMENTS : records
+  LOCATIONS ||--o{ STOCK_COUNTS : counted_at
+  STOCK_COUNTS ||--o{ STOCK_COUNT_ITEMS : contains
+  PRODUCTS ||--o{ STOCK_COUNT_ITEMS : counted
+  IMPORT_JOBS ||--o{ SALES_RECORDS : imports
+  BRANCHES ||--o{ SALES_RECORDS : sells
+  PRODUCTS ||--o{ SALES_RECORDS : sells
+  BRANCHES ||--o{ FORECAST_RUNS : forecasts
+  PRODUCTS ||--o{ FORECAST_RUNS : forecasts
+  SUPPLIERS ||--o{ PURCHASE_ORDERS : supplies
+  LOCATIONS ||--o{ PURCHASE_ORDERS : receives
+  PURCHASE_ORDERS ||--o{ PURCHASE_ORDER_ITEMS : contains
+  PRODUCTS ||--o{ PURCHASE_ORDER_ITEMS : orders
+  BRANCHES ||--o{ APPROVAL_POLICIES : scopes
+  APPROVAL_POLICIES ||--o{ PURCHASE_ORDERS : selected_by
+  PURCHASE_ORDERS ||--o{ APPROVAL_DECISIONS : records
+  LOCATIONS ||--o{ TRANSFER_ORDERS : source
+  LOCATIONS ||--o{ TRANSFER_ORDERS : destination
+  TRANSFER_ORDERS ||--o{ TRANSFER_ORDER_ITEMS : contains
+  PRODUCTS ||--o{ TRANSFER_ORDER_ITEMS : transfers
+  BRANCHES ||--o{ TRANSFER_POLICIES : source
+  BRANCHES ||--o{ TRANSFER_POLICIES : destination
+  LOCATIONS ||--o{ REPLENISHMENT_TASKS : source
+  LOCATIONS ||--o{ REPLENISHMENT_TASKS : destination
+  REPLENISHMENT_TASKS ||--o{ REPLENISHMENT_ITEMS : contains
+  PRODUCTS ||--o{ REPLENISHMENT_ITEMS : replenishes
+  ORGANIZATIONS { uuid id PK string name string currency }
+  MEMBERSHIPS { uuid organization_id PK string subject PK string role uuid_array branch_ids }
+  PRODUCTS { uuid id PK uuid organization_id FK uuid category_id FK string sku string unit }
+  PRODUCT_CATEGORIES { uuid id PK uuid organization_id FK string name }
+  PRODUCT_BARCODES { uuid id PK uuid organization_id FK uuid product_id FK string barcode }
+  PRODUCT_UNITS { uuid id PK uuid organization_id FK uuid product_id FK string name bigint conversion_milli }
+  INVENTORY_BALANCES { uuid organization_id PK uuid location_id PK uuid product_id PK bigint on_hand_milli bigint reserved_milli }
+  INVENTORY_MOVEMENTS { uuid id PK uuid organization_id FK bigint quantity_milli string reason uuid reference_id string actor }
+  PURCHASE_ORDERS { uuid id PK string status bigint total_minor date expected_date integer version jsonb approval_steps integer approval_step_index timestamptz approval_expires_at uuid approval_policy_id }
+  APPROVAL_POLICIES { uuid id PK uuid organization_id FK uuid branch_id FK jsonb steps integer expires_after_hours boolean require_distinct_approvers }
+  APPROVAL_DECISIONS { uuid id PK uuid organization_id FK uuid purchase_order_id FK string decision integer document_version integer step_index string reason }
+  TRANSFER_ORDERS { uuid id PK uuid source_location_id FK uuid destination_location_id FK string status date expected_date }
+  STOCK_COUNTS { uuid id PK uuid location_id FK string status string source string snapshot_id timestamptz observed_at }
+  STOCK_COUNT_ITEMS { uuid stock_count_id PK uuid product_id PK bigint counted_milli bigint variance_milli }
+  TRANSFER_POLICIES { uuid organization_id PK uuid source_branch_id PK uuid destination_branch_id PK integer lead_time_days bigint cost_minor }
+  REPLENISHMENT_TASKS { uuid id PK uuid organization_id FK uuid source_location_id FK uuid destination_location_id FK string status timestamptz confirmed_at timestamptz cancelled_at }
+  REPLENISHMENT_ITEMS { uuid replenishment_id PK uuid product_id PK bigint quantity_milli }

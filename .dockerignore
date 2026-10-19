@@ -1,0 +1,16 @@
+.git
+.agents
+.codex
+.local
+.env
+.env.*
+!.env.example
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/dist
+**/cdk.out
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo

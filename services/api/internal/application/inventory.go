@@ -80,7 +80,7 @@ func (api *API) inventoryRoutes(router chi.Router) {
 				Branch   string `json:"branch_id"`
 				Product  string `json:"product_id"`
 				Date     string `json:"date"`
-				Quantity int64  `json:"quantity_milli"`
+				Quantity *int64 `json:"quantity_milli"`
 			} `json:"rows"`
 		}
 		if err := decode(data, &input); err != nil {
@@ -106,19 +106,19 @@ func (api *API) inventoryRoutes(router chi.Router) {
 			if err != nil || date.After(time.Now().UTC().Truncate(24*time.Hour)) {
 				return nil, invalid("Sales dates must be valid and not in the future.")
 			}
-			if row.SourceID == "" || row.Quantity < 0 || row.Quantity > inventory.MaxQuantity {
+			if row.SourceID == "" || row.Quantity == nil || *row.Quantity < 0 || *row.Quantity > inventory.MaxQuantity {
 				return nil, invalid("Invalid sales row.")
 			}
 			var existingBranch, existingProduct, existingDate string
 			var existingQuantity int64
 			err = session.tx.QueryRow(session.ctx, "SELECT branch_id,product_id,to_char(date,'YYYY-MM-DD'),quantity_milli FROM sales_records WHERE organization_id=$1 AND source_id=$2", session.org, row.SourceID).Scan(&existingBranch, &existingProduct, &existingDate, &existingQuantity)
 			if err == nil {
-				if existingBranch != row.Branch || existingProduct != row.Product || existingDate != row.Date || existingQuantity != row.Quantity {
+				if existingBranch != row.Branch || existingProduct != row.Product || existingDate != row.Date || existingQuantity != *row.Quantity {
 					return nil, conflict("A source row already exists with different data.")
 				}
 				continue
 			}
-			command, err := session.tx.Exec(session.ctx, "INSERT INTO sales_records(organization_id,branch_id,product_id,date,quantity_milli,source_id,import_id) VALUES($1,$2,$3,$4,$5,$6,$7)", session.org, row.Branch, row.Product, row.Date, row.Quantity, row.SourceID, id)
+			command, err := session.tx.Exec(session.ctx, "INSERT INTO sales_records(organization_id,branch_id,product_id,date,quantity_milli,source_id,import_id) VALUES($1,$2,$3,$4,$5,$6,$7)", session.org, row.Branch, row.Product, row.Date, *row.Quantity, row.SourceID, id)
 			if err != nil {
 				return nil, err
 			}

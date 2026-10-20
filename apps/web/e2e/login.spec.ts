@@ -5,5 +5,5 @@ test("shows an actionable login state when no BFF session exists", async ({ page
   await page.route("**/api/v1/me", (route) => route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: { code: "unauthenticated", message: "Sign in required." } }) }));
   await page.goto("/");
   await expect(page.getByRole("link", { name: /sign in securely/i })).toHaveAttribute("href", "/auth/login");
-  await expect(page.getByText(/connection has not been configured/i)).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("If sign-in is unavailable, contact an administrator.");
 });

@@ -11,7 +11,7 @@ interface BalanceItem {
 test.describe("real authenticated operational workflow", () => {
   test.skip(process.env.REAL_E2E !== "1", "Requires the opt-in external Cognito fixture, PostgreSQL, and AI worker.");
 
-  test("reconciles procurement, replenishment, transfer, forecast and ledger through real APIs", async ({ page }) => {
+  test("reconciles procurement, replenishment, transfer, forecast and ledger through real APIs", async ({ page }, testInfo) => {
     test.setTimeout(120_000);
     const run = randomUUID();
     const organizationName = `E2E ${run}`;
@@ -74,8 +74,17 @@ test.describe("real authenticated operational workflow", () => {
     await post("/transfer-policies", { source_branch_id: branch.id, destination_branch_id: destinationBranch.id, lead_time_days: 1, cost_minor: 150 });
     await post("/approval-policies", { name: `Policy ${run}`, min_amount_minor: 0, approver_role: "organization_admin", allow_self_approval: true });
     await post("/inventory/adjustments", { location_id: backroom.id, product_id: product.id, quantity_milli: 10000, reason: "E2E opening stock" });
-    const count = await post("/inventory/counts", { location_id: backroom.id, reason: "E2E reconciliation", items: [{ product_id: product.id, counted_milli: 9000 }] });
-    await post(`/inventory/counts/${count.id}/apply`, {});
+    await page.getByRole("link", { name: "Inventory", exact: true }).click();
+    await page.getByLabel("Count location", { exact: true }).selectOption(backroom.id);
+    await page.getByLabel("Counted product", { exact: true }).selectOption(product.id);
+    await page.getByLabel("Counted quantity (thousandths)", { exact: true }).fill("9000");
+    await page.getByLabel("Reconciliation reason", { exact: true }).fill("E2E reconciliation");
+    const count = await clickMutation(page.getByRole("button", { name: "Save count draft" }), "/inventory/counts");
+    const countRow = page.locator("article.count-row").filter({ hasText: `Backroom ${run}` });
+    await expect(countRow).toContainText("expected 10000, variance -1000");
+    await clickMutation(countRow.getByRole("button", { name: "Apply snapshot" }), `/inventory/counts/${count.id}/apply`);
+    const countedBalance = (await get("/inventory")).items.find((balance: BalanceItem) => balance.location_id === backroom.id && balance.product_id === product.id);
+    expect(countedBalance.on_hand_milli).toBe(9000);
 
     await page.getByRole("link", { name: "Replenishments", exact: true }).click();
     await page.getByLabel("Source location").selectOption(backroom.id);
@@ -108,8 +117,8 @@ test.describe("real authenticated operational workflow", () => {
       const form = formFor(`${action} order`);
       await form.getByLabel("Purchase order ID").fill(order.id);
       if (action === "Receive") {
-        await form.getByLabel("Received product ID").fill(product.id);
-        await form.getByLabel("Received quantity (thousandths)").fill("3000");
+        await form.getByLabel("Received product", { exact: true }).selectOption(product.id);
+        await form.getByLabel("Accepted quantity (thousandths)", { exact: true }).fill("3000");
       }
       const result = await clickMutation(form.getByRole("button", { name: `${action} order` }), `/purchase-orders/${order.id}/${action.toLowerCase()}`);
       if (action === "Receive") expect(result.status).toBe("completed");
@@ -144,8 +153,8 @@ test.describe("real authenticated operational workflow", () => {
     expect((await clickMutation(dispatchTransfer.getByRole("button", { name: "Dispatch transfer" }), `/transfers/${transfer.id}/dispatch`)).status).toBe("in_transit");
     const receiveTransfer = formFor("Receive transfer");
     await receiveTransfer.getByLabel("Transfer ID").fill(transfer.id);
-    await receiveTransfer.getByLabel("Received product ID").fill(product.id);
-    await receiveTransfer.getByLabel("Received quantity (thousandths)").fill("1500");
+    await receiveTransfer.getByLabel("Received product", { exact: true }).selectOption(product.id);
+    await receiveTransfer.getByLabel("Accepted quantity (thousandths)", { exact: true }).fill("1500");
     expect((await clickMutation(receiveTransfer.getByRole("button", { name: "Receive transfer" }), `/transfers/${transfer.id}/receive`)).status).toBe("completed");
 
     const salesRows = Array.from({ length: 70 }, (_, index) => ({ source_id: `${run}-${index}`, branch_id: branch.id, product_id: product.id, date: dateAt(index - 70), quantity_milli: 300 }));
@@ -174,7 +183,7 @@ test.describe("real authenticated operational workflow", () => {
     expect(simulation.result.constraints_validated).toBe(false);
     await expect(page.getByRole("heading", { name: "Scenario comparison" })).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: "../../.local/e2e-intelligence.png", fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath("e2e-intelligence.png"), fullPage: true });
 
     const balances = (await get("/inventory")).items as BalanceItem[];
     const expectedBalances = new Map([[backroom.id, 8500], [shelf.id, 2000], [destination.id, 1500]]);
@@ -189,10 +198,10 @@ test.describe("real authenticated operational workflow", () => {
     await page.goto("/inventory");
     await expect(page.getByRole("combobox", { name: "Organization", exact: true })).toHaveValue(organizationID!);
     await expect(page.getByRole("heading", { name: "Inventory", exact: true })).toBeVisible();
-    await page.screenshot({ path: "../../.local/e2e-inventory.png", fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath("e2e-inventory.png"), fullPage: true });
     await page.goto("/dashboard");
     await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
-    await page.screenshot({ path: "../../.local/e2e-dashboard.png", fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath("e2e-dashboard.png"), fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("button", { name: "Open navigation" }).click();
     await expect(page.getByRole("link", { name: "Intelligence", exact: true })).toBeVisible();
@@ -200,7 +209,7 @@ test.describe("real authenticated operational workflow", () => {
     await expect(page.getByRole("heading", { name: "Intelligence", exact: true })).toBeVisible();
     await expect(page.locator("aside")).not.toHaveClass(/open/);
     await expect(formFor("Request forecast").getByRole("combobox", { name: "Product", exact: true })).toBeEnabled();
-    await page.screenshot({ path: "../../.local/e2e-intelligence-mobile.png", fullPage: true, animations: "disabled" });
+    await page.screenshot({ path: testInfo.outputPath("e2e-intelligence-mobile.png"), fullPage: true, animations: "disabled" });
     const expired = await page.request.post("/auth/logout", { headers: { Origin: "http://127.0.0.1:4175" } });
     expect(expired.status()).toBe(204);
     await page.reload();

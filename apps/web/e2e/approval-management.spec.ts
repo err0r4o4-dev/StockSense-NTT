@@ -4,7 +4,7 @@ import { expect, test, type APIResponse, type Locator } from "@playwright/test";
 test.describe("real approval management", () => {
   test.skip(process.env.REAL_E2E !== "1", "Requires opt-in Cognito fixture and migrated PostgreSQL.");
 
-  test("creates policies, revises drafts, requests changes, approves ordered steps and recalls", async ({ page }) => {
+  test("creates policies, revises drafts, requests changes, approves ordered steps and recalls", async ({ page }, testInfo) => {
     test.setTimeout(90_000);
     const run = randomUUID();
     const checked = async (response: APIResponse, expectedStatus = 200) => {
@@ -43,7 +43,7 @@ test.describe("real approval management", () => {
     expect(policy.require_distinct_approvers).toBe(false);
     await expect(page.getByRole("heading", { name: `Ordered policy ${run}` })).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: "../../.local/e2e-approval-policies-desktop.png", fullPage: true, animations: "disabled" });
+    await page.screenshot({ path: testInfo.outputPath("e2e-approval-policies-desktop.png"), fullPage: true, animations: "disabled" });
 
     const expected = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
     const order = await post("/purchase-orders", { supplier_id: supplier.id, location_id: location.id, expected_date: expected, items: [{ product_id: product.id, quantity_milli: 2000 }] });
@@ -83,9 +83,9 @@ test.describe("real approval management", () => {
     expect((await revise("4000")).total_minor).toBe(400);
     await submit();
     await review();
-    await page.screenshot({ path: "../../.local/e2e-approval-review-desktop.png", fullPage: true, animations: "disabled" });
+    await page.screenshot({ path: testInfo.outputPath("e2e-approval-review-desktop.png"), fullPage: true, animations: "disabled" });
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.screenshot({ path: "../../.local/e2e-approval-review-mobile.png", fullPage: true, animations: "disabled" });
+    await page.screenshot({ path: testInfo.outputPath("e2e-approval-review-mobile.png"), fullPage: true, animations: "disabled" });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     const first = await clickMutation(page.getByRole("button", { name: "Record decision" }), "/approve");
     expect(first.status).toBe("pending_approval");

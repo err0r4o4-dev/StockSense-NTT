@@ -1,5 +1,28 @@
 # Local runtime
 
+## Bounded browser verification
+
+Use `scripts/verify_local.py` for the opt-in local browser fixture. It first
+refuses occupied fixture ports (8092, 8080, 9091, and 4175), compiles a fresh
+harness, waits for the worker and API health endpoints, runs the bounded live
+worker Go integration test, builds the web app, and supervises Vite directly
+before running one Playwright worker. It always terminates the worker, fixture,
+and Vite process trees. It writes
+ignored logs and `evidence.json` to a unique `.local/verify/<run>/` directory.
+Provide only an explicit local, migrated E2E fixture database URL; the runner
+generates the worker token and redacts that token and URL from its own logs.
+
+```powershell
+& services/ai-worker/.venv/Scripts/python.exe scripts/verify_local.py browser --database-url '<local-e2e-fixture-url>'
+```
+
+For any finite local check, use the generic mode. The command's stdout, stderr,
+exit code, duration, and readiness result are captured in the same run layout.
+
+```powershell
+& services/ai-worker/.venv/Scripts/python.exe scripts/verify_local.py command --timeout 60 -- python -m unittest scripts/test_verify_local.py
+```
+
 Copy `.env.example` to `.env`, replace every placeholder, then run `docker compose up --build`.
 The file must contain a real Cognito issuer, client ID, domain, callback/logout URI, and session secret. StockSense has no local authentication bypass.
 

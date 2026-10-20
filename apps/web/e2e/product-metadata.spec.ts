@@ -4,7 +4,7 @@ import { expect, test, type APIResponse } from "@playwright/test";
 test.describe("real catalog metadata", () => {
   test.skip(process.env.REAL_E2E !== "1", "Requires opt-in Cognito fixture and migrated PostgreSQL.");
 
-  test("persists categories, barcode strings and descriptive units without stock mutations", async ({ page }) => {
+  test("persists categories, barcode strings and descriptive units without stock mutations", async ({ page }, testInfo) => {
     test.setTimeout(90_000);
     const run = randomUUID();
     const checked = async (response: APIResponse, status = 200) => {
@@ -65,7 +65,7 @@ test.describe("real catalog metadata", () => {
     expect((await checked(await unitResponse)).conversion_milli).toBe(12000);
     await expect(metadata.getByText(/carton: 12000 thousandths/)).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: "../../.local/e2e-metadata-desktop.png", fullPage: true, animations: "disabled" });
+    await page.screenshot({ path: testInfo.outputPath("e2e-metadata-desktop.png"), fullPage: true, animations: "disabled" });
     await metadata.getByLabel("Barcode", { exact: true }).fill("0001234567890");
     const duplicateResponse = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/product-barcodes" && response.request().method() === "POST");
     await metadata.getByRole("button", { name: "Add barcode", exact: true }).click();
@@ -78,7 +78,7 @@ test.describe("real catalog metadata", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await metadata.getByLabel("Product", { exact: true }).selectOption(product.id);
     await expect(metadata.getByText("0001234567890", { exact: true })).toBeVisible();
-    await page.screenshot({ path: "../../.local/e2e-metadata-mobile.png", fullPage: true, animations: "disabled" });
+    await page.screenshot({ path: testInfo.outputPath("e2e-metadata-mobile.png"), fullPage: true, animations: "disabled" });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.getByLabel("Organization", { exact: true }).selectOption(other.id);
     await expect(metadata.getByLabel("Product", { exact: true })).toHaveValue("");

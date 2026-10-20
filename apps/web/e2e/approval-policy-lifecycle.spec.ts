@@ -4,7 +4,7 @@ import { expect, test, type APIResponse } from "@playwright/test";
 test.describe("real approval policy lifecycle", () => {
   test.skip(process.env.REAL_E2E !== "1", "Requires opt-in Cognito fixture and migrated PostgreSQL.");
 
-  test("edits and retires policies without changing submitted approvals", async ({ page }) => {
+  test("edits and retires policies without changing submitted approvals", async ({ page }, testInfo) => {
     test.setTimeout(90_000);
     const checked = async (response: APIResponse, status = 200) => {
       expect(response.status(), await response.text()).toBe(status);
@@ -84,9 +84,9 @@ test.describe("real approval policy lifecycle", () => {
     expect(future.approval_steps).toEqual(edited.steps);
     await expect(page.getByText("Policy reactivated. Future submissions can match this policy.")).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: "../../.local/e2e-policy-lifecycle-desktop.png", fullPage: true, animations: "disabled" });
+    await page.screenshot({ path: testInfo.outputPath("e2e-policy-lifecycle-desktop.png"), fullPage: true, animations: "disabled" });
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.screenshot({ path: "../../.local/e2e-policy-lifecycle-mobile.png", fullPage: true, animations: "disabled" });
+    await page.screenshot({ path: testInfo.outputPath("e2e-policy-lifecycle-mobile.png"), fullPage: true, animations: "disabled" });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect((await get("/inventory")).items).toEqual([]);
     expect((await get("/inventory/movements")).items).toEqual([]);

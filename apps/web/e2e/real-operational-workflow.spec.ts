@@ -121,18 +121,32 @@ test.describe("real authenticated operational workflow", () => {
     await createTransfer.getByLabel("Destination location").selectOption(destination.id);
     await createTransfer.getByRole("combobox", { name: "Product", exact: true }).selectOption(product.id);
     await createTransfer.getByLabel("Quantity (thousandths)", { exact: true }).fill("1500");
-    const transfer = await clickMutation(createTransfer.getByRole("button", { name: "Create transfer" }), "/transfers");
-    expect(transfer.status).toBe("reserved");
-    for (const action of ["Dispatch", "Receive"]) {
-      const form = formFor(`${action} transfer`);
-      await form.getByLabel("Transfer ID").fill(transfer.id);
-      if (action === "Receive") {
-        await form.getByLabel("Received product ID").fill(product.id);
-        await form.getByLabel("Received quantity (thousandths)").fill("1500");
-      }
-      const result = await clickMutation(form.getByRole("button", { name: `${action} transfer` }), `/transfers/${transfer.id}/${action.toLowerCase()}`);
-      if (action === "Receive") expect(result.status).toBe("completed");
-    }
+    await createTransfer.getByLabel("Save as draft").check();
+    const transfer = await clickMutation(createTransfer.getByRole("button", { name: "Save transfer draft" }), "/transfers");
+    expect(transfer.status).toBe("draft");
+    const submitTransfer = formFor("Submit transfer");
+    await submitTransfer.getByLabel("Transfer ID").fill(transfer.id);
+    const submittedTransfer = await clickMutation(submitTransfer.getByRole("button", { name: "Submit transfer" }), `/transfers/${transfer.id}/submit`);
+    expect(submittedTransfer.status).toBe("pending_approval");
+    const pendingBalances = await get("/inventory");
+    expect(pendingBalances.items.find((balance: BalanceItem) => balance.location_id === backroom.id && balance.product_id === product.id).reserved_milli).toBe(0);
+    await page.getByRole("link", { name: "Open the approval inbox" }).click();
+    await page.getByRole("button", { name: "Transfers", exact: true }).click();
+    await page.getByRole("button", { name: `Review transfer ${transfer.id}` }).click();
+    const transferReview = page.getByRole("region", { name: "Transfer review" });
+    await transferReview.getByLabel("Decision reason").fill("Reviewed source availability and destination demand");
+    const approvedTransfer = await clickMutation(transferReview.getByRole("button", { name: "Record decision" }), `/transfers/${transfer.id}/approve`);
+    expect(approvedTransfer.status).toBe("approved");
+    await expect(page.getByRole("status").filter({ hasText: "Transfer decision recorded." })).toBeVisible();
+    await page.getByRole("link", { name: "Transfers", exact: true }).click();
+    const dispatchTransfer = formFor("Dispatch approved transfer");
+    await dispatchTransfer.getByLabel("Approved transfer").selectOption(transfer.id);
+    expect((await clickMutation(dispatchTransfer.getByRole("button", { name: "Dispatch transfer" }), `/transfers/${transfer.id}/dispatch`)).status).toBe("in_transit");
+    const receiveTransfer = formFor("Receive transfer");
+    await receiveTransfer.getByLabel("Transfer ID").fill(transfer.id);
+    await receiveTransfer.getByLabel("Received product ID").fill(product.id);
+    await receiveTransfer.getByLabel("Received quantity (thousandths)").fill("1500");
+    expect((await clickMutation(receiveTransfer.getByRole("button", { name: "Receive transfer" }), `/transfers/${transfer.id}/receive`)).status).toBe("completed");
 
     const salesRows = Array.from({ length: 70 }, (_, index) => ({ source_id: `${run}-${index}`, branch_id: branch.id, product_id: product.id, date: dateAt(index - 70), quantity_milli: 300 }));
     const imported = await post("/sales/import", { source: "E2E-HISTORICAL", rows: salesRows });

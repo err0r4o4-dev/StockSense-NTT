@@ -21,7 +21,7 @@ const actionItem = z.object({
 function SubmitButton({ pending, label }: { pending: boolean; label: string }) { return <button className="button" disabled={pending}>{pending ? "Processing…" : label}</button>; }
 function FormError({ error }: { error: Error | null }) { return error ? <p className="form-error" role="alert">{error.message}</p> : null; }
 
-function ActionForm({ noun, action, receive }: { noun: "purchase-orders" | "transfers"; action: "submit" | "approve" | "reject" | "release" | "cancel" | "dispatch" | "receive"; receive?: boolean }) {
+function ActionForm({ noun, action, receive }: { noun: "purchase-orders" | "transfers"; action: "submit" | "release" | "cancel" | "receive"; receive?: boolean }) {
   const { organizationId } = useOrganization();
   const client = useQueryClient();
   const schema = z.object({ id: uuid, items: z.array(actionItem).optional() });
@@ -71,6 +71,30 @@ function ActionForm({ noun, action, receive }: { noun: "purchase-orders" | "tran
       <SubmitButton pending={mutation.isPending} label={`${action[0].toUpperCase() + action.slice(1)} ${noun === "transfers" ? "transfer" : "order"}`} />
     </form>
   );
+}
+
+function DispatchTransferForm({ transfers }: { transfers: Item[] }) {
+  const { organizationId } = useOrganization();
+  const client = useQueryClient();
+  const approvedTransfers = transfers.filter((transfer) => transfer.status === "approved" && transfer.id);
+  const form = useForm<{ id: string }>({ resolver: zodResolver(z.object({ id: uuid })) });
+  const mutation = useMutation({
+    mutationFn: ({ id }: { id: string }) => apiRequest(`/transfers/${id}/dispatch`, { method: "POST", body: {}, organizationId }),
+    onSuccess: () => { form.reset(); client.invalidateQueries(); },
+  });
+
+  if (!approvedTransfers.length) return null;
+  return <form className="panel form-panel" onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
+    <h2>Dispatch approved transfer</h2>
+    <Field label="Approved transfer" error={form.formState.errors.id?.message}>
+      <select className={fieldClass} defaultValue="" {...form.register("id")}>
+        <option value="">Choose an approved transfer</option>
+        {approvedTransfers.map((transfer) => <option key={String(transfer.id)} value={String(transfer.id)}>{String(transfer.source_name ?? transfer.source_location_id)} → {String(transfer.destination_name ?? transfer.destination_location_id)}</option>)}
+      </select>
+    </Field>
+    <FormError error={mutation.error} />
+    <SubmitButton pending={mutation.isPending} label="Dispatch transfer" />
+  </form>;
 }
 
 export function GoodsReceiptsHistory() {
@@ -161,10 +185,11 @@ export function Transfers() {
   const { organizationId } = useOrganization();
   const client = useQueryClient();
   const transfers = useQuery({ queryKey: ["transfers", organizationId], enabled: Boolean(organizationId), queryFn: () => list<Item>("/transfers", organizationId) });
-  const schema = z.object({ source_location_id: uuid, destination_location_id: uuid, items: z.array(line).min(1) });
+  const schema = z.object({ source_location_id: uuid, destination_location_id: uuid, items: z.array(line).min(1), draft: z.boolean().default(false) });
   const form = useForm({ resolver: zodResolver(schema) });
   const create = useMutation({ mutationFn: (values: z.infer<typeof schema>) => apiRequest("/transfers", { method: "POST", body: values, organizationId }), onSuccess: () => { form.reset(); client.invalidateQueries(); } });
-  return <Page title="Transfers" description="Creating a transfer reserves its stock immediately; in-transit quantities are not sellable.">
+  const saveAsDraft = form.watch("draft");
+  return <Page title="Transfers" description="Submitted transfers require approval before stock is reserved; in-transit quantities are not sellable.">
     <p><Link to="/approvals">Open the approval inbox</Link> to review and approve pending transfer requests.</p>
     <form className="panel form-panel" onSubmit={form.handleSubmit((values) => create.mutate(values))}>
       <h2>Create transfer</h2>
@@ -172,12 +197,14 @@ export function Transfers() {
       <ReferenceSelect resource="locations" label="Destination location" name="destination_location_id" register={form.register} error={form.formState.errors.destination_location_id?.message as string} />
       <ReferenceSelect resource="products" label="Product" name="items.0.product_id" register={form.register} error={form.formState.errors.items?.[0]?.product_id?.message as string} />
       <Field label="Quantity (thousandths)" error={form.formState.errors.items?.[0]?.quantity_milli?.message as string}><input className={fieldClass} type="number" {...form.register("items.0.quantity_milli")} /></Field>
-      <FormError error={create.error} /><SubmitButton pending={create.isPending} label="Create transfer" />
+      <Field label="Save as draft"><input type="checkbox" {...form.register("draft")} /></Field>
+      <p className="field-help">Submitted transfers need a matching approval policy. Drafts do not reserve stock.</p>
+      <FormError error={create.error} /><SubmitButton pending={create.isPending} label={saveAsDraft ? "Save transfer draft" : "Create transfer"} />
     </form>
-    <div className="action-grid"><ActionForm noun="transfers" action="submit" /><ActionForm noun="transfers" action="approve" /><ActionForm noun="transfers" action="reject" /><ActionForm noun="transfers" action="cancel" /><ActionForm noun="transfers" action="dispatch" /><ActionForm noun="transfers" action="receive" receive /></div>
+    <div className="action-grid"><ActionForm noun="transfers" action="submit" /><ActionForm noun="transfers" action="cancel" /><DispatchTransferForm transfers={transfers.data?.items ?? []} /><ActionForm noun="transfers" action="receive" receive /></div>
     <section className="panel">
       <h2>Transfers</h2>
-      <DataState query={transfers} empty="No transfers">Create a transfer to reserve stock for movement.</DataState>
+      <DataState query={transfers} empty="No transfers">Create a draft or submit a transfer for approval.</DataState>
       {Boolean(transfers.data?.items?.length) && (
         <div className="receipt-list">
           {transfers.data?.items.map((t) => (

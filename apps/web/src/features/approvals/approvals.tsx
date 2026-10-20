@@ -85,7 +85,7 @@ function TransferApprovalInbox({ canDecide }: { canDecide: boolean }) {
   return <>
     <section className="panel">
       <div className="approval-heading"><div><h2>Pending transfers</h2><p>All pending transfers in your authorized branches awaiting supervisor or manager approval.</p></div><button className="secondary-button" disabled={transfers.isFetching} onClick={() => { setSelected(null); void transfers.refetch(); }}>Refresh transfers</button></div>
-      {saved && <p className="success" role="status">Transfer decision recorded. Approved transfers may now be dispatched.</p>}
+      {saved && <p className="success" role="status">Transfer decision recorded.</p>}
       <CollectionState query={transfers} empty="No pending transfers.">{(items) => <ul className="approval-order-list">{items.map((transfer) => <li key={transfer.id}>
         <div><h3>{transfer.source_name ?? transfer.source_location_id} → {transfer.destination_name ?? transfer.destination_location_id}</h3><p>Version {transfer.version} · Step {transfer.approval_step_index + 1} of {transfer.approval_steps?.length ?? 1} · {transfer.items?.length ?? 0} items</p>{transfer.expected_date && <p>Expected: {transfer.expected_date}</p>}</div>
         <button className="secondary-button" aria-label={`Review transfer ${transfer.id}`} aria-pressed={selected?.id === transfer.id} onClick={() => { setSelected(transfer); setSaved(false); }}>Review transfer</button>

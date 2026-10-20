@@ -2,7 +2,7 @@
 
 ## Scope and source of truth
 
-This reference is derived only from the PostgreSQL migration files `000001_core` through `000009_multistep_approvals` in `services/api/migrations/` and from `infra/local/runtime-role.sql`. It describes the schema those files define; no running, production, or deployed database was inspected. Apply migrations using the repository's migration workflow rather than treating this document as an operational record.
+This reference is derived from PostgreSQL migration files `000001_core` through `000014_transfer_approval_reservations` in `services/api/migrations/` and from `infra/local/runtime-role.sql`. It describes the schema those files define, not a production or deployed database. Local validation evidence is recorded separately in `docs/deployment/verification-2026-10-20.md`. Apply migrations using the repository's migration workflow rather than treating this document as an operational record.
 
 Tenant-scoped tables created or changed by these migrations use `organization_id`. Migration 1 enables tenant RLS for its listed tables; migration 3 forces it. Migrations 4, 5, 6, and 8 each enable and force RLS for their tables. The `tenant_isolation` policies compare `organization_id` to transaction-local `app.organization_id`. `organizations`, `users`, `memberships`, `auth_sessions`, and `organization_creation_requests` are outside those migration RLS loops.
 
@@ -10,7 +10,7 @@ Tenant-scoped tables created or changed by these migrations use `organization_id
 
 - `inventory_balances` has one row per organization, location, and product. `on_hand_milli` and `reserved_milli` are integer thousandths; the latter cannot exceed the former.
 - `inventory_movements` records non-zero quantity changes and references the organization-scoped balance. Its trigger rejects updates and deletes.
-- Purchase-order items and transfer-order items constrain received quantity to the requested quantity. Transfer source and destination locations must differ; transfer status is `reserved`, `in_transit`, `partially_received`, or `completed`.
+- Purchase-order items and transfer-order items constrain received quantity to the requested quantity. Transfer source and destination locations must differ; transfer status supports `draft`, `pending_approval`, `approved`, `rejected`, legacy `reserved`, `in_transit`, `partially_received`, `completed`, and `cancelled`. New transfers default to `draft` at the database level.
 - `stock_counts` and `stock_count_items` retain observed counts, expected balance values, balance timestamps, and a generated variance. When source metadata is supplied, `source`, `snapshot_id`, and a 64-character request hash are all required; the source/snapshot pair is unique per organization.
 - `audit_events`, `outbox_events`, and `idempotency_records` provide persisted audit, event, and request-replay records. The migrations do not establish an outbox publishing or recovery process.
 
@@ -28,6 +28,14 @@ Migration 9 extends `approval_policies` with an optional organization-scoped `br
 
 The migration 9 down migration locks the three approval tables and refuses to proceed (SQLSTATE `55000`) if it would discard multi-step workflow evidence: non-legacy decisions, non-zero steps, non-empty reasons, populated approval workflow fields, branch/step policy settings, non-default expiry, or disabled distinct approvers. An archival and recovery plan is required before that downgrade can continue; the migration does not provide one.
 
+## Policy lifecycle, receipts and transfer approvals
+
+Migration 10 adds versioned active/inactive approval policies. Migration 11 adds optional category and risk conditions. Migration 12 creates tenant-isolated `goods_receipt_items` with accepted/rejected quantities and mandatory rejection reasons; it backfills existing receipt JSON and references both receipts and products within their organization.
+
+Migration 13 adds transfer document versions, creator attribution, ordered policy snapshots and expiry. Approval decisions may refer to a purchase order or a transfer, never both or neither; composite tenant foreign keys and a unique approved step per transfer version protect the relationship. Migration 14 changes the default transfer status to draft and converts earlier pending requests back to a new draft version while releasing their reservations and preserving all decisions. It checks touched balances against all active transfer and replenishment reservations before changing anything.
+
+Downgrades refuse to discard new policy configuration, receipts, transfer attribution or approval history. Migration 14 refuses downgrade with any transfer data. Stop old application writers before upgrading; see `docs/workflows/transfers.md` for migration boundaries and recovery limitations.
+
 ## Runtime database role
 
 `infra/local/runtime-role.sql` defines the local `stocksense_runtime` role and grants `USAGE` on schema `public`. It grants this role `SELECT, INSERT` only on `inventory_movements`, `approval_decisions`, `audit_events`, and `outbox_events`, then explicitly revokes `UPDATE, DELETE` on those four tables. Other listed application tables receive the privileges named in that script; this reference does not infer effective privileges from a live database.
@@ -43,6 +51,6 @@ See `docs/database-schema.mermaid` for the migration-derived relationship diagra
 | Tenant and identity | `organizations`, `users`, `memberships`, `auth_sessions`, `organization_creation_requests`, `branches`, `locations` |
 | Catalog | `products`, `product_categories`, `product_barcodes`, `product_units`, `suppliers`, `supplier_products` |
 | Inventory and records | `inventory_balances`, `inventory_movements`, `stock_counts`, `stock_count_items`, `import_jobs`, `sales_records`, `forecast_runs` |
-| Documents and approval | `purchase_orders`, `purchase_order_items`, `approval_policies`, `approval_decisions`, `transfer_orders`, `transfer_order_items`, `goods_receipts`, `simulations` |
+| Documents and approval | `purchase_orders`, `purchase_order_items`, `approval_policies`, `approval_decisions`, `transfer_orders`, `transfer_order_items`, `goods_receipts`, `goods_receipt_items`, `simulations` |
 | Planning and replenishment | `transfer_policies`, `replenishment_tasks`, `replenishment_items` |
 | Reliability evidence | `audit_events`, `outbox_events`, `idempotency_records` |

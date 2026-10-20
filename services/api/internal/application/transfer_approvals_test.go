@@ -1,10 +1,10 @@
 package application
 
 import (
-	"fmt"
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http/httptest"
 	"testing"
@@ -34,6 +34,7 @@ func transferCallAs(t *testing.T, fixture operationalFixture, actor, method, pat
 
 func TestTransferApprovalPolicyEvaluationAndPendingApproval(t *testing.T) {
 	fixture := newOperationalFixture(t)
+	priceTransferProduct(t, fixture, fixture.product, 100)
 	create := func(path string, body any) string {
 		status, result := fixture.call("POST", path, body, "")
 		if status >= 300 {
@@ -100,8 +101,8 @@ func TestTransferApprovalPolicyEvaluationAndPendingApproval(t *testing.T) {
 	// Verify source stock is reserved
 	var reserved int64
 	err := fixture.pool.QueryRow(context.Background(), "SELECT reserved_milli FROM inventory_balances WHERE organization_id=$1 AND location_id=$2 AND product_id=$3", fixture.org, sourceLoc, fixture.product).Scan(&reserved)
-	if err != nil || reserved != 4000 {
-		t.Fatalf("expected reserved_milli 4000, got %d (err: %v)", reserved, err)
+	if err != nil || reserved != 0 {
+		t.Fatalf("pending approval must not reserve stock, got %d (err: %v)", reserved, err)
 	}
 
 	// Dispatch attempt should fail because transfer is pending approval
@@ -183,8 +184,9 @@ func TestTransferApprovalPolicyEvaluationAndPendingApproval(t *testing.T) {
 	}
 }
 
-func TestTransferApprovalRejectionReleasesReservedStock(t *testing.T) {
+func TestTransferApprovalRejectionDoesNotReserveStock(t *testing.T) {
 	fixture := newOperationalFixture(t)
+	priceTransferProduct(t, fixture, fixture.product, 100)
 	create := func(path string, body any) string {
 		status, result := fixture.call("POST", path, body, "")
 		if status >= 300 {
@@ -232,8 +234,8 @@ func TestTransferApprovalRejectionReleasesReservedStock(t *testing.T) {
 
 	var reserved int64
 	fixture.pool.QueryRow(context.Background(), "SELECT reserved_milli FROM inventory_balances WHERE organization_id=$1 AND location_id=$2 AND product_id=$3", fixture.org, sourceLoc, fixture.product).Scan(&reserved)
-	if reserved != 3000 {
-		t.Fatalf("expected reserved 3000, got %d", reserved)
+	if reserved != 0 {
+		t.Fatalf("pending approval reserved stock: %d", reserved)
 	}
 
 	// Reject transfer
@@ -264,6 +266,7 @@ func TestTransferApprovalRejectionReleasesReservedStock(t *testing.T) {
 
 func TestTransferCancellationReleasesReservedStock(t *testing.T) {
 	fixture := newOperationalFixture(t)
+	configureTransferApproval(t, fixture)
 	create := func(path string, body any) string {
 		status, result := fixture.call("POST", path, body, "")
 		if status >= 300 {
@@ -296,6 +299,7 @@ func TestTransferCancellationReleasesReservedStock(t *testing.T) {
 		t.Fatalf("create transfer failed: %d, %+v", status, result)
 	}
 	transferId := result["id"].(string)
+	approveSecurityTransfer(t, fixture, transferId)
 
 	var reserved int64
 	fixture.pool.QueryRow(context.Background(), "SELECT reserved_milli FROM inventory_balances WHERE organization_id=$1 AND location_id=$2 AND product_id=$3", fixture.org, sourceLoc, fixture.product).Scan(&reserved)
@@ -321,6 +325,7 @@ func TestTransferCancellationReleasesReservedStock(t *testing.T) {
 
 func TestTransferMultiStepApprovalAndDistinctApprovers(t *testing.T) {
 	fixture := newOperationalFixture(t)
+	priceTransferProduct(t, fixture, fixture.product, 100)
 	create := func(path string, body any) string {
 		status, result := fixture.call("POST", path, body, "")
 		if status >= 300 {

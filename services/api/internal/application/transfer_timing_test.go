@@ -7,6 +7,7 @@ import (
 
 func TestRiskCountsOnlyDispatchedTransferArrivalsAndPartialRemainder(t *testing.T) {
 	fixture := newOperationalFixture(t)
+	configureTransferApproval(t, fixture)
 	insertPlanningForecast(t, fixture, fixture.branch, 1000)
 	create := func(path string, body any) string {
 		status, result := fixture.call("POST", path, body, "")
@@ -33,6 +34,7 @@ func TestRiskCountsOnlyDispatchedTransferArrivalsAndPartialRemainder(t *testing.
 	if len(getRisk()["arrivals"].([]any)) != 0 {
 		t.Fatal("undispatched stock treated as incoming")
 	}
+	approveSecurityTransfer(t, fixture, transfer)
 	status, result = fixture.call("POST", "/transfers/"+transfer+"/dispatch", map[string]any{}, "")
 	if status != 200 {
 		t.Fatal(status, result)

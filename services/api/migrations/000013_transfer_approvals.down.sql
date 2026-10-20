@@ -2,7 +2,18 @@ LOCK TABLE transfer_orders, approval_decisions IN ACCESS EXCLUSIVE MODE;
 
 DO $$
 BEGIN
-  IF EXISTS(SELECT 1 FROM transfer_orders WHERE approval_policy_id IS NOT NULL OR status IN ('draft','pending_approval','approved','rejected','cancelled'))
+  IF EXISTS(SELECT 1 FROM transfer_orders
+    WHERE approval_policy_id IS NOT NULL
+       OR approval_steps IS NOT NULL
+       OR approval_step_index <> 0
+       OR approval_expires_at IS NOT NULL
+       OR require_distinct_approvers <> false
+       OR approver_role IS NOT NULL
+       OR allow_self_approval <> false
+       OR version <> 1
+       OR approved_version IS NOT NULL
+       OR created_by IS NOT NULL
+       OR status IN ('draft','pending_approval','approved','rejected','cancelled'))
      OR EXISTS(SELECT 1 FROM approval_decisions WHERE transfer_order_id IS NOT NULL) THEN
     RAISE EXCEPTION 'cannot downgrade migration 13: transfer approval policies or decisions exist'
       USING ERRCODE = '55000';

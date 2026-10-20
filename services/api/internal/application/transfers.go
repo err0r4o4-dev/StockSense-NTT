@@ -2,17 +2,24 @@ package application
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 )
 
 func (api *API) transferRoutes(router chi.Router) {
 	api.route(router, "GET", "/transfers", "read", func(session *session, request *http.Request, _ []byte) (any, error) {
 		limit, offset := bounds(request)
 		statusParam := request.URL.Query().Get("status")
-		return session.list(`SELECT t.*,s.name AS source_name,d.name AS destination_name,
+		switch statusParam {
+		case "", "draft", "pending_approval", "approved", "rejected", "reserved", "in_transit", "partially_received", "completed", "cancelled":
+		default:
+			return nil, invalid("Invalid transfer status.")
+		}
+		return session.paginatedList(`SELECT t.*,s.name AS source_name,d.name AS destination_name,
  (SELECT coalesce(jsonb_agg(to_jsonb(i)),'[]'::jsonb) FROM transfer_order_items i WHERE i.organization_id=t.organization_id AND i.transfer_order_id=t.id) AS items
  FROM transfer_orders t
  JOIN locations s ON s.organization_id=t.organization_id AND s.id=t.source_location_id
@@ -21,7 +28,7 @@ func (api *API) transferRoutes(router chi.Router) {
    AND ($5::text IS NULL OR t.status=$5)
    AND (cardinality($2::uuid[])=0 OR (s.branch_id=ANY($2::uuid[]) OR d.branch_id=ANY($2::uuid[])))
  ORDER BY t.created_at DESC,t.id
- LIMIT $3 OFFSET $4`, session.org, session.branches, limit, offset, nilIfEmpty(statusParam))
+ LIMIT $3 OFFSET $4`, limit, offset, session.org, session.branches, limit+1, offset, nilIfEmpty(statusParam))
 	})
 
 	api.route(router, "POST", "/transfers", "stock", func(session *session, _ *http.Request, data []byte) (any, error) {
@@ -54,27 +61,13 @@ func (api *API) transferRoutes(router chi.Router) {
 			}
 		}
 
-		initialStatus := "reserved"
-		if input.Draft {
-			initialStatus = "draft"
-		}
-
 		var id string
-		err := session.tx.QueryRow(session.ctx, "INSERT INTO transfer_orders(organization_id,source_location_id,destination_location_id,expected_date,created_by,status) VALUES($1,$2,$3,$4,$5,$6) RETURNING id", session.org, input.Source, input.Destination, input.ExpectedDate, session.actor, initialStatus).Scan(&id)
+		err := session.tx.QueryRow(session.ctx, "INSERT INTO transfer_orders(organization_id,source_location_id,destination_location_id,expected_date,created_by,status) VALUES($1,$2,$3,$4,$5,'draft') RETURNING id", session.org, input.Source, input.Destination, input.ExpectedDate, session.actor).Scan(&id)
 		if err != nil {
 			return nil, err
 		}
 
 		for _, line := range input.Items {
-			if !input.Draft {
-				command, err := session.tx.Exec(session.ctx, "UPDATE inventory_balances SET reserved_milli=reserved_milli+$4,updated_at=now() WHERE organization_id=$1 AND location_id=$2 AND product_id=$3 AND on_hand_milli-reserved_milli>=$4", session.org, input.Source, line.Product, line.Quantity)
-				if err != nil {
-					return nil, err
-				}
-				if command.RowsAffected() != 1 {
-					return nil, conflict("Insufficient available source stock.")
-				}
-			}
 			_, err = session.tx.Exec(session.ctx, "INSERT INTO transfer_order_items(organization_id,transfer_order_id,product_id,quantity_milli) VALUES($1,$2,$3,$4)", session.org, id, line.Product, line.Quantity)
 			if err != nil {
 				return nil, err
@@ -117,9 +110,15 @@ func (session *session) evaluateTransferApprovalPolicy(id, sourceLocation, destL
 	var orderCategories []string
 	for catRows.Next() {
 		var catID string
-		if err := catRows.Scan(&catID); err == nil {
-			orderCategories = append(orderCategories, catID)
+		if err := catRows.Scan(&catID); err != nil {
+			catRows.Close()
+			return err
 		}
+		orderCategories = append(orderCategories, catID)
+	}
+	if err := catRows.Err(); err != nil {
+		catRows.Close()
+		return err
 	}
 	catRows.Close()
 
@@ -130,15 +129,24 @@ func (session *session) evaluateTransferApprovalPolicy(id, sourceLocation, destL
 	var orderProducts []string
 	for prodRows.Next() {
 		var prodID string
-		if err := prodRows.Scan(&prodID); err == nil {
-			orderProducts = append(orderProducts, prodID)
+		if err := prodRows.Scan(&prodID); err != nil {
+			prodRows.Close()
+			return err
 		}
+		orderProducts = append(orderProducts, prodID)
+	}
+	if err := prodRows.Err(); err != nil {
+		prodRows.Close()
+		return err
 	}
 	prodRows.Close()
 
 	orderRisk := "healthy"
 	if len(orderProducts) > 0 {
-		risks, _ := session.risks(destBranch, "")
+		risks, err := session.risks(destBranch, "")
+		if err != nil {
+			return err
+		}
 		riskMap := make(map[string]string)
 		for _, r := range risks {
 			riskMap[r.Product] = r.Severity
@@ -154,13 +162,21 @@ func (session *session) evaluateTransferApprovalPolicy(id, sourceLocation, destL
 		}
 	}
 
-	var transferValue int64
-	_ = session.tx.QueryRow(session.ctx, `SELECT coalesce(sum((toi.quantity_milli * coalesce(sp.unit_cost_minor, 0)) / 1000), 0) FROM transfer_order_items toi LEFT JOIN LATERAL (SELECT unit_cost_minor FROM supplier_products WHERE organization_id=toi.organization_id AND product_id=toi.product_id ORDER BY unit_cost_minor ASC LIMIT 1) sp ON true WHERE toi.organization_id=$1 AND toi.transfer_order_id=$2`, session.org, id).Scan(&transferValue)
-
-	var transportCost int64
-	_ = session.tx.QueryRow(session.ctx, `SELECT coalesce(cost_minor, 0) FROM transfer_policies WHERE organization_id=$1 AND source_branch_id=$2 AND destination_branch_id=$3`, session.org, sourceBranch, destBranch).Scan(&transportCost)
-
-	totalMinor := transferValue + transportCost
+	var totalMinor string
+	var missingPrice bool
+	err = session.tx.QueryRow(session.ctx, `SELECT
+ (ceil(coalesce(sum(toi.quantity_milli::numeric * sp.unit_cost_minor),0)/1000)
+   + coalesce((SELECT cost_minor::numeric FROM transfer_policies WHERE organization_id=$1 AND source_branch_id=$3 AND destination_branch_id=$4),0))::text,
+ coalesce(bool_or(sp.unit_cost_minor IS NULL),true)
+ FROM transfer_order_items toi
+ LEFT JOIN LATERAL (SELECT max(unit_cost_minor) AS unit_cost_minor FROM supplier_products WHERE organization_id=toi.organization_id AND product_id=toi.product_id) sp ON true
+ WHERE toi.organization_id=$1 AND toi.transfer_order_id=$2`, session.org, id, sourceBranch, destBranch).Scan(&totalMinor, &missingPrice)
+	if err != nil {
+		return err
+	}
+	if missingPrice {
+		return conflict("Every transfer product requires a supplier catalog valuation before approval.")
+	}
 
 	var policy, role string
 	var self, distinct bool
@@ -169,17 +185,25 @@ func (session *session) evaluateTransferApprovalPolicy(id, sourceLocation, destL
 
 	err = session.tx.QueryRow(session.ctx, `SELECT id,approver_role,allow_self_approval,steps,expires_after_hours,require_distinct_approvers
 FROM approval_policies
-WHERE organization_id=$1 AND active AND min_amount_minor<=$2
+WHERE organization_id=$1 AND active AND min_amount_minor::numeric<=$2::numeric
   AND (branch_id IS NULL OR branch_id=$3 OR branch_id=$4)
   AND (category_id IS NULL OR category_id=ANY($5::uuid[]))
   AND (risk_level IS NULL OR (CASE WHEN $6='critical' THEN true WHEN $6='warning' AND risk_level IN ('healthy','warning') THEN true WHEN $6='healthy' AND risk_level='healthy' THEN true ELSE false END))
 ORDER BY min_amount_minor DESC,(category_id IS NOT NULL) DESC,(CASE risk_level WHEN 'critical' THEN 3 WHEN 'warning' THEN 2 WHEN 'healthy' THEN 1 ELSE 0 END) DESC,(branch_id IS NOT NULL) DESC,id LIMIT 1`,
 		session.org, totalMinor, destBranch, sourceBranch, orderCategories, orderRisk).Scan(&policy, &role, &self, &raw, &hours, &distinct)
 
-	if err == nil {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return conflict("A matching active approval policy is required before submitting a transfer.")
+	}
+	if err != nil {
+		return err
+	}
+	{
 		steps := []approvalStep{}
 		if len(raw) > 0 {
-			_ = json.Unmarshal(raw, &steps)
+			if err := json.Unmarshal(raw, &steps); err != nil {
+				return err
+			}
 		}
 		if len(steps) == 0 {
 			steps = []approvalStep{{role, self}}
@@ -188,8 +212,6 @@ ORDER BY min_amount_minor DESC,(category_id IS NOT NULL) DESC,(CASE risk_level W
 			session.org, id, jsonBytes(steps), policy, hours, distinct, steps[0].Role, steps[0].Self)
 		return err
 	}
-
-	return nil
 }
 
 func (session *session) transferAction(id, action string, data []byte) (any, error) {
@@ -216,45 +238,38 @@ func (session *session) transferAction(id, action string, data []byte) (any, err
 	}
 
 	var sourceBranch, destBranch string
-	_ = session.tx.QueryRow(session.ctx, "SELECT branch_id FROM locations WHERE organization_id=$1 AND id=$2", session.org, source).Scan(&sourceBranch)
-	_ = session.tx.QueryRow(session.ctx, "SELECT branch_id FROM locations WHERE organization_id=$1 AND id=$2", session.org, destination).Scan(&destBranch)
+	if err = session.tx.QueryRow(session.ctx, "SELECT branch_id FROM locations WHERE organization_id=$1 AND id=$2", session.org, source).Scan(&sourceBranch); err != nil {
+		return nil, err
+	}
+	if err = session.tx.QueryRow(session.ctx, "SELECT branch_id FROM locations WHERE organization_id=$1 AND id=$2", session.org, destination).Scan(&destBranch); err != nil {
+		return nil, err
+	}
+	if action == "approve" || action == "reject" {
+		if !transferBranchAllowed(session.branches, sourceBranch, destBranch) {
+			return nil, denied()
+		}
+	} else {
+		if err = session.location(destination); err != nil {
+			return nil, err
+		}
+		if action != "receive" {
+			if err = session.location(source); err != nil {
+				return nil, err
+			}
+		}
+	}
 
 	steps := []approvalStep{}
 	if len(raw) > 0 {
-		_ = json.Unmarshal(raw, &steps)
+		if err = json.Unmarshal(raw, &steps); err != nil {
+			return nil, err
+		}
 	}
 
 	switch action {
 	case "submit":
 		if status != "draft" {
 			return nil, conflict("Only draft transfers can be submitted.")
-		}
-		rows, err := session.tx.Query(session.ctx, "SELECT product_id,quantity_milli FROM transfer_order_items WHERE organization_id=$1 AND transfer_order_id=$2 ORDER BY product_id", session.org, id)
-		if err != nil {
-			return nil, err
-		}
-		lines := []item{}
-		for rows.Next() {
-			var line item
-			if err = rows.Scan(&line.Product, &line.Quantity); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			lines = append(lines, line)
-		}
-		rows.Close()
-		for _, line := range lines {
-			cmd, err := session.tx.Exec(session.ctx, "UPDATE inventory_balances SET reserved_milli=reserved_milli+$4,updated_at=now() WHERE organization_id=$1 AND location_id=$2 AND product_id=$3 AND on_hand_milli-reserved_milli>=$4", session.org, source, line.Product, line.Quantity)
-			if err != nil {
-				return nil, err
-			}
-			if cmd.RowsAffected() != 1 {
-				return nil, conflict("Insufficient available source stock.")
-			}
-		}
-		_, err = session.tx.Exec(session.ctx, "UPDATE transfer_orders SET status='reserved' WHERE organization_id=$1 AND id=$2", session.org, id)
-		if err != nil {
-			return nil, err
 		}
 		if err = session.evaluateTransferApprovalPolicy(id, source, destination); err != nil {
 			return nil, err
@@ -275,18 +290,6 @@ func (session *session) transferAction(id, action string, data []byte) (any, err
 		if (session.role != "organization_admin" && session.role != step.Role) || (!step.Self && creator == session.actor) {
 			return nil, denied()
 		}
-		if session.role != "organization_admin" && len(session.branches) > 0 {
-			hasBranch := false
-			for _, b := range session.branches {
-				if b == sourceBranch || b == destBranch {
-					hasBranch = true
-					break
-				}
-			}
-			if !hasBranch {
-				return nil, denied()
-			}
-		}
 		if distinct {
 			var used bool
 			err = session.tx.QueryRow(session.ctx, "SELECT EXISTS(SELECT 1 FROM approval_decisions WHERE organization_id=$1 AND transfer_order_id=$2 AND document_version=$3 AND decision='approve' AND actor=$4)", session.org, id, version, session.actor).Scan(&used)
@@ -305,6 +308,15 @@ func (session *session) transferAction(id, action string, data []byte) (any, err
 		nextStatus := "pending_approval"
 		if index == len(steps) {
 			nextStatus = "approved"
+			if err = session.validateTransferApprovalAuthority(id, version, sourceBranch, destBranch, creator, steps, distinct); err != nil {
+				return nil, err
+			}
+			if err = session.changeTransferReservation(id, source, true); err != nil {
+				return nil, err
+			}
+			if !expiry.After(time.Now()) {
+				return nil, conflict("Transfer approval expired while reserving stock.")
+			}
 		}
 		nextRole := steps[min(index, len(steps)-1)].Role
 		nextSelf := steps[min(index, len(steps)-1)].Self
@@ -328,18 +340,6 @@ func (session *session) transferAction(id, action string, data []byte) (any, err
 		if (session.role != "organization_admin" && session.role != step.Role) || (!step.Self && creator == session.actor) {
 			return nil, denied()
 		}
-		if session.role != "organization_admin" && len(session.branches) > 0 {
-			hasBranch := false
-			for _, b := range session.branches {
-				if b == sourceBranch || b == destBranch {
-					hasBranch = true
-					break
-				}
-			}
-			if !hasBranch {
-				return nil, denied()
-			}
-		}
 		_, err = session.tx.Exec(session.ctx, "INSERT INTO approval_decisions(organization_id,transfer_order_id,actor,decision,document_version,step_index,reason) VALUES($1,$2,$3,'reject',$4,$5,$6)", session.org, id, session.actor, version, index, reason)
 		if err != nil {
 			return nil, err
@@ -348,42 +348,14 @@ func (session *session) transferAction(id, action string, data []byte) (any, err
 		if err != nil {
 			return nil, err
 		}
-		// Unreserve stock at source
-		rows, err := session.tx.Query(session.ctx, "SELECT product_id,quantity_milli FROM transfer_order_items WHERE organization_id=$1 AND transfer_order_id=$2", session.org, id)
-		if err != nil {
-			return nil, err
-		}
-		lines := []item{}
-		for rows.Next() {
-			var line item
-			if err = rows.Scan(&line.Product, &line.Quantity); err == nil {
-				lines = append(lines, line)
-			}
-		}
-		rows.Close()
-		for _, line := range lines {
-			_, _ = session.tx.Exec(session.ctx, "UPDATE inventory_balances SET reserved_milli=reserved_milli-$4 WHERE organization_id=$1 AND location_id=$2 AND product_id=$3 AND reserved_milli>=$4", session.org, source, line.Product, line.Quantity)
-		}
 
 	case "cancel":
 		if status != "draft" && status != "pending_approval" && status != "approved" && status != "reserved" {
 			return nil, conflict("Cannot cancel a transfer that is already dispatched, completed, or cancelled.")
 		}
-		if status == "pending_approval" || status == "approved" || status == "reserved" {
-			rows, err := session.tx.Query(session.ctx, "SELECT product_id,quantity_milli FROM transfer_order_items WHERE organization_id=$1 AND transfer_order_id=$2", session.org, id)
-			if err != nil {
+		if status == "approved" || status == "reserved" {
+			if err = session.changeTransferReservation(id, source, false); err != nil {
 				return nil, err
-			}
-			lines := []item{}
-			for rows.Next() {
-				var line item
-				if err = rows.Scan(&line.Product, &line.Quantity); err == nil {
-					lines = append(lines, line)
-				}
-			}
-			rows.Close()
-			for _, line := range lines {
-				_, _ = session.tx.Exec(session.ctx, "UPDATE inventory_balances SET reserved_milli=reserved_milli-$4 WHERE organization_id=$1 AND location_id=$2 AND product_id=$3 AND reserved_milli>=$4", session.org, source, line.Product, line.Quantity)
 			}
 		}
 		_, err = session.tx.Exec(session.ctx, "UPDATE transfer_orders SET status='cancelled' WHERE organization_id=$1 AND id=$2", session.org, id)
@@ -392,14 +364,14 @@ func (session *session) transferAction(id, action string, data []byte) (any, err
 		}
 
 	case "dispatch":
-		if status != "reserved" && status != "approved" {
+		if status != "approved" {
 			if status == "pending_approval" {
 				return nil, conflict("Transfer requires approval before dispatch.")
 			}
 			if status == "rejected" {
 				return nil, conflict("Rejected transfers cannot be dispatched.")
 			}
-			return nil, conflict("Only approved or reserved transfers can be dispatched.")
+			return nil, conflict("Only approved transfers can be dispatched.")
 		}
 		if err = session.location(source); err != nil {
 			return nil, err
@@ -407,7 +379,10 @@ func (session *session) transferAction(id, action string, data []byte) (any, err
 		if err = session.location(destination); err != nil {
 			return nil, err
 		}
-		if policyID != nil {
+		if policyID == nil {
+			return nil, conflict("A transfer approval policy is required before dispatch.")
+		}
+		{
 			if approvedVersion == nil || *approvedVersion != version || expiry == nil || !expiry.After(time.Now()) || len(steps) == 0 || index != len(steps) {
 				return nil, conflict("Transfer approval is incomplete, expired or stale.")
 			}
@@ -444,6 +419,9 @@ func (session *session) transferAction(id, action string, data []byte) (any, err
 			if err = session.move(source, line.Product, -line.Quantity, "Transfer dispatched", id); err != nil {
 				return nil, err
 			}
+		}
+		if !expiry.After(time.Now()) {
+			return nil, conflict("Transfer approval expired while dispatching stock.")
 		}
 		_, err = session.tx.Exec(session.ctx, "UPDATE transfer_orders SET status='in_transit' WHERE organization_id=$1 AND id=$2", session.org, id)
 		if err != nil {
@@ -522,7 +500,77 @@ WHERE i.organization_id=$1 AND i.transfer_order_id=$2
 	return session.object("SELECT * FROM transfer_orders WHERE organization_id=$1 AND id=$2", session.org, id)
 }
 
+func transferBranchAllowed(branches []string, source, destination string) bool {
+	if len(branches) == 0 {
+		return true
+	}
+	for _, branch := range branches {
+		if branch == source || branch == destination {
+			return true
+		}
+	}
+	return false
+}
+
+func (session *session) changeTransferReservation(id, source string, reserve bool) error {
+	rows, err := session.tx.Query(session.ctx, "SELECT product_id,quantity_milli FROM transfer_order_items WHERE organization_id=$1 AND transfer_order_id=$2 ORDER BY product_id", session.org, id)
+	if err != nil {
+		return err
+	}
+	lines := []item{}
+	for rows.Next() {
+		var line item
+		if err = rows.Scan(&line.Product, &line.Quantity); err != nil {
+			rows.Close()
+			return err
+		}
+		lines = append(lines, line)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return err
+	}
+	if len(lines) == 0 {
+		return conflict("Transfer has no product lines.")
+	}
+	query := "UPDATE inventory_balances SET reserved_milli=reserved_milli-$4,updated_at=now() WHERE organization_id=$1 AND location_id=$2 AND product_id=$3 AND reserved_milli>=$4"
+	if reserve {
+		query = "UPDATE inventory_balances SET reserved_milli=reserved_milli+$4,updated_at=now() WHERE organization_id=$1 AND location_id=$2 AND product_id=$3 AND on_hand_milli-reserved_milli>=$4"
+	}
+	for _, line := range lines {
+		command, err := session.tx.Exec(session.ctx, query, session.org, source, line.Product, line.Quantity)
+		if err != nil {
+			return err
+		}
+		if command.RowsAffected() != 1 {
+			return conflict("Insufficient source stock or reservation is no longer valid.")
+		}
+	}
+	return nil
+}
+
 func (session *session) validateTransferApprovalAuthority(id string, version int, sourceBranch, destBranch, creator string, steps []approvalStep, distinct bool) error {
+	authorities, err := session.tx.Query(session.ctx, `SELECT subject FROM memberships
+WHERE organization_id=$1 AND subject IN (
+ SELECT actor FROM approval_decisions WHERE organization_id=$1 AND transfer_order_id=$2 AND document_version=$3 AND decision='approve'
+)
+ORDER BY subject FOR SHARE`, session.org, id, version)
+	if err != nil {
+		return err
+	}
+	for authorities.Next() {
+		var actor string
+		if err = authorities.Scan(&actor); err != nil {
+			authorities.Close()
+			return err
+		}
+	}
+	err = authorities.Err()
+	authorities.Close()
+	if err != nil {
+		return err
+	}
 	rows, err := session.tx.Query(session.ctx, `SELECT d.step_index,d.actor,m.role,m.branch_ids::text[]
 FROM approval_decisions d
 LEFT JOIN memberships m ON m.organization_id=d.organization_id AND m.subject=d.actor

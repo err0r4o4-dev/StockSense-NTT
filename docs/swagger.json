@@ -293,12 +293,32 @@
     },
     "/api/v1/transfers/{id}/dispatch": {
       "post": {
-        "$ref": "#/components/x-mutation/TransferAction"
+        "$ref": "#/components/x-mutation/TransferDispatch"
       }
     },
     "/api/v1/transfers/{id}/receive": {
       "post": {
         "$ref": "#/components/x-mutation/ReceiveTransfer"
+      }
+    },
+    "/api/v1/transfers/{id}/submit": {
+      "post": {
+        "$ref": "#/components/x-mutation/TransferSubmit"
+      }
+    },
+    "/api/v1/transfers/{id}/approve": {
+      "post": {
+        "$ref": "#/components/x-mutation/TransferApprove"
+      }
+    },
+    "/api/v1/transfers/{id}/reject": {
+      "post": {
+        "$ref": "#/components/x-mutation/TransferReject"
+      }
+    },
+    "/api/v1/transfers/{id}/cancel": {
+      "post": {
+        "$ref": "#/components/x-mutation/TransferCancel"
       }
     },
     "/api/v1/product-categories": {
@@ -425,6 +445,14 @@
         "schema": {
           "$ref": "#/components/schemas/UUID"
         }
+      },
+      "TransferOrderID": {
+        "name": "transfer_order_id",
+        "in": "query",
+        "schema": {
+          "$ref": "#/components/schemas/UUID"
+        },
+        "description": "Optional transfer approval-history filter."
       }
     },
     "requestBodies": {
@@ -1702,7 +1730,8 @@
             "default": true,
             "description": "Only active matching policies can be selected for new submissions. Existing submitted snapshots remain unchanged."
           }
-        }
+        },
+        "description": "Shared purchase-order and transfer approval policy. The policy must match the document organization, authorized branch scope, and minimum known valuation. A non-draft transfer without a matching active policy or known valuation is rejected with 409; a matching transfer snapshots the policy and enters pending_approval without reserving stock."
       },
       "MembershipInput": {
         "type": "object",
@@ -2589,13 +2618,59 @@
           "destination_location_id": {
             "$ref": "#/components/schemas/UUID"
           },
+          "approval_policy_id": {
+            "$ref": "#/components/schemas/UUID",
+            "nullable": true
+          },
+          "approval_steps": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "$ref": "#/components/schemas/ApprovalStepInput"
+            }
+          },
+          "approval_step_index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "approval_expires_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "nullable": true
+          },
+          "require_distinct_approvers": {
+            "type": "boolean"
+          },
+          "approver_role": {
+            "$ref": "#/components/schemas/Role",
+            "nullable": true
+          },
+          "allow_self_approval": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "approved_version": {
+            "type": "integer",
+            "nullable": true
+          },
+          "created_by": {
+            "type": "string",
+            "nullable": true
+          },
           "status": {
             "type": "string",
             "enum": [
+              "draft",
+              "pending_approval",
+              "approved",
+              "rejected",
               "reserved",
               "in_transit",
               "partially_received",
-              "completed"
+              "completed",
+              "cancelled"
             ]
           },
           "created_at": {
@@ -2823,6 +2898,8 @@
           "id",
           "organization_id",
           "purchase_order_id",
+          "transfer_order_id",
+          "document_type",
           "actor",
           "decision",
           "document_version",
@@ -2841,7 +2918,19 @@
             "$ref": "#/components/schemas/UUID"
           },
           "purchase_order_id": {
-            "$ref": "#/components/schemas/UUID"
+            "$ref": "#/components/schemas/UUID",
+            "nullable": true
+          },
+          "transfer_order_id": {
+            "$ref": "#/components/schemas/UUID",
+            "nullable": true
+          },
+          "document_type": {
+            "type": "string",
+            "enum": [
+              "purchase",
+              "transfer"
+            ]
           },
           "actor": {
             "type": "string"
@@ -4221,7 +4310,8 @@
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
-                    "items"
+                    "items",
+                    "next_offset"
                   ],
                   "properties": {
                     "items": {
@@ -4229,6 +4319,11 @@
                       "items": {
                         "$ref": "#/components/schemas/Transfer"
                       }
+                    },
+                    "next_offset": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
                     }
                   }
                 }
@@ -4260,6 +4355,9 @@
           },
           {
             "$ref": "#/components/parameters/PurchaseOrderID"
+          },
+          {
+            "$ref": "#/components/parameters/TransferOrderID"
           }
         ],
         "responses": {
@@ -5982,10 +6080,178 @@
           "422": {
             "$ref": "#/components/responses/Error"
           }
+        },
+        "description": "Creates a transfer. `draft: true` creates a draft and never reserves stock. Otherwise the transfer requires a matching active approval policy and known valuation, snapshots that policy, and enters `pending_approval`; a missing policy or valuation returns 409. Stock is reserved atomically only after final approval."
+      },
+      "TransferSubmit": {
+        "operationId": "submitTransfer",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Organization"
+          },
+          {
+            "$ref": "#/components/parameters/ID"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/EmptyInput"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transfer"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "description": "Submits a draft transfer. It requires a matching active approval policy and known valuation, snapshots the policy, and enters `pending_approval`; otherwise it returns 409. It does not reserve stock."
+      },
+      "TransferApprove": {
+        "operationId": "approveTransfer",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Organization"
+          },
+          {
+            "$ref": "#/components/parameters/ID"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/DecisionRequest"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transfer"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "description": "Records an approval decision using the current version and approval step. Final approval atomically reserves stock and returns `approved`; insufficient stock returns 409."
+      },
+      "TransferReject": {
+        "operationId": "rejectTransfer",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Organization"
+          },
+          {
+            "$ref": "#/components/parameters/ID"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/DecisionRequest"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transfer"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "description": "Records a rejection decision using the current version and approval step and returns the rejected transfer. Pending transfers have no stock reservation."
+      },
+      "TransferCancel": {
+        "operationId": "cancelTransfer",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Organization"
+          },
+          {
+            "$ref": "#/components/parameters/ID"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/EmptyInput"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transfer"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
         }
       },
-      "TransferAction": {
-        "operationId": "transferAction",
+      "TransferDispatch": {
+        "operationId": "dispatchTransfer",
         "parameters": [
           {
             "$ref": "#/components/parameters/Organization"

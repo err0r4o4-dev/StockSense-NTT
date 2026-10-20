@@ -91,13 +91,40 @@ describe("transfer approvals UI", () => {
     await user.click(submitBtn);
 
     await waitFor(() => {
-      expect(screen.getByText("Transfer decision recorded. Approved transfers may now be dispatched.")).toBeInTheDocument();
+      expect(screen.getByText("Transfer decision recorded.")).toBeInTheDocument();
     });
 
     // Check that approval POST was made
     expect(fetcher).toHaveBeenCalledWith(
       expect.stringContaining(`/transfers/${transferId}/approve`),
-      expect.objectContaining({ method: "POST" })
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ reason: "", version: 1, step_index: 0 }) })
+    );
+  });
+
+  it("records rejection with the current document version and approval step", async () => {
+    const user = userEvent.setup();
+    const fetcher = vi.fn(async (input: string | URL | Request, options?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/purchase-orders?")) return respond({ items: [], next_offset: null });
+      if (url.includes("/transfers?status=pending_approval")) return respond({ items: [pendingTransfer], next_offset: null });
+      if (url.includes(`/transfers/${transferId}/reject`) && options?.method === "POST") return respond({ ...pendingTransfer, status: "rejected" });
+      if (url.includes("/approvals?")) return respond({ items: [], next_offset: null });
+      if (url.includes("/approval-policies?")) return respond({ items: [], next_offset: null });
+      return respond({ items: [] });
+    });
+    vi.stubGlobal("fetch", fetcher);
+
+    mount(<Approvals />);
+    await user.click(await screen.findByRole("button", { name: "Transfers" }));
+    await user.click(await screen.findByRole("button", { name: `Review transfer ${transferId}` }));
+    await user.selectOptions(screen.getByLabelText("Decision"), "reject");
+    await user.type(screen.getByLabelText("Decision reason"), "Destination is unavailable.");
+    await user.click(screen.getByRole("button", { name: "Record decision" }));
+
+    expect(await screen.findByText("Transfer decision recorded.")).toBeInTheDocument();
+    expect(fetcher).toHaveBeenCalledWith(
+      expect.stringContaining(`/transfers/${transferId}/reject`),
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ reason: "Destination is unavailable.", version: 1, step_index: 0 }) })
     );
   });
 
@@ -123,6 +150,56 @@ describe("transfer approvals UI", () => {
     expect(await screen.findByText(`Transfer ${transferId}`)).toBeInTheDocument();
     expect(screen.getAllByText("pending_approval").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Step 1")).toBeInTheDocument();
-    expect(screen.getByText("in_transit")).toBeInTheDocument();
+    expect(screen.getAllByText("in_transit").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("sends transfer decisions to the approval inbox instead of exposing raw approve or reject forms", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.endsWith("/locations")) return respond({ items: [] });
+      if (url.endsWith("/products")) return respond({ items: [] });
+      if (url.includes("/receipts") || url.endsWith("/transfers")) return respond({ items: [] });
+      return respond({ items: [] });
+    }));
+
+    mount(<Transfers />);
+
+    expect(await screen.findByRole("link", { name: "Open the approval inbox" })).toHaveAttribute("href", "/approvals");
+    expect(screen.queryByRole("heading", { name: "Approve transfer" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Reject transfer" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Dispatch transfer" })).not.toBeInTheDocument();
+  });
+
+  it("saves a transfer draft without submitting it for approval or reserving stock", async () => {
+    const user = userEvent.setup();
+    const fetcher = vi.fn(async (input: string | URL | Request, options?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/locations")) return respond({ items: [{ id: sourceId, name: "Central Warehouse" }, { id: destId, name: "Branch 1 Shelf" }] });
+      if (url.endsWith("/products")) return respond({ items: [{ id: productId, name: "Product A" }] });
+      if (url.includes("/receipts") || url.endsWith("/transfers")) {
+        if (options?.method === "POST") return respond({ id: transferId, status: "draft" });
+        return respond({ items: [] });
+      }
+      return respond({ items: [] });
+    });
+    vi.stubGlobal("fetch", fetcher);
+
+    mount(<Transfers />);
+
+    await waitFor(() => expect(screen.getByLabelText("Source location")).not.toBeDisabled());
+    await user.selectOptions(screen.getByLabelText("Source location"), sourceId);
+    await user.selectOptions(screen.getByLabelText("Destination location"), destId);
+    await user.selectOptions(screen.getByLabelText("Product"), productId);
+    await user.type(screen.getByLabelText("Quantity (thousandths)"), "5000");
+    await user.click(screen.getByLabelText("Save as draft"));
+    await user.click(screen.getByRole("button", { name: "Save transfer draft" }));
+
+    expect(fetcher).toHaveBeenCalledWith(
+      "/api/v1/transfers",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ source_location_id: sourceId, destination_location_id: destId, items: [{ product_id: productId, quantity_milli: 5000 }], draft: true }),
+      })
+    );
   });
 });

@@ -124,10 +124,12 @@ func TestSnapshotDeduplicatesSourceAndCannotEraseReservations(t *testing.T) {
 	if status != 409 {
 		t.Fatalf("changed snapshot accepted %d %+v", status, result)
 	}
+	configureTransferApproval(t, fixture)
 	status, result = fixture.call("POST", "/transfers", map[string]any{"source_location_id": fixture.location, "destination_location_id": fixture.shelf, "items": []item{{Product: fixture.product, Quantity: 6000}}}, "")
 	if status != 200 {
 		t.Fatal(status, result)
 	}
+	approveSecurityTransfer(t, fixture, result["id"].(string))
 	snapshot["snapshot_id"] = "snapshot-2"
 	snapshot["observed_at"] = time.Now().UTC().Format(time.RFC3339Nano)
 	snapshot["items"] = []any{map[string]any{"product_id": fixture.product, "counted_milli": 1000}}

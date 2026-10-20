@@ -39,6 +39,9 @@ func TestTransferApprovalsDowngradeGuard(t *testing.T) {
 		t.Fatalf("discover migrations: %v", err)
 	}
 	for _, name := range migrations {
+		if filepath.Base(name) == "000014_transfer_approval_reservations.up.sql" {
+			break
+		}
 		body, err := os.ReadFile(name)
 		if err != nil {
 			t.Fatal(err)
@@ -68,23 +71,55 @@ func TestTransferApprovalsDowngradeGuard(t *testing.T) {
 	if err = tx.QueryRow(ctx, "INSERT INTO approval_policies(organization_id,name,min_amount_minor,approver_role) VALUES($1,'Transfer Policy',0,'organization_admin') RETURNING id", orgId).Scan(&policyId); err != nil {
 		t.Fatal(err)
 	}
-	if err = tx.QueryRow(ctx, "INSERT INTO transfer_orders(organization_id,source_location_id,destination_location_id,status,approval_policy_id) VALUES($1,$2,$3,'pending_approval',$4) RETURNING id", orgId, locA, locB, policyId).Scan(&transferId); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = tx.Exec(ctx, "INSERT INTO approval_decisions(organization_id,transfer_order_id,actor,decision,document_version,step_index,reason) VALUES($1,$2,'transfer-guard-user','approve',1,0,'Approved')", orgId, transferId); err != nil {
-		t.Fatal(err)
-	}
-
 	downBody, err := os.ReadFile(filepath.Join("..", "..", "..", "migrations", "000013_transfer_approvals.down.sql"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = tx.Exec(ctx, string(downBody))
-	if err == nil {
-		t.Fatal("expected downgrade to fail when transfer approval decisions or policy references exist")
-	}
-	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) || pgErr.Code != "55000" {
-		t.Fatalf("expected SQLSTATE 55000, got %v", err)
+	for _, test := range []struct {
+		name      string
+		statement string
+	}{
+		{"created by", "INSERT INTO transfer_orders(organization_id,source_location_id,destination_location_id,created_by) VALUES($1,$2,$3,'transfer-guard-user')"},
+		{"policy", "INSERT INTO transfer_orders(organization_id,source_location_id,destination_location_id,approval_policy_id) VALUES($1,$2,$3,$4)"},
+		{"steps", "INSERT INTO transfer_orders(organization_id,source_location_id,destination_location_id,approval_steps) VALUES($1,$2,$3,'[]')"},
+		{"step index", "INSERT INTO transfer_orders(organization_id,source_location_id,destination_location_id,approval_step_index) VALUES($1,$2,$3,1)"},
+		{"expiry", "INSERT INTO transfer_orders(organization_id,source_location_id,destination_location_id,approval_expires_at) VALUES($1,$2,$3,now())"},
+		{"distinct approvers", "INSERT INTO transfer_orders(organization_id,source_location_id,destination_location_id,require_distinct_approvers) VALUES($1,$2,$3,true)"},
+		{"approver role", "INSERT INTO transfer_orders(organization_id,source_location_id,destination_location_id,approver_role) VALUES($1,$2,$3,'organization_admin')"},
+		{"self approval", "INSERT INTO transfer_orders(organization_id,source_location_id,destination_location_id,allow_self_approval) VALUES($1,$2,$3,true)"},
+		{"version", "INSERT INTO transfer_orders(organization_id,source_location_id,destination_location_id,version) VALUES($1,$2,$3,2)"},
+		{"approved version", "INSERT INTO transfer_orders(organization_id,source_location_id,destination_location_id,approved_version) VALUES($1,$2,$3,1)"},
+		{"transfer decision", "INSERT INTO approval_decisions(organization_id,transfer_order_id,actor,decision,document_version,step_index,reason) VALUES($1,$2,'transfer-guard-user','approve',1,0,'Approved')"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			variant, err := tx.Begin(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer variant.Rollback(ctx)
+			if test.name == "transfer decision" {
+				if err = variant.QueryRow(ctx, "INSERT INTO transfer_orders(organization_id,source_location_id,destination_location_id) VALUES($1,$2,$3) RETURNING id", orgId, locA, locB).Scan(&transferId); err != nil {
+					t.Fatal(err)
+				}
+			}
+			args := []any{orgId, locA, locB}
+			if test.name == "policy" {
+				args = append(args, policyId)
+			}
+			if test.name == "transfer decision" {
+				args = []any{orgId, transferId}
+			}
+			if _, err = variant.Exec(ctx, test.statement, args...); err != nil {
+				t.Fatal(err)
+			}
+			_, err = variant.Exec(ctx, string(downBody))
+			if err == nil {
+				t.Fatal("expected downgrade to fail when transfer approval metadata or decisions exist")
+			}
+			var pgErr *pgconn.PgError
+			if !errors.As(err, &pgErr) || pgErr.Code != "55000" {
+				t.Fatalf("expected SQLSTATE 55000, got %v", err)
+			}
+		})
 	}
 }

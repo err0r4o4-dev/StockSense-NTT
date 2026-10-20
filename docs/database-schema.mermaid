@@ -29,6 +29,10 @@ erDiagram
   BRANCHES ||--o{ APPROVAL_POLICIES : scopes
   APPROVAL_POLICIES ||--o{ PURCHASE_ORDERS : selected_by
   PURCHASE_ORDERS ||--o{ APPROVAL_DECISIONS : records
+  TRANSFER_ORDERS ||--o{ APPROVAL_DECISIONS : records
+  APPROVAL_POLICIES ||--o{ TRANSFER_ORDERS : selected_by
+  GOODS_RECEIPTS ||--o{ GOODS_RECEIPT_ITEMS : records
+  PRODUCTS ||--o{ GOODS_RECEIPT_ITEMS : receives
   LOCATIONS ||--o{ TRANSFER_ORDERS : source
   LOCATIONS ||--o{ TRANSFER_ORDERS : destination
   TRANSFER_ORDERS ||--o{ TRANSFER_ORDER_ITEMS : contains
@@ -49,8 +53,9 @@ erDiagram
   INVENTORY_MOVEMENTS { uuid id PK uuid organization_id FK bigint quantity_milli string reason uuid reference_id string actor }
   PURCHASE_ORDERS { uuid id PK string status bigint total_minor date expected_date integer version jsonb approval_steps integer approval_step_index timestamptz approval_expires_at uuid approval_policy_id }
   APPROVAL_POLICIES { uuid id PK uuid organization_id FK uuid branch_id FK jsonb steps integer expires_after_hours boolean require_distinct_approvers }
-  APPROVAL_DECISIONS { uuid id PK uuid organization_id FK uuid purchase_order_id FK string decision integer document_version integer step_index string reason }
-  TRANSFER_ORDERS { uuid id PK uuid source_location_id FK uuid destination_location_id FK string status date expected_date }
+  APPROVAL_DECISIONS { uuid id PK uuid organization_id FK uuid purchase_order_id FK uuid transfer_order_id FK string decision integer document_version integer step_index string reason }
+  TRANSFER_ORDERS { uuid id PK uuid source_location_id FK uuid destination_location_id FK string status date expected_date integer version integer approved_version uuid approval_policy_id FK jsonb approval_steps integer approval_step_index timestamptz approval_expires_at string created_by FK }
+  GOODS_RECEIPT_ITEMS { uuid id PK uuid organization_id FK uuid goods_receipt_id FK uuid product_id FK bigint accepted_milli bigint rejected_milli string rejection_reason }
   STOCK_COUNTS { uuid id PK uuid location_id FK string status string source string snapshot_id timestamptz observed_at }
   STOCK_COUNT_ITEMS { uuid stock_count_id PK uuid product_id PK bigint counted_milli bigint variance_milli }
   TRANSFER_POLICIES { uuid organization_id PK uuid source_branch_id PK uuid destination_branch_id PK integer lead_time_days bigint cost_minor }

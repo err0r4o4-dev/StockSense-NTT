@@ -70,7 +70,12 @@ func TestPostgresOperationalWorkflow(t *testing.T) {
 	if status != 409 {
 		t.Fatal("same key different body must conflict", status)
 	}
+	create("/approval-policies", `{"name":"Owner test policy","min_amount_minor":0,"approver_role":"organization_admin","allow_self_approval":true}`)
 	transfer := create("/transfers", fmt.Sprintf(`{"source_location_id":%q,"destination_location_id":%q,"items":[{"product_id":%q,"quantity_milli":3000}]}`, location, destination, product))
+	status, approval := request("POST", "/transfers/"+transfer+"/approve", `{"version":1,"step_index":0}`, "transfer-approve")
+	if status != 200 {
+		t.Fatal(status, approval)
+	}
 	status, _ = request("POST", "/inventory/adjustments", fmt.Sprintf(`{"location_id":%q,"product_id":%q,"quantity_milli":-3000,"reason":"Must preserve reserved"}`, location, product), "reserved-0001")
 	if status != 409 {
 		t.Fatal("reservation overspend", status)
@@ -90,7 +95,6 @@ func TestPostgresOperationalWorkflow(t *testing.T) {
 	if status != 409 {
 		t.Fatal("approval bypass", status)
 	}
-	create("/approval-policies", `{"name":"Owner test policy","min_amount_minor":0,"approver_role":"organization_admin","allow_self_approval":true}`)
 	for _, action := range []struct {
 		name string
 		body string

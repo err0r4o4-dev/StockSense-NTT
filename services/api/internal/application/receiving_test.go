@@ -267,12 +267,19 @@ func TestDamagedTransferReceiptOnlyAcceptedIncreasesDestinationStock(t *testing.
 	sourceLoc := create("/locations", fmt.Sprintf(`{"name":"Source Shelf","kind":"shelf","branch_id":%q}`, branchA), &organization)
 	destLoc := create("/locations", fmt.Sprintf(`{"name":"Dest Shelf","kind":"shelf","branch_id":%q}`, branchB), &organization)
 	product := create("/products", `{"name":"Transfer Item","sku":"TRN-01","unit":"pc","safety_stock_milli":1000}`, &organization)
+	configureTransferApproval(t, operationalFixture{pool: pool, org: organization, product: product, call: func(method, path string, body any, key string) (int, map[string]any) {
+		return request(method, path, string(jsonBytes(body)), fmt.Sprintf("transfer-receiving-%d", time.Now().UnixNano()), &organization)
+	}})
 
 	// Opening stock at source = 5000
 	_, _ = request("POST", "/inventory/adjustments", fmt.Sprintf(`{"location_id":%q,"product_id":%q,"quantity_milli":5000,"reason":"Opening stock"}`, sourceLoc, product), "adj-source-01", &organization)
 
 	// Create and dispatch transfer for 5000
 	transfer := create("/transfers", fmt.Sprintf(`{"source_location_id":%q,"destination_location_id":%q,"items":[{"product_id":%q,"quantity_milli":5000}]}`, sourceLoc, destLoc, product), &organization)
+	approvalStatus, approval := request("POST", "/transfers/"+transfer+"/approve", `{"version":1,"step_index":0}`, "approve-transfer-0001", &organization)
+	if approvalStatus != 200 {
+		t.Fatal(approvalStatus, approval)
+	}
 	status, res := request("POST", "/transfers/"+transfer+"/dispatch", "{}", "disp-key-0001", &organization)
 	if status != 200 {
 		t.Fatalf("dispatch returned %d: %+v", status, res)

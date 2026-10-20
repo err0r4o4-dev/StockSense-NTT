@@ -23,6 +23,17 @@ import (
 	"stocksense/services/api/internal/platform/server"
 )
 
+func fixtureSubject(hint string) (string, bool) {
+	switch hint {
+	case "":
+		return "browser-e2e-user", true
+	case "browser-e2e-user", "browser-e2e-viewer", "browser-e2e-operator":
+		return hint, true
+	default:
+		return "", false
+	}
+}
+
 func TestBrowserFixture(t *testing.T) {
 	if os.Getenv("STOCKSENSE_E2E") != "1" {
 		t.Skip("explicit test-only external Cognito fixture; never a production entrypoint")
@@ -46,16 +57,20 @@ func TestBrowserFixture(t *testing.T) {
 		data, _ := json.Marshal(value)
 		return base64.RawURLEncoding.EncodeToString(data)
 	}
-	token := func() string {
+	token := func(subject string) string {
 		header := encode(map[string]string{"alg": "RS256", "kid": "e2e-only"})
-		claims := encode(map[string]any{"iss": issuer, "client_id": "stocksense-e2e", "token_use": "access", "sub": "browser-e2e-user", "exp": time.Now().Add(time.Hour).Unix(), "scope": "openid profile"})
+		claims := encode(map[string]any{"iss": issuer, "client_id": "stocksense-e2e", "token_use": "access", "sub": subject, "exp": time.Now().Add(time.Hour).Unix(), "scope": "openid profile"})
 		unsigned := header + "." + claims
 		digest := sha256.Sum256([]byte(unsigned))
 		signature, _ := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, digest[:])
 		return unsigned + "." + base64.RawURLEncoding.EncodeToString(signature)
 	}
 	mux := http.NewServeMux()
-	codes := map[string]string{}
+	type authorizationCode struct {
+		challenge string
+		subject   string
+	}
+	codes := map[string]authorizationCode{}
 	var lock sync.Mutex
 	mux.HandleFunc("/.well-known/jwks.json", func(writer http.ResponseWriter, _ *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
@@ -67,9 +82,14 @@ func TestBrowserFixture(t *testing.T) {
 			http.Error(writer, "invalid test authorization", 400)
 			return
 		}
+		subject, allowed := fixtureSubject(query.Get("login_hint"))
+		if !allowed {
+			http.Error(writer, "unknown test identity", 400)
+			return
+		}
 		code := fmt.Sprintf("test-code-%d", time.Now().UnixNano())
 		lock.Lock()
-		codes[code] = query.Get("code_challenge")
+		codes[code] = authorizationCode{challenge: query.Get("code_challenge"), subject: subject}
 		lock.Unlock()
 		callback := origin + "/auth/callback?" + url.Values{"state": {query.Get("state")}, "code": {code}}.Encode()
 		http.Redirect(writer, request, callback, 302)
@@ -82,12 +102,12 @@ func TestBrowserFixture(t *testing.T) {
 		expected, ok := codes[request.Form.Get("code")]
 		delete(codes, request.Form.Get("code"))
 		lock.Unlock()
-		if !ok || expected != challenge {
+		if !ok || expected.challenge != challenge {
 			http.Error(writer, "invalid PKCE", 400)
 			return
 		}
 		writer.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(writer).Encode(map[string]any{"access_token": token(), "refresh_token": "test-only-refresh-token", "expires_in": 3600, "token_type": "Bearer"})
+		_ = json.NewEncoder(writer).Encode(map[string]any{"access_token": token(expected.subject), "refresh_token": "test-only-refresh-token", "expires_in": 3600, "token_type": "Bearer"})
 	})
 	external := &http.Server{Addr: "127.0.0.1:9091", Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	externalListener, err := net.Listen("tcp", external.Addr)

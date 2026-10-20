@@ -112,10 +112,10 @@ function materializeOperations(document) {
     TransferDispatch: mutation("dispatchTransfer", "EmptyInput", "Transfer", true),
     ReceiveTransfer: mutation("receiveTransfer", "ReceiptInput", "Transfer", true)
   };
+  components["x-mutation"].UpsertSupplierProduct.responses[404] = { $ref: "#/components/responses/Error" };
   components["x-list"].Locations = typedList("listLocations", "Location");
   components["x-list"].Products = typedList("listProducts", "Product", true);
   components["x-list"].Suppliers = typedList("listSuppliers", "Supplier");
-  components["x-list"].SupplierProducts = typedList("listSupplierProducts", "SupplierProduct", false, false);
   components["x-list"].ApprovalPolicies = pagedList("listApprovalPolicies", "ApprovalPolicy");
   components["x-list"].Receipts = pagedList("listReceipts", "Receipt", [{ name: "document_id", in: "query", schema: { $ref: "#/components/schemas/UUID" } }, { name: "document_type", in: "query", schema: { type: "string", enum: ["purchase", "transfer"] } }]);
   components.schemas.ApprovalStepInput = { type: "object", additionalProperties: false, required: ["approver_role", "allow_self_approval"], properties: { approver_role: { type: "string", enum: ["organization_admin", "purchasing_manager", "branch_manager"] }, allow_self_approval: { type: "boolean" } } };

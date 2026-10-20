@@ -12,6 +12,14 @@ ignored logs and `evidence.json` to a unique `.local/verify/<run>/` directory.
 Provide only an explicit local, migrated E2E fixture database URL; the runner
 generates the worker token and redacts that token and URL from its own logs.
 
+The test-only identity provider accepts only the default `browser-e2e-user`,
+`browser-e2e-viewer` and `browser-e2e-operator` identities. Browser tests create
+their real memberships through the administrator API and complete separate
+PKCE/signed-token/BFF sessions for each actor. The subject is bound to the
+single-use authorization code; arbitrary identity hints are rejected. This code
+is compiled only into the opt-in Go test harness, never the production API.
+Business API responses, stock and forecast results are not intercepted.
+
 ```powershell
 & services/ai-worker/.venv/Scripts/python.exe scripts/verify_local.py browser --database-url '<local-e2e-fixture-url>'
 ```
@@ -22,6 +30,40 @@ exit code, duration, and readiness result are captured in the same run layout.
 ```powershell
 & services/ai-worker/.venv/Scripts/python.exe scripts/verify_local.py command --timeout 60 -- python -m unittest scripts/test_verify_local.py
 ```
+
+## Project-local Windows race verification
+
+The approved portable compiler is WinLibs GCC 14.3.0 / MinGW-w64 12.0.0,
+x64 UCRT/POSIX/SEH, at `.local/tools/winlibs-gcc-14.3.0/mingw64/`.
+The original archive, published checksum and official release metadata remain
+alongside it. Archive SHA-256:
+`d6e83bf3cfff02ddcb4ccb485a8a162e3852bf09976d0cb9d521f3d0d6855ea3`.
+It was verified against both the release checksum sidecar and GitHub's asset
+digest before extraction. See `verification-2026-10-20.md` for source and results.
+Do not substitute an unverified download or add this compiler to global PATH.
+
+With the existing isolated test database running on loopback, run this from the
+repository root. `pwsh` starts a separate process, so compiler settings do not
+persist in the caller's environment. The runner owns and cleans up test children;
+it does not start or stop PostgreSQL in generic command mode.
+
+```powershell
+pwsh -NoProfile -Command {
+  $env:CC = (Resolve-Path '.local/tools/winlibs-gcc-14.3.0/mingw64/bin/gcc.exe').Path
+  $env:CGO_ENABLED = '1'
+  $env:PATH = "$(Split-Path $env:CC);$env:PATH"
+  $env:GOCACHE = Join-Path (Get-Location) '.local/go-build'
+  $env:STOCKSENSE_TEST_DATABASE_URL = 'postgres://stocksense@127.0.0.1:55432/stocksense_recovery_20261020?sslmode=disable&connect_timeout=5'
+  & services/ai-worker/.venv/Scripts/python.exe scripts/verify_local.py command --name go-race-postgresql --timeout 600 -- go -C services/api test -race ./... -count=1 -timeout=240s -v
+  exit $LASTEXITCODE
+}
+```
+
+This ordinary suite intentionally skips the long-lived browser fixture and the
+separately configured live-worker integration. For a managed browser/worker run,
+set `GOFLAGS=-race` inside the same disposable process and use the browser mode
+with explicit bounds. Neither repeated non-race concurrency tests nor fixture
+termination substitutes for a passing finite race-enabled test command.
 
 Copy `.env.example` to `.env`, replace every placeholder, then run `docker compose up --build`.
 The file must contain a real Cognito issuer, client ID, domain, callback/logout URI, and session secret. StockSense has no local authentication bypass.

@@ -38,6 +38,7 @@ Real-browser E2E additionally needs the explicitly opt-in `TestBrowserFixture` i
 - API, generated OpenAPI and Swagger UI: `docs/api/README.md`.
 - Operational transitions and approvals: `docs/workflows/inventory-and-procurement.md`.
 - Product metadata: `docs/workflows/product-metadata.md`.
+- Supplier prices and order constraints: `docs/workflows/supplier-catalog.md`.
 - Implemented and missing UI: `docs/ux/screen-registry.md`.
 - Local verification evidence and unresolved release gates: `docs/deployment/verification-2026-10-20.md`.
 - AWS preparation and deployment blockers: `docs/deployment/aws.md`.

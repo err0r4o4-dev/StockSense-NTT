@@ -64,6 +64,8 @@ jobs:
         if: hashFiles('apps/web/package.json') != ''
       - run: npm run contracts -- --check
         if: hashFiles('scripts/generate-contracts.mjs') != ''
+      - run: node --test scripts/test_generate_contracts.mjs
+        timeout-minutes: 1
 
   worker:
     runs-on: ubuntu-latest

@@ -94,12 +94,190 @@
         "$ref": "#/components/x-mutation/CreateProduct"
       }
     },
+    "/api/v1/products/{id}": {
+      "get": {
+        "operationId": "getProduct",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Organization"
+          },
+          {
+            "$ref": "#/components/parameters/ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current tenant-owned product.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateProduct",
+        "description": "Update SKU, display name and safety stock with row-locked expected-value checks. Product identity, base unit, metadata and operational history are preserved. Stale values or duplicate tenant SKU return 409. This is not a monotonic version token; intervening changes that restore identical values are indistinguishable.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Organization"
+          },
+          {
+            "$ref": "#/components/parameters/ID"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductUpdateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated product; base unit is unchanged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/suppliers": {
       "get": {
         "$ref": "#/components/x-list/Suppliers"
       },
       "post": {
         "$ref": "#/components/x-mutation/CreateSupplier"
+      }
+    },
+    "/api/v1/suppliers/{id}": {
+      "get": {
+        "operationId": "getSupplier",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Organization"
+          },
+          {
+            "$ref": "#/components/parameters/ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current tenant-owned supplier.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Supplier"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateSupplier",
+        "description": "Update name and lead time with an expected-value concurrency guard. Preserves saved purchase-order supplier snapshots. Catalog authority and idempotency required; stale expected values return 409. This is not a monotonic version token: intervening changes that restore identical values are indistinguishable.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Organization"
+          },
+          {
+            "$ref": "#/components/parameters/ID"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierUpdateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated supplier.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Supplier"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
       }
     },
     "/api/v1/supplier-products": {
@@ -1364,6 +1542,46 @@
           }
         }
       },
+      "ProductUpdateInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sku",
+          "name",
+          "safety_stock_milli",
+          "expected_sku",
+          "expected_name",
+          "expected_safety_stock_milli"
+        ],
+        "properties": {
+          "sku": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "safety_stock_milli": {
+            "$ref": "#/components/schemas/Milli"
+          },
+          "expected_sku": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "expected_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "expected_safety_stock_milli": {
+            "$ref": "#/components/schemas/Milli"
+          }
+        }
+      },
       "Product": {
         "type": "object",
         "additionalProperties": false,
@@ -1444,6 +1662,38 @@
           }
         }
       },
+      "SupplierUpdateInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "lead_time_days",
+          "expected_name",
+          "expected_lead_time_days"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "lead_time_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365
+          },
+          "expected_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "expected_lead_time_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365
+          }
+        }
+      },
       "SupplierProductInput": {
         "type": "object",
         "additionalProperties": false,
@@ -1474,6 +1724,7 @@
       },
       "SupplierProduct": {
         "type": "object",
+        "description": "Persisted supplier-product terms. List rows additionally include display names and SKU; id aliases product_id, so use the supplier/product pair as identity.",
         "additionalProperties": false,
         "required": [
           "organization_id",
@@ -1502,6 +1753,18 @@
           },
           "pack_milli": {
             "$ref": "#/components/schemas/PositiveMilli"
+          },
+          "product_name": {
+            "type": "string",
+            "readOnly": true
+          },
+          "supplier_name": {
+            "type": "string",
+            "readOnly": true
+          },
+          "sku": {
+            "type": "string",
+            "readOnly": true
           },
           "id": {
             "$ref": "#/components/schemas/UUID"
@@ -3835,21 +4098,45 @@
       },
       "SupplierProducts": {
         "operationId": "listSupplierProducts",
+        "description": "Paginated tenant supplier-product terms in stable SKU/product/supplier order. Optional filters must identify tenant-owned resources. The id field aliases product_id; supplier_id and product_id together identify terms.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Organization"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "in": "query",
+            "name": "supplier_id",
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            },
+            "description": "Optional single tenant-owned supplier UUID."
+          },
+          {
+            "in": "query",
+            "name": "product_id",
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            },
+            "description": "Optional single tenant-owned product UUID."
           }
         ],
         "responses": {
           "200": {
-            "description": "Successful list response.",
+            "description": "Saved catalog terms and next offset; null means there are no further records.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
-                    "items"
+                    "items",
+                    "next_offset"
                   ],
                   "properties": {
                     "items": {
@@ -3857,6 +4144,11 @@
                       "items": {
                         "$ref": "#/components/schemas/SupplierProduct"
                       }
+                    },
+                    "next_offset": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
                     }
                   }
                 }
@@ -3867,6 +4159,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "422": {
@@ -4995,6 +5290,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {

@@ -208,6 +208,16 @@ func (api *API) catalogRoutes(router chi.Router) {
 		}
 		return session.object("INSERT INTO products(organization_id,sku,name,unit,safety_stock_milli) VALUES($1,$2,$3,$4,$5) RETURNING *", session.org, input.SKU, input.Name, input.Unit, input.Safety)
 	})
+	api.route(router, "GET", "/products/{id}", "read", func(session *session, request *http.Request, _ []byte) (any, error) {
+		id := chi.URLParam(request, "id")
+		if err := ids(id); err != nil {
+			return nil, err
+		}
+		return session.object("SELECT * FROM products WHERE organization_id=$1 AND id=$2", session.org, id)
+	})
+	api.route(router, "PATCH", "/products/{id}", "catalog", func(session *session, request *http.Request, data []byte) (any, error) {
+		return session.updateProduct(chi.URLParam(request, "id"), data)
+	})
 	api.route(router, "GET", "/suppliers", "read", func(session *session, request *http.Request, _ []byte) (any, error) {
 		limit, offset := bounds(request)
 		return session.list("SELECT * FROM suppliers WHERE organization_id=$1 ORDER BY name,id LIMIT $2 OFFSET $3", session.org, limit, offset)
@@ -225,24 +235,21 @@ func (api *API) catalogRoutes(router chi.Router) {
 		}
 		return session.object("INSERT INTO suppliers(organization_id,name,lead_time_days) VALUES($1,$2,$3) RETURNING *", session.org, input.Name, input.Lead)
 	})
-	api.route(router, "GET", "/supplier-products", "read", func(session *session, _ *http.Request, _ []byte) (any, error) {
-		return session.list("SELECT sp.*,p.name AS product_name,s.name AS supplier_name FROM supplier_products sp JOIN products p ON p.organization_id=sp.organization_id AND p.id=sp.product_id JOIN suppliers s ON s.organization_id=sp.organization_id AND s.id=sp.supplier_id WHERE sp.organization_id=$1 ORDER BY p.sku LIMIT 500", session.org)
+	api.route(router, "GET", "/suppliers/{id}", "read", func(session *session, request *http.Request, _ []byte) (any, error) {
+		id := chi.URLParam(request, "id")
+		if err := ids(id); err != nil {
+			return nil, err
+		}
+		return session.object("SELECT * FROM suppliers WHERE organization_id=$1 AND id=$2", session.org, id)
+	})
+	api.route(router, "PATCH", "/suppliers/{id}", "catalog", func(session *session, request *http.Request, data []byte) (any, error) {
+		return session.updateSupplier(chi.URLParam(request, "id"), data)
+	})
+	api.route(router, "GET", "/supplier-products", "read", func(session *session, request *http.Request, _ []byte) (any, error) {
+		return session.supplierCatalog(request)
 	})
 	api.route(router, "POST", "/supplier-products", "catalog", func(session *session, _ *http.Request, data []byte) (any, error) {
-		var input struct {
-			SupplierID string `json:"supplier_id"`
-			ProductID  string `json:"product_id"`
-			Cost       int64  `json:"unit_cost_minor"`
-			MOQ        int64  `json:"moq_milli"`
-			Pack       int64  `json:"pack_milli"`
-		}
-		if err := decode(data, &input); err != nil {
-			return nil, err
-		}
-		if err := ids(input.SupplierID, input.ProductID); err != nil {
-			return nil, err
-		}
-		return session.object("INSERT INTO supplier_products(organization_id,supplier_id,product_id,unit_cost_minor,moq_milli,pack_milli) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(organization_id,supplier_id,product_id) DO UPDATE SET unit_cost_minor=excluded.unit_cost_minor,moq_milli=excluded.moq_milli,pack_milli=excluded.pack_milli RETURNING *,product_id AS id", session.org, input.SupplierID, input.ProductID, input.Cost, input.MOQ, input.Pack)
+		return session.saveSupplierTerms(data)
 	})
 	api.route(router, "GET", "/approval-policies", "read", func(session *session, request *http.Request, _ []byte) (any, error) {
 		limit, offset := bounds(request)

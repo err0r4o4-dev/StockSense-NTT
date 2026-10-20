@@ -1,0 +1,4 @@
+.supplier-catalog .metadata-layout > section { min-width: 0; }
+.supplier-catalog select { max-width: 100%; min-width: 0; width: 100%; }
+.supplier-terms-fields { border: 0; display: grid; gap: .75rem; margin: 0; min-width: 0; padding: 0; }
+.supplier-terms-fields legend { font-size: .84rem; font-weight: 700; margin-bottom: .75rem; }

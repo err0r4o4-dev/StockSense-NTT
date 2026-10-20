@@ -8,6 +8,7 @@ import { z } from "zod";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ApiError, apiRequest, list } from "./lib/api";
 import { ProductMetadata } from "./features/products/product-metadata";
+import { SupplierCatalog } from "./features/products/supplier-catalog";
 
 type Item = Record<string, unknown> & { id?: string; name?: string; code?: string; created_at?: string };
 
@@ -107,6 +108,7 @@ function OrganizationCatalog() {
       </CreateForm>
     </div>
     <ProductMetadata />
+    <SupplierCatalog />
     <section className="panel"><h2>Products · first page</h2><DataState query={products} empty="No products">{(items) => <RecordTable items={items} columns={[["sku", "SKU"], ["name", "Name"], ["unit", "Unit"], ["safety_stock_milli", "Safety stock"]]} />}</DataState></section>
     <section className="panel"><h2>Suppliers · first page</h2><DataState query={suppliers} empty="No suppliers">{(items) => <RecordTable items={items} columns={[["name", "Name"], ["lead_time_days", "Lead time (days)"]]} />}</DataState></section>
   </Page>;

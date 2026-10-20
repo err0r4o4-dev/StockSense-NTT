@@ -2,6 +2,18 @@
 
 Product metadata adds tenant-owned categories, category assignment, barcode identifiers, and descriptive per-product units. It does not change inventory quantities, pricing, purchasing calculations, or the existing `products.unit` base-unit string. There are no generated records or implicit defaults seeded into these catalogs.
 
+## Product identity and safety-stock maintenance
+
+The selected product in `/catalog` also exposes tenant-owned full details through `GET /api/v1/products/{id}`. Organization administrators and purchasing managers can edit SKU, display name and safety stock; other members can inspect but cannot save. The base unit is deliberately immutable here. Product UUID, category, barcodes, descriptive units, balances, movements, historical sales, saved purchase quantities/prices and supplier terms remain unchanged. Updating safety stock affects subsequent current planning without changing physical stock. Renaming a SKU changes future catalog lookup, not product UUID references or stored history.
+
+`PATCH /api/v1/products/{id}` requires the shared tenant/idempotency headers and exactly `{sku, name, safety_stock_milli, expected_sku, expected_name, expected_safety_stock_milli}`. New SKU/name values are trimmed, limited to 1–80/1–200 Unicode characters. Safety stock and expected safety stock are explicitly required, non-null integers from 0 through 1000000000000 thousandths. Unit/category changes are not accepted by this endpoint. The server locks the tenant-owned row and compares all three expected values before updating. Missing/foreign products return 404, stale snapshots or duplicate tenant SKUs return 409, and malformed inputs return 422. Audit/outbox and idempotent replay use the existing atomic transaction infrastructure.
+
+This is an expected-value guard, not a monotonic version: an intervening edit that restores identical values is indistinguishable. Different concurrent updates from the same original snapshot serialize with one success and one conflict. A conflict retains the draft until **Reload latest product details** explicitly discards it and fetches current values. Pending saves lock the form. Product/tenant switches discard scoped drafts; late completion cannot clear another scope or publish stale saved feedback. Read failures expose a retry action.
+
+Product search sends the actual API `search` parameter. If a rename or page/search change moves the selected product outside visible results, an explicit selected-outside-results option retains its UUID and metadata editor. A shared tenant/product detail cache keeps that option current; it is not an unscoped or permanently cached snapshot. Saves invalidate affected catalog, inventory/ledger and planning views.
+
+The product maintenance regressions verify unchanged historical records and current safety-stock planning, role/tenant restrictions, exact inputs, stale/competing updates and replay. The real BFF/PostgreSQL browser flow verifies search, saved SKU/name/safety, a remote conflicting edit, explicit reload, persistence and the open editor at 390px. See the dated verification record for bounded commands and evidence.
+
 ## Integration and migration
 
 `API.Handler()` registers `api.catalogMetadataRoutes(router)`. The routes live in `services/api/internal/application/catalog_metadata.go` and are exercised both through focused module tests and the real application router.

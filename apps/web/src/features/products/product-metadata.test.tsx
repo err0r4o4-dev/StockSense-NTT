@@ -36,6 +36,8 @@ async function selectApples() {
 function installApi({ failProducts = false, barcodeItems = [{ id: "barcode-1", product_id: productA, barcode: "001234" }], pendingBarcode, pendingCategory }: { failProducts?: boolean; barcodeItems?: Array<{ id: string; product_id: string; barcode: string }>; pendingBarcode?: Promise<Response>; pendingCategory?: Promise<Response> } = {}) {
   const fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
+    if (url.endsWith(`/products/${productA}`)) return response({ id: productA, sku: "A-1", name: "Apples", unit: "each", safety_stock_milli: 0, category_id: category });
+    if (url.endsWith(`/products/${productB}`)) return response({ id: productB, sku: "B-1", name: "Beans", unit: "can", safety_stock_milli: 0, category_id: null });
     if (url.includes("/products?") || url.endsWith("/products")) return failProducts ? response({ error: { message: "Catalog offline" } }, 500) : response({ items: [{ id: productA, sku: "A-1", name: "Apples", unit: "each", category_id: category }, { id: productB, sku: "B-1", name: "Beans", unit: "can", category_id: null }] });
     if (url.includes("/product-categories") && init?.method === "POST" && pendingCategory) return pendingCategory;
     if (url.includes("/product-categories")) return response({ items: [{ id: category, name: "Pantry" }] });
@@ -59,6 +61,13 @@ beforeEach(() => sessionStorage.clear());
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("ProductMetadata", () => {
+  it("uses the documented server search parameter", async () => {
+    const fetch = installApi();
+    renderMetadata();
+    await screen.findByRole("option", { name: /Apples/ });
+    await userEvent.type(screen.getByLabelText("Search products"), "Beans");
+    await waitFor(() => expect(fetch.mock.calls.some(([input]) => new URL(String(input), "http://localhost").searchParams.get("search") === "Beans")).toBe(true));
+  });
   it("clears a product category with explicit null", async () => {
     const fetch = installApi();
     renderMetadata();

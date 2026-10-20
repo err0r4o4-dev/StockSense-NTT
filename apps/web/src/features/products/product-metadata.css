@@ -5,6 +5,9 @@
 .metadata-details { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 1.25rem; }
 .metadata-details > .success, .metadata-details > .form-error { grid-column: 1 / -1; margin: 0; }
 .metadata-inline-form { display: grid; gap: .75rem; margin-top: 1rem; }
+.product-maintenance { grid-column: 1 / -1; min-width: 0; }
+.product-maintenance-fields { border: 0; display: grid; gap: .75rem; margin: 0; min-width: 0; padding: 0; }
+.product-maintenance-fields legend { font-size: .84rem; font-weight: 700; margin-bottom: .75rem; }
 .metadata-list { display: grid; gap: .45rem; list-style: none; margin: .85rem 0; padding: 0; }
 .metadata-list li { align-items: center; border-bottom: 1px solid var(--ss-line); display: flex; gap: .75rem; justify-content: space-between; min-height: 34px; overflow-wrap: anywhere; padding: .35rem 0; }
 .metadata-pagination { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .85rem; }

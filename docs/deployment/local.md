@@ -1,5 +1,8 @@
 # Local runtime
 
+For source-backed variable tables, private file preparation, native dotenv loading,
+isolated test PostgreSQL and missing Cognito/AWS values, start with [Environment setup](environment.md).
+
 ## Bounded browser verification
 
 Use `scripts/verify_local.py` for the opt-in local browser fixture. It first
@@ -83,8 +86,8 @@ set `GOFLAGS=-race` inside the same disposable process and use the browser mode
 with explicit bounds. Neither repeated non-race concurrency tests nor fixture
 termination substitutes for a passing finite race-enabled test command.
 
-Copy `.env.example` to `.env`, replace every placeholder, then run `docker compose up --build`.
-The file must contain a real Cognito issuer, client ID, domain, callback/logout URI, and session secret. StockSense has no local authentication bypass.
+Prepare `.env` with `scripts/environment.py prepare`, supply real Cognito values, then run `docker compose up --build` only against the intended local development database.
+The file must contain a real Cognito issuer, client ID, domain and session secret. Callback/sign-out URIs are derived from `APP_ORIGIN` and registered at the provider, not separate environment variables. StockSense has no local authentication bypass.
 
 Compose waits for PostgreSQL 16 health, runs the API migration command once, and starts the API only after that command succeeds. It never seeds data. The `migrate` service expects the API image to expose the `cmd/migrate` binary as `./migrate`; the API Dockerfile owner must preserve that entrypoint contract. The local nginx gateway is the sole browser-facing endpoint at `APP_ORIGIN` (default `http://localhost:5173`), proxying `/api`, BFF auth endpoints, and health endpoints to the API while retaining same-origin session cookies.
 

@@ -6,6 +6,11 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 
 ## Open delivery work
 
+### Environment setup (separate from roadmap implementation)
+- [x] Inspect actual environment consumers, templates, Compose/CDK/CI contracts and local execution restrictions.
+- [x] Prepare source-backed templates and ignored local configuration; preserve existing values and generate local secrets without output. Ten setup/security regressions pass; secret-bearing files have protected Windows ACLs.
+- [x] Run available build/configuration/startup checks, document external values and manual actions, and review the diff. Live Cognito/AWS, Docker runtime and Go executable acceptance remain separate gates.
+
 ### Catalog, import and procurement (phases 3, 5, 9)
 - [ ] Complete remaining product/supplier lifecycle before dependent import/procurement/reporting; reuse existing models and preserve saved purchase snapshots. Supplier terms use explicit replacement; supplier/product expected-value guards are not monotonic versions and cannot detect edits that restore identical values.
 - [ ] Implement native Excel parsing through the existing review/UUID contract. Bound ZIP expansion/worksheet dimensions; define cancellation/deadline, exact number/string/date handling, cached-formula policy and sheet selection. Verify registry versions/advisories and obtain required download approval before installing a parser.

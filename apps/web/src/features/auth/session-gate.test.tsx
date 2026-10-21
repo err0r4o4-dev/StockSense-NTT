@@ -1,11 +1,55 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { OrganizationContext, useOrganization } from "../../app";
 import { SessionGate } from "./session-gate";
+import { Settings } from "../settings/account-settings";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); });
+
+it("removes the previous subject's account, role, branch and operational cache before a replacement session renders", async () => {
+  const organization = "00000000-0000-4000-8000-000000000001";
+  sessionStorage.setItem("stocksense.organizationId", organization);
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+  const previous = { subject: "previous-subject", memberships: [{ id: organization, organization_id: organization, name: "Previous membership", role: "organization_admin", branch_ids: ["00000000-0000-4000-8000-000000000003"] }] };
+  client.setQueryData(["me"], previous);
+  client.setQueryData(["account-settings", organization], previous);
+  client.setQueryData(["inventory", organization], { items: [{ on_hand_milli: 1000 }] });
+  render(<QueryClientProvider client={client}><OrganizationContext><TenantProbe /><SessionGate><Settings /></SessionGate></OrganizationContext></QueryClientProvider>);
+  expect(await screen.findByText("previous-subject")).toBeVisible();
+  await act(() => { client.setQueryData(["me"], { subject: "replacement-subject", memberships: [{ ...previous.memberships[0], role: "viewer", branch_ids: [] }] }); });
+  await waitFor(() => expect(screen.queryByText("previous-subject")).not.toBeInTheDocument());
+  expect(screen.queryByText("organization_admin")).not.toBeInTheDocument();
+  expect(screen.queryByText("00000000-0000-4000-8000-000000000003")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Selected tenant")).toBeEmptyDOMElement();
+  expect(screen.getByText(/select an organization/i)).toBeVisible();
+  expect(client.getQueryData(["account-settings", organization])).toBeUndefined();
+  expect(client.getQueryData(["inventory", organization])).toBeUndefined();
+});
+
+it.each([{}, { subject: "" }, { subject: "   " }, { subject: 42 }])("fails closed and clears cached identity for malformed successful session data %j", async (payload) => {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+  client.setQueryData(["me"], payload);
+  client.setQueryData(["account-settings", "old-organization"], { subject: "previous-subject" });
+  render(<QueryClientProvider client={client}><OrganizationContext><SessionGate><p>Protected operations</p></SessionGate></OrganizationContext></QueryClientProvider>);
+  expect(await screen.findByRole("link", { name: "Sign in securely" })).toBeVisible();
+  expect(screen.queryByText("Protected operations")).not.toBeInTheDocument();
+  expect(client.getQueryData(["account-settings", "old-organization"])).toBeUndefined();
+});
+
+it("preserves selected organization and operational cache when the same subject refreshes", async () => {
+  const organization = "00000000-0000-4000-8000-000000000001";
+  sessionStorage.setItem("stocksense.organizationId", organization);
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+  client.setQueryData(["me"], { subject: "same-subject", memberships: [] });
+  client.setQueryData(["inventory", organization], { items: [] });
+  render(<QueryClientProvider client={client}><OrganizationContext><TenantProbe /><SessionGate><p>Protected operations</p></SessionGate></OrganizationContext></QueryClientProvider>);
+  await act(() => { client.setQueryData(["me"], { subject: "same-subject", memberships: [] }); });
+  expect(screen.getByText("Protected operations")).toBeVisible();
+  expect(screen.getByLabelText("Selected tenant")).toHaveTextContent(organization);
+  expect(client.getQueryData(["inventory", organization])).toEqual({ items: [] });
+});
 
 function TenantProbe() {
   const { organizationId, setOrganizationId } = useOrganization();

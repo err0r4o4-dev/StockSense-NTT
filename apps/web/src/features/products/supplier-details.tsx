@@ -9,7 +9,7 @@ import { ApiError, apiRequest } from "../../lib/api";
 type Supplier = { id: string; name: string; lead_time_days: number };
 const schema = z.object({
   name: z.string().trim().min(1, "Enter a supplier name.").refine((value) => [...value].length <= 200, "Use at most 200 characters."),
-  lead: z.string().regex(/^\d+$/, "Enter a whole number of days.").refine((value) => Number(value) <= 365, "Use 0 through 365 days."),
+  lead: z.string().max(32, "Use at most 32 digits.").regex(/^\d+$/, "Enter a whole number of days.").refine((value) => Number(value) <= 365, "Use 0 through 365 days."),
 });
 type Input = z.infer<typeof schema>;
 
@@ -47,7 +47,7 @@ function SupplierDetailsEditor({ organizationId, supplier, onClose, onSaved, onR
     <fieldset className="supplier-terms-fields" disabled={save.isPending}>
       <legend>Supplier identity and lead time</legend>
       <Field label="Supplier display name" error={form.formState.errors.name?.message}><input className={fieldClass} {...form.register("name")} /></Field>
-      <Field label="Supplier lead time (days)" error={form.formState.errors.lead?.message}><input className={fieldClass} type="number" min="0" max="365" step="1" {...form.register("lead")} /></Field>
+      <Field label="Supplier lead time (days)" error={form.formState.errors.lead?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("lead")} /></Field>
       <button className="button" disabled={save.isPending}>{save.isPending ? "Saving supplier details…" : "Save supplier details"}</button>
       <button type="button" onClick={onClose}>Discard supplier detail edits</button>
     </fieldset>

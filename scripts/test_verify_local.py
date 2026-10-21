@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 import unittest
+from argparse import Namespace
 from unittest import mock
 
 from scripts import verify_local
@@ -163,6 +164,120 @@ HTTPServer(('127.0.0.1', int(sys.argv[1])), Handler).serve_forever()
 
     def test_generic_command_mode_uses_repository_root_as_its_working_directory(self) -> None:
         self.assertEqual(verify_local.generic_command_cwd(), Path(__file__).resolve().parent.parent)
+
+    def test_web_ui_verification_cannot_inherit_real_e2e_or_start_nested_server(self) -> None:
+        environment = verify_local.web_ui_environment({"REAL_E2E": "1", "STOCKSENSE_E2E": "1", "EXISTING": "value", "AI_WORKER_TOKEN": "test-only", "DATABASE_URL": "test-only", "STOCKSENSE_TEST_DATABASE_URL": "test-only", "API_PROXY_TARGET": "https://backend.invalid"})
+        self.assertEqual(environment["REAL_E2E"], "0")
+        self.assertEqual(environment["PLAYWRIGHT_SKIP_WEBSERVER"], "1")
+        self.assertEqual(environment["EXISTING"], "value")
+        self.assertEqual(environment["API_PROXY_TARGET"], "http://127.0.0.1:0")
+        for name in ("AI_WORKER_TOKEN", "DATABASE_URL", "STOCKSENSE_TEST_DATABASE_URL", "STOCKSENSE_E2E"):
+            self.assertNotIn(name, environment)
+
+    def test_web_ui_supervises_only_vite_and_always_cleans_up(self) -> None:
+        args = Namespace(spec=["sales-import.spec.ts"], timeout=20, build_timeout=15, ready_timeout=5)
+        run_dir = self.root / "web-ui"
+        run_dir.mkdir()
+        with mock.patch.object(verify_local, "make_run_dir", return_value=run_dir), mock.patch.object(verify_local, "require_ports_available") as ports, mock.patch.object(verify_local, "ManagedProcess") as managed, mock.patch.object(verify_local, "run_command") as run:
+            run.return_value = subprocess.CompletedProcess([], 0)
+            managed.return_value.process.pid = 123
+            result = verify_local.web_ui(args)
+        self.assertEqual(result, 0)
+        ports.assert_called_once_with([4175])
+        self.assertEqual(managed.call_count, 1)
+        self.assertEqual(managed.call_args.args[0], "vite")
+        managed.return_value.close.assert_called_once()
+        commands = [call.kwargs["command"] for call in run.call_args_list]
+        self.assertEqual(len(commands), 2)
+        self.assertEqual(commands[1][0], "node")
+        self.assertIn("sales-import.spec.ts", commands[1])
+        self.assertNotIn("go", [word for command in commands for word in command])
+        evidence = json.loads((run_dir / "evidence.json").read_text(encoding="utf-8"))
+        self.assertEqual(evidence["scope"], "presentation_only_no_backend_acceptance")
+        self.assertEqual(evidence["status"], "passed")
+
+    def test_web_ui_cleanup_failure_cannot_be_reported_as_passing(self) -> None:
+        args = Namespace(spec=["sales-import.spec.ts"], timeout=20, build_timeout=15, ready_timeout=5)
+        run_dir = self.root / "web-ui"
+        run_dir.mkdir()
+        with mock.patch.object(verify_local, "make_run_dir", return_value=run_dir), mock.patch.object(verify_local, "require_ports_available"), mock.patch.object(verify_local, "ManagedProcess") as managed, mock.patch.object(verify_local, "run_command") as run:
+            run.return_value = subprocess.CompletedProcess([], 0)
+            managed.return_value.process.pid = 123
+            managed.return_value.close.side_effect = verify_local.VerificationError("Vite cleanup failed")
+            result = verify_local.web_ui(args)
+        self.assertEqual(result, verify_local.EXIT_FAILED)
+        self.assertEqual(json.loads((run_dir / "evidence.json").read_text(encoding="utf-8"))["status"], "failed")
+
+    def test_web_ui_rejects_unknown_specs_before_starting_processes(self) -> None:
+        for spec in ("../sales-import.spec.ts", "missing.spec.ts", "--help", "real-operational-workflow.spec.ts"):
+            run_dir = self.root / spec.replace("/", "_")
+            run_dir.mkdir()
+            with mock.patch.object(verify_local, "make_run_dir", return_value=run_dir), mock.patch.object(verify_local, "ManagedProcess") as managed:
+                result = verify_local.web_ui(Namespace(spec=[spec], timeout=20, build_timeout=15, ready_timeout=5))
+            self.assertEqual(result, verify_local.EXIT_CONFIGURATION)
+            managed.assert_not_called()
+
+    def test_web_ui_requires_finite_positive_timeouts_before_process_start(self) -> None:
+        for index, timeout in enumerate((0, -1, float("nan"), float("inf"))):
+            run_dir = self.root / f"invalid-timeout-{index}"
+            run_dir.mkdir()
+            with mock.patch.object(verify_local, "make_run_dir", return_value=run_dir), mock.patch.object(verify_local, "require_ports_available"), mock.patch.object(verify_local, "ManagedProcess") as managed:
+                result = verify_local.web_ui(Namespace(spec=["sales-import.spec.ts"], timeout=timeout, build_timeout=15, ready_timeout=5))
+            self.assertEqual(result, verify_local.EXIT_CONFIGURATION)
+            managed.assert_not_called()
+
+    def test_web_ui_allows_reviewed_dashboard_presentation_spec(self) -> None:
+        run_dir = self.root / "dashboard-ui"
+        run_dir.mkdir()
+        with mock.patch.object(verify_local, "make_run_dir", return_value=run_dir), mock.patch.object(verify_local, "require_ports_available"), mock.patch.object(verify_local, "ManagedProcess") as managed, mock.patch.object(verify_local, "run_command") as run:
+            run.return_value = subprocess.CompletedProcess([], 0)
+            managed.return_value.process.pid = 123
+            result = verify_local.web_ui(Namespace(spec=["dashboard-bundle.spec.ts"], timeout=20, build_timeout=15, ready_timeout=5))
+        self.assertEqual(result, 0)
+
+    def test_web_ui_allows_reviewed_account_settings_presentation_spec(self) -> None:
+        run_dir = self.root / "settings-ui"
+        run_dir.mkdir()
+        with mock.patch.object(verify_local, "make_run_dir", return_value=run_dir), mock.patch.object(verify_local, "require_ports_available"), mock.patch.object(verify_local, "ManagedProcess") as managed, mock.patch.object(verify_local, "run_command") as run:
+            run.return_value = subprocess.CompletedProcess([], 0)
+            managed.return_value.process.pid = 123
+            result = verify_local.web_ui(Namespace(spec=["account-settings.spec.ts"], timeout=20, build_timeout=15, ready_timeout=5))
+        self.assertEqual(result, 0)
+        self.assertIn("account-settings.spec.ts", run.call_args.kwargs["command"])
+        managed.return_value.close.assert_called_once()
+
+    def test_web_ui_allows_reviewed_audit_presentation_spec(self) -> None:
+        run_dir = self.root / "audit-ui"
+        run_dir.mkdir()
+        with mock.patch.object(verify_local, "make_run_dir", return_value=run_dir), mock.patch.object(verify_local, "require_ports_available"), mock.patch.object(verify_local, "ManagedProcess") as managed, mock.patch.object(verify_local, "run_command") as run:
+            run.return_value = subprocess.CompletedProcess([], 0)
+            managed.return_value.process.pid = 123
+            result = verify_local.web_ui(Namespace(spec=["audit-trail.spec.ts"], timeout=20, build_timeout=15, ready_timeout=5))
+        self.assertEqual(result, 0)
+        self.assertIn("audit-trail.spec.ts", run.call_args.kwargs["command"])
+        managed.return_value.close.assert_called_once()
+
+    def test_web_ui_allows_reviewed_inventory_ledger_presentation_spec(self) -> None:
+        run_dir = self.root / "ledger-ui"
+        run_dir.mkdir()
+        with mock.patch.object(verify_local, "make_run_dir", return_value=run_dir), mock.patch.object(verify_local, "require_ports_available"), mock.patch.object(verify_local, "ManagedProcess") as managed, mock.patch.object(verify_local, "run_command") as run:
+            run.return_value = subprocess.CompletedProcess([], 0)
+            managed.return_value.process.pid = 123
+            result = verify_local.web_ui(Namespace(spec=["inventory-ledger.spec.ts"], timeout=20, build_timeout=15, ready_timeout=5))
+        self.assertEqual(result, 0)
+        self.assertIn("inventory-ledger.spec.ts", run.call_args.kwargs["command"])
+        managed.return_value.close.assert_called_once()
+
+    def test_web_ui_allows_reviewed_workflow_quantity_presentation_spec(self) -> None:
+        run_dir = self.root / "workflow-quantity-ui"
+        run_dir.mkdir()
+        with mock.patch.object(verify_local, "make_run_dir", return_value=run_dir), mock.patch.object(verify_local, "require_ports_available"), mock.patch.object(verify_local, "ManagedProcess") as managed, mock.patch.object(verify_local, "run_command") as run:
+            run.return_value = subprocess.CompletedProcess([], 0)
+            managed.return_value.process.pid = 123
+            result = verify_local.web_ui(Namespace(spec=["workflow-quantities.spec.ts"], timeout=20, build_timeout=15, ready_timeout=5))
+        self.assertEqual(result, 0)
+        self.assertIn("workflow-quantities.spec.ts", run.call_args.kwargs["command"])
+        managed.return_value.close.assert_called_once()
 
     def test_generic_command_cli_accepts_the_double_dash_delimiter(self) -> None:
         runner = Path(__file__).with_name("verify_local.py")

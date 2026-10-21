@@ -12,6 +12,7 @@ from ctypes import wintypes
 from dataclasses import dataclass
 from datetime import UTC, datetime
 import json
+import math
 import os
 from pathlib import Path
 import secrets
@@ -330,6 +331,51 @@ def make_run_dir(repo_root: Path) -> Path:
     return path
 
 
+def web_ui_environment(base_env: Mapping[str, str]) -> dict[str, str]:
+    environment = playwright_environment(base_env) | {"REAL_E2E": "0", "API_PROXY_TARGET": "http://127.0.0.1:0"}
+    for name in ("STOCKSENSE_E2E", "STOCKSENSE_TEST_DATABASE_URL", "STOCKSENSE_TEST_WORKER_URL", "AI_WORKER_TOKEN", "DATABASE_URL", "MIGRATION_DATABASE_URL"):
+        environment.pop(name, None)
+    return environment
+
+def web_ui(args: argparse.Namespace) -> int:
+    repo_root = generic_command_cwd()
+    run_dir = make_run_dir(repo_root)
+    try:
+        if any(not math.isfinite(timeout) or timeout <= 0 or timeout > 3600 for timeout in (args.timeout, args.build_timeout, args.ready_timeout)):
+            raise VerificationError("Web UI timeouts must be finite values greater than zero and at most 3600 seconds")
+        for spec in args.spec:
+            if spec not in {"login.spec.ts", "sales-import.spec.ts", "dashboard-bundle.spec.ts", "account-settings.spec.ts", "audit-trail.spec.ts", "inventory-ledger.spec.ts", "workflow-quantities.spec.ts"} or not (repo_root / "apps" / "web" / "e2e" / spec).is_file():
+                raise VerificationError("--spec must name a reviewed presentation spec: login.spec.ts, sales-import.spec.ts, dashboard-bundle.spec.ts, account-settings.spec.ts, audit-trail.spec.ts, inventory-ledger.spec.ts or workflow-quantities.spec.ts")
+        require_ports_available([4175])
+    except VerificationError as error:
+        write_evidence(run_dir, mode="web-ui", scope="presentation_only_no_backend_acceptance", status="configuration_failed", exit_code=EXIT_CONFIGURATION, error=str(error), finished_at=utc_now())
+        print(f"verification evidence: {run_dir}")
+        return EXIT_CONFIGURATION
+    environment = web_ui_environment(os.environ)
+    vite = ManagedProcess("vite", vite_command(repo_root, 4175), run_dir, environment, repo_root / "apps" / "web")
+    result_code = EXIT_FAILED
+    failure_detail: str | None = None
+    try:
+        build = run_command(name="build-web", command=["npm.cmd", "run", "build", "--workspace", "@stocksense/web"], run_dir=run_dir, timeout_seconds=args.build_timeout, env=environment, cwd=repo_root, evidence_filename="build-web.evidence.json")
+        result_code = build.returncode
+        if result_code == EXIT_OK:
+            result_code = EXIT_FAILED
+            vite.start()
+            vite.wait_ready("http://127.0.0.1:4175", args.ready_timeout)
+            command = ["node", str(repo_root / "node_modules" / "@playwright" / "test" / "cli.js"), "test", "--config", str(repo_root / "apps" / "web" / "playwright.config.ts"), *args.spec, "--workers=1", f"--global-timeout={int(args.timeout * 1000)}", "--output", str(run_dir / "playwright-results")]
+            result = run_command(name="playwright", command=command, run_dir=run_dir, timeout_seconds=args.timeout, env=environment, cwd=repo_root, evidence_filename="playwright.evidence.json")
+            result_code = result.returncode
+    except (OSError, VerificationError) as error:
+        result_code = EXIT_READINESS
+        failure_detail = str(error)
+    finally:
+        cleanup_errors = close_processes((vite,))
+        result_code = result_after_cleanup(result_code, cleanup_errors)
+        details = "; ".join(part for part in (failure_detail, *cleanup_errors) if part)
+        write_evidence(run_dir, mode="web-ui", scope="presentation_only_no_backend_acceptance", specs=args.spec, status="passed" if result_code == EXIT_OK else "failed", exit_code=result_code, error=details or None, vite_pid=vite.process.pid if vite.process else None, finished_at=utc_now())
+        print(f"verification evidence: {run_dir}")
+    return result_code
+
 def browser(args: argparse.Namespace) -> int:
     repo_root = Path(__file__).resolve().parent.parent
     run_dir = make_run_dir(repo_root)
@@ -411,6 +457,11 @@ def main(argv: list[str] | None = None) -> int:
     command.add_argument("--ready-url")
     command.add_argument("--ready-timeout", type=float)
     command.add_argument("command", nargs=argparse.REMAINDER)
+    web_parser = subparsers.add_parser("web-ui", help="verify named presentation-only browser specs without starting Go, worker or database fixtures")
+    web_parser.add_argument("--spec", action="append", required=True)
+    web_parser.add_argument("--timeout", type=float, default=90)
+    web_parser.add_argument("--build-timeout", type=float, default=120)
+    web_parser.add_argument("--ready-timeout", type=float, default=30)
     browser_parser = subparsers.add_parser("browser", help="run the local worker, Go fixture, and Playwright")
     browser_parser.add_argument("--database-url", required=True)
     browser_parser.add_argument("--timeout", type=float, default=900)
@@ -419,6 +470,8 @@ def main(argv: list[str] | None = None) -> int:
     browser_parser.add_argument("--harness-timeout", default="20m")
     browser_parser.add_argument("--playwright-global-timeout-ms", type=int, default=840000)
     args = parser.parse_args(argv)
+    if args.mode == "web-ui":
+        return web_ui(args)
     if args.mode == "command":
         if args.command[:1] == ["--"]:
             args.command = args.command[1:]

@@ -1,0 +1,43 @@
+import { Component, lazy, Suspense, type ReactNode } from "react";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Catalog, Dashboard, useOrganization } from "./app";
+
+const Locations = lazy(() => import("./features/operations").then((module) => ({ default: module.Locations })));
+const Inventory = lazy(() => import("./features/operations").then((module) => ({ default: module.Inventory })));
+const Intelligence = lazy(() => import("./features/operations").then((module) => ({ default: module.Intelligence })));
+const SalesImport = lazy(() => import("./features/imports/sales-import").then((module) => ({ default: module.SalesImport })));
+const PurchaseOrders = lazy(() => import("./features/workflows").then((module) => ({ default: module.PurchaseOrders })));
+const Transfers = lazy(() => import("./features/workflows").then((module) => ({ default: module.Transfers })));
+const Replenishments = lazy(() => import("./features/workflows").then((module) => ({ default: module.Replenishments })));
+const Audit = lazy(() => import("./features/audit/audit-trail").then((module) => ({ default: module.Audit })));
+const Approvals = lazy(() => import("./features/approvals/approvals").then((module) => ({ default: module.Approvals })));
+const Settings = lazy(() => import("./features/settings/account-settings").then((module) => ({ default: module.Settings })));
+
+class RouteBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return <section className="panel" role="alert"><h1>This page could not load</h1><p>Reload to retry, or choose another page from navigation. Your saved records remain on the server; check their latest state before retrying an action.</p><button className="button" onClick={() => window.location.reload()}>Reload page</button></section>;
+  }
+}
+
+export function OperationalRoutes() {
+  const location = useLocation();
+  const { organizationId } = useOrganization();
+  return <RouteBoundary key={`${organizationId}:${location.pathname}`}><Suspense fallback={<div className="state" role="status">Loading page…</div>}><Routes>
+    <Route path="/dashboard" element={<Dashboard />} />
+    <Route path="/catalog" element={<Catalog />} />
+    <Route path="/locations" element={<Locations />} />
+    <Route path="/inventory" element={<Inventory />} />
+    <Route path="/sales" element={<SalesImport />} />
+    <Route path="/intelligence" element={<Intelligence />} />
+    <Route path="/purchase-orders" element={<PurchaseOrders />} />
+    <Route path="/approvals" element={<Approvals />} />
+    <Route path="/transfers" element={<Transfers />} />
+    <Route path="/replenishments" element={<Replenishments />} />
+    <Route path="/audit" element={<Audit />} />
+    <Route path="/settings" element={<Settings />} />
+    <Route path="*" element={<Navigate to="/dashboard" replace />} />
+  </Routes></Suspense></RouteBoundary>;
+}

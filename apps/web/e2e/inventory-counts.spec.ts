@@ -61,19 +61,19 @@ test.describe("real stock count safeguards", () => {
     };
     const initial = await stockState();
     const cancelled = await saveCount("9000");
-    const cancelRow = panel.locator("article.count-row").filter({ hasText: "expected 10000, variance -1000" });
+    const cancelRow = panel.locator("article.count-row").filter({ hasText: cancelled.id });
     expect((await mutate(cancelRow.getByRole("button", { name: "Cancel draft" }), `/inventory/counts/${cancelled.id}/cancel`)).status).toBe("cancelled");
     expect((await get("/inventory/counts")).items.find((item: { id: string }) => item.id === cancelled.id).status).toBe("cancelled");
     expect(await stockState()).toEqual(initial);
 
     const stale = await saveCount("8000");
-    const staleRow = panel.locator("article.count-row").filter({ hasText: "expected 10000, variance -2000" });
+    const staleRow = panel.locator("article.count-row").filter({ hasText: stale.id });
     await adjust(1000);
     const changed = await stockState();
     expect(changed.balance.on_hand_milli).toBe(11000);
     const rejected = await mutate(staleRow.getByRole("button", { name: "Apply snapshot" }), `/inventory/counts/${stale.id}/apply`, 409);
     expect(rejected.error.code).toBe("conflict");
-    await expect(panel.getByRole("alert")).toHaveText("Count is stale or below reserved stock; investigate and recount before applying.");
+    await expect(panel.getByRole("alert")).toHaveText("The server rejected this count operation. Check quantities, saved counts and references before trying again.");
     expect((await get("/inventory/counts")).items.find((item: { id: string }) => item.id === stale.id).status).toBe("draft");
     expect(await stockState()).toEqual(changed);
     expect((await mutate(staleRow.getByRole("button", { name: "Cancel draft" }), `/inventory/counts/${stale.id}/cancel`)).status).toBe("cancelled");

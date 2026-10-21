@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { SupplierDetails } from "./supplier-details";
@@ -66,4 +66,27 @@ it("discards another tenant's supplier draft", async () => {
   switchTenant();
   await screen.findByRole("button", { name: "Edit supplier details" });
   expect(screen.queryByLabelText("Supplier display name")).not.toBeInTheDocument();
+});
+
+it.each(["1e", "000000000000000000000000000000001"])("retains and rejects raw lead time %s", async (value) => {
+  const { fetch } = mount();
+  await userEvent.click(await screen.findByRole("button", { name: "Edit supplier details" }));
+  const input = screen.getByLabelText("Supplier lead time (days)");
+  fireEvent.change(input, { target: { value } });
+  await userEvent.click(screen.getByRole("button", { name: "Save supplier details" }));
+  await waitFor(() => expect(input).toHaveAttribute("aria-invalid", "true"));
+  expect(input).toHaveValue(value);
+  expect(fetch.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
+});
+
+it.each(["0", "365", "0004"])("sends exact supplier lead time %s with its original snapshot", async (value) => {
+  const { fetch } = mount(true, true);
+  await userEvent.click(await screen.findByRole("button", { name: "Edit supplier details" }));
+  const input = screen.getByLabelText("Supplier lead time (days)");
+  fireEvent.change(input, { target: { value } });
+  await userEvent.click(screen.getByRole("button", { name: "Save supplier details" }));
+  await screen.findByRole("alert");
+  expect(input).toHaveValue(value);
+  const request = fetch.mock.calls.find(([, init]) => init?.method === "PATCH")!;
+  expect(JSON.parse(String(request[1]?.body))).toEqual({ name: supplier.name, lead_time_days: Number(value), expected_name: supplier.name, expected_lead_time_days: supplier.lead_time_days });
 });

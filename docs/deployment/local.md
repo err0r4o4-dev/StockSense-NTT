@@ -31,6 +31,24 @@ exit code, duration, and readiness result are captured in the same run layout.
 & services/ai-worker/.venv/Scripts/python.exe scripts/verify_local.py command --timeout 60 -- python -m unittest scripts/test_verify_local.py
 ```
 
+## Presentation-only browser verification
+
+When Go fixture execution is blocked, independently verify UI parsing, interaction and responsive presentation without claiming backend acceptance:
+
+```powershell
+& services/ai-worker/.venv/Scripts/python.exe scripts/verify_local.py web-ui --spec sales-import.spec.ts --timeout 45 --build-timeout 45 --ready-timeout 15
+```
+
+This mode builds the web app, directly supervises loopback Vite on port 4175, waits for readiness, and invokes only reviewed allowlisted presentation specs (`login.spec.ts`, `sales-import.spec.ts`, `dashboard-bundle.spec.ts`, `account-settings.spec.ts`) through Playwright. Repeat `--spec` to combine them. It strips fixture/database variables, forces `REAL_E2E=0`, overrides the API proxy to the unreachable loopback port 0 (including inherited/environment-file targets), disables Playwright's nested web-server management and always closes its owned process trees. It refuses occupied ports and records a failure if teardown fails. Results and screenshots are retained under a unique `.local/verify/` directory with scope `presentation_only_no_backend_acceptance`. Each spec must intercept the API responses it needs; real-only files are rejected and the mixed CSV spec's real test stays skipped. It does not execute Go, start PostgreSQL/the Python worker, or bypass Windows Application Control. Use the separate full `browser` mode only when the real fixture and database execution are approved and available.
+
+The reviewed read-only `audit-trail.spec.ts` is also allowlisted. It verifies desktop/mobile server paging and denied-data concealment with intercepted events, not real audit authorization/persistence. See `docs/deployment/audit-trail-2026-10-20.md`.
+
+The reviewed read-only `inventory-ledger.spec.ts` is also allowlisted for exact signed quantities, saved provenance, server paging and denied-state concealment. Its intercepted events do not establish stock persistence or real branch/RLS acceptance. See `docs/deployment/inventory-ledger-2026-10-20.md`.
+
+That same presentation spec now covers explicit balance columns, server-available quantities, balance paging and forbidden-data concealment. The new source-wiring checks (`node --test scripts/test_inventory_read_contract.mjs`) are not PostgreSQL acceptance; `TestInventoryBalancePagesPreserveBranchScopeAndUniqueOrdering` still requires the approved real database/Go execution environment. See `docs/deployment/inventory-balances-2026-10-20.md`.
+
+The spec also intercepts an operator adjustment503 followed by a same-key/body retry and validates frontend reconciliation; it still cannot establish actual stock mutation, database idempotency or signed-session branch authorization. See `docs/deployment/inventory-adjustments-2026-10-21.md`.
+
 ## Project-local Windows race verification
 
 The approved portable compiler is WinLibs GCC 14.3.0 / MinGW-w64 12.0.0,

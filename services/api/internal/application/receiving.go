@@ -91,6 +91,9 @@ func validateReceiptLines(items []receiptItem) ([]receiptLine, error) {
 
 func (api *API) receiptRoutes(router chi.Router) {
 	api.route(router, "GET", "/receipts", "read", func(session *session, request *http.Request, _ []byte) (any, error) {
+		if len(session.branches) > 0 {
+			return nil, denied()
+		}
 		limit, offset := bounds(request)
 		docID := request.URL.Query().Get("document_id")
 		if docID != "" {

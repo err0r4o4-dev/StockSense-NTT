@@ -61,6 +61,8 @@ func NewPostgresSessionStore(pool *pgxpool.Pool, sessionSecret []byte) (*Postgre
 
 ## Security behavior
 
+- SPA SessionGate requires a nonempty string subject in a successful `/me` snapshot. On an observed subject change it hides protected UI, clears selected/persisted organization and non-session query/mutation caches before showing the replacement session. This does not replace server authorization or detect a cookie change before session refresh. Local regression evidence and limits: `docs/deployment/account-settings-2026-10-20.md`.
+
 - JWT verification requires RS256, a matching JWKS `kid`, signature validation, exact issuer and client ID, unexpired `exp`, `token_use=access`, a non-empty subject, and every configured scope.
 - JWKS are cached for the configured short TTL. An unknown `kid` triggers one serialized refresh, then all further unknown-key refreshes are globally rate-limited for 30 seconds; cached valid keys continue verifying without a network call. Responses are limited to 1 MiB and use the configured HTTP timeout.
 - `/auth/login` creates a signed, short-lived state cookie and uses an S256 PKCE verifier. `/auth/callback` exchanges the code server-side, validates the returned access token, and redirects only to the configured base origin.

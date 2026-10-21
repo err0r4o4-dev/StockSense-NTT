@@ -1,0 +1,132 @@
+import { useEffect, useRef, useState } from "react";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Field, fieldClass, useOrganization } from "../app";
+import { ApiError, apiRequest, list } from "../lib/api";
+import { stockAccess } from "./inventory-access";
+import { ReferenceSelect } from "./reference-selects";
+
+const quantity = z.string().max(32, "Enter a whole number of thousandths within the supported quantity bounds.")
+  .regex(/^\d+$/, "Enter a whole number of thousandths within the supported quantity bounds.").transform(Number)
+  .refine((value) => Number.isSafeInteger(value) && value >= 0 && value <= 1_000_000_000_000, "Enter a whole number of thousandths within the supported quantity bounds.");
+const schema = z.object({
+  id: z.string().uuid("Enter a UUID from a saved resource."),
+  items: z.array(z.object({
+    product_id: z.string().uuid("Enter a UUID from a saved resource."), quantity_milli: quantity, rejected_milli: quantity,
+    rejection_reason: z.string().max(500),
+  }).superRefine((item, context) => {
+    if (item.quantity_milli + item.rejected_milli <= 0) context.addIssue({ code: "custom", path: ["quantity_milli"], message: "Accepted or rejected quantity must be greater than zero." });
+    if (item.rejected_milli > 0 && !item.rejection_reason.trim()) context.addIssue({ code: "custom", path: ["rejection_reason"], message: "A reason is required when recording damaged or rejected goods." });
+  })).length(1),
+});
+const resultSchema = z.object({ id: z.string().uuid(), organization_id: z.string().uuid(), status: z.enum(["partially_received", "completed"]), created_at: z.string().datetime({ offset: true }) });
+type Input = z.output<typeof schema>;
+type Attempt = { input: Input; key: string; uncertain?: boolean };
+type Noun = "purchase-orders" | "transfers";
+const defaults = () => ({ id: "", items: [{ product_id: "", quantity_milli: "0", rejected_milli: "0", rejection_reason: "" }] });
+
+export function GoodsReceiptForm({ noun }: { noun: Noun }) {
+  const { organizationId } = useOrganization();
+  return <ReceiptAccess key={`${organizationId}:${noun}`} organizationId={organizationId} noun={noun} />;
+}
+
+function ReceiptAccess({ organizationId, noun }: { organizationId: string; noun: Noun }) {
+  const client = useQueryClient();
+  const denialKey = ["receipt-access-denied", organizationId, noun];
+  const denial = useQuery({ queryKey: denialKey, queryFn: () => false, initialData: false, enabled: false, gcTime: Infinity });
+  const organizations = useQuery({ queryKey: ["organizations"], queryFn: () => list<{ id: string; role?: string }>("/organizations", ""), retry: false });
+  const canSubmit = () => {
+    const current = client.getQueryState(["organizations"]);
+    return Boolean(organizationId && !client.getQueryData(denialKey) && current?.status === "success" && current.fetchStatus === "idle" && stockAccess(current.data, organizationId));
+  };
+  const canManage = Boolean(organizationId && !denial.data && organizations.isSuccess && organizations.fetchStatus === "idle" && stockAccess(organizations.data, organizationId));
+  if (canManage) return <ReceiptForm organizationId={organizationId} noun={noun} canSubmit={canSubmit} onDenied={() => { client.setQueryData(denialKey, true); void client.invalidateQueries({ queryKey: ["organizations"] }); }} />;
+  return <section className="panel" aria-label={`${noun === "transfers" ? "Transfer" : "Purchase"} receiving access`}>
+    <h2>{noun === "transfers" ? "Receive transfer" : "Receive order"}</h2>
+    <p role={organizations.fetchStatus !== "idle" ? "status" : undefined}>{organizations.fetchStatus !== "idle" ? "Checking current receiving access…" : "Current stock permission is required to record or retry receipts. Saved receipt history remains read-only."}</p>
+    {denial.data && <p className="form-error" role="alert">The server denied receiving. Refresh your access and check the document branch before retrying.</p>}
+    <button className="secondary-button" disabled={organizations.fetchStatus !== "idle"} onClick={() => { client.setQueryData(denialKey, false); void client.invalidateQueries({ queryKey: ["organizations"] }); }}>Refresh receiving access</button>
+  </section>;
+}
+
+function ReceiptForm({ organizationId, noun, canSubmit, onDenied }: { organizationId: string; noun: Noun; canSubmit: () => boolean; onDenied: () => void }) {
+  const client = useQueryClient();
+  const attemptKey = ["receipt-attempt", organizationId, noun];
+  const mutationKey = ["receive-goods", organizationId, noun];
+  const [attempt, setAttempt] = useState<Attempt | null>(() => {
+    const recovered = client.getQueryData<Attempt>(attemptKey);
+    return recovered ? { ...recovered, uncertain: true } : null;
+  });
+  const form = useForm<z.input<typeof schema>, unknown, Input>({ resolver: zodResolver(schema), defaultValues: attempt ? { id: attempt.input.id, items: attempt.input.items.map((item) => ({ ...item, quantity_milli: String(item.quantity_milli), rejected_milli: String(item.rejected_milli) })) } : defaults() });
+  const pendingWrites = useIsMutating({ mutationKey, exact: true });
+  const inFlight = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  useEffect(() => client.getQueryCache().subscribe((event) => {
+    if (event.type === "removed" && event.query.queryKey[0] === "receipt-attempt" && event.query.queryKey[1] === organizationId && event.query.queryKey[2] === noun) {
+      const settled = event.query.state.data as Attempt | undefined;
+      setAttempt((current) => current?.key === settled?.key ? null : current);
+    }
+  }), [client, organizationId, noun]);
+  const clearAttempt = (current: Attempt) => {
+    if (client.getQueryData<Attempt>(attemptKey)?.key === current.key) client.removeQueries({ queryKey: attemptKey, exact: true });
+    if (mounted.current) setAttempt(null);
+  };
+  const mutation = useMutation({
+    mutationKey, retry: false,
+    mutationFn: async (current: Attempt) => {
+      if (!canSubmit()) throw new Error("Current stock permission is required.");
+      const parsed = resultSchema.safeParse(await apiRequest<unknown>(`/${noun}/${current.input.id}/receive`, { method: "POST", body: { items: current.input.items }, organizationId, idempotencyKey: current.key }));
+      if (!parsed.success || parsed.data.id !== current.input.id || parsed.data.organization_id !== organizationId) throw new Error("Unconfirmed receiving response.");
+      return parsed.data;
+    },
+    onSuccess: (_result, current) => {
+      inFlight.current = false;
+      if (mounted.current) { clearAttempt(current); form.reset(defaults()); }
+      else if (client.getQueryData<Attempt>(attemptKey)?.key === current.key) client.setQueryData(attemptKey, { ...current, uncertain: true });
+      for (const prefix of [noun, "receipts", "inventory", "movements", "inventory-counts", "dashboard"]) void client.invalidateQueries({ queryKey: [prefix, organizationId] });
+    },
+    onError: (error, current) => {
+      inFlight.current = false;
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) onDenied();
+      const cached = client.getQueryData<Attempt>(attemptKey);
+      const priorUncertainty = current.uncertain || (cached?.key === current.key && cached.uncertain);
+      const rejected = !priorUncertainty && error instanceof ApiError && ((error.status === 422 && error.code === "validation_error") || (error.status === 409 && error.code === "conflict"));
+      if (rejected) clearAttempt(current);
+      else {
+        const retained = { ...current, uncertain: true };
+        if (cached?.key === current.key) client.setQueryData(attemptKey, retained);
+        if (mounted.current) setAttempt(retained);
+      }
+    },
+  });
+  const send = (current: Attempt) => {
+    if (inFlight.current || !mounted.current || !canSubmit() || client.isMutating({ mutationKey, exact: true }) > 0) return;
+    const cached = client.getQueryData<Attempt>(attemptKey);
+    const pending = cached?.key === current.key ? { ...current, uncertain: current.uncertain || cached.uncertain } : current;
+    inFlight.current = true;
+    setAttempt(pending);
+    client.setQueryDefaults(["receipt-attempt"], { gcTime: Infinity });
+    client.setQueryData(attemptKey, pending);
+    mutation.mutate(pending);
+  };
+  const working = mutation.isPending || pendingWrites > 0;
+  const uncertain = Boolean(attempt) && !working;
+  return <form className="panel form-panel" noValidate onSubmit={form.handleSubmit((input) => { if (!attempt) send({ input, key: crypto.randomUUID() }); })}>
+    <h2>{noun === "transfers" ? "Receive transfer" : "Receive order"}</h2>
+    <p className="field-help">Record accepted or rejected goods against one saved document. Go rechecks membership, branch access and remaining quantities.</p>
+    <fieldset className="receipt-inputs" aria-label="Receipt inputs" disabled={Boolean(attempt) || working}>
+      <Field label={noun === "transfers" ? "Transfer ID" : "Purchase order ID"} error={form.formState.errors.id?.message}><input className={fieldClass} {...form.register("id")} /></Field>
+      <ReferenceSelect resource="products" label="Received product" name="items.0.product_id" register={form.register as never} error={form.formState.errors.items?.[0]?.product_id?.message} />
+      <Field label="Accepted quantity (thousandths)" error={form.formState.errors.items?.[0]?.quantity_milli?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("items.0.quantity_milli")} /></Field>
+      <Field label="Damaged / rejected quantity (thousandths)" error={form.formState.errors.items?.[0]?.rejected_milli?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("items.0.rejected_milli")} /></Field>
+      <Field label="Damage / rejection reason" error={form.formState.errors.items?.[0]?.rejection_reason?.message}><input className={fieldClass} placeholder="e.g. Broken packaging, moisture ingress" {...form.register("items.0.rejection_reason")} /></Field>
+    </fieldset>
+    {working && <p role="status">Saving the receipt. Do not submit a replacement while its outcome is unknown.</p>}
+    {(mutation.isError || uncertain) && <p className="form-error" role="alert">{uncertain ? "The receipt outcome is unconfirmed. Retry the same receipt to reconcile it; do not create a replacement. Recovery details remain in this session only; after a reload, inspect saved receipts before submitting again." : "The server rejected this receipt. Check the saved document, product and quantities before trying again."}</p>}
+    {uncertain ? <button className="button" type="button" onClick={() => attempt && send(attempt)}>Retry same receipt</button> : <button className="button" disabled={working}>{working ? "Processing…" : noun === "transfers" ? "Receive transfer" : "Receive order"}</button>}
+    {mutation.isSuccess && <p role="status">Receipt accepted by the server. Saved document, receipt history and inventory are refreshing.</p>}
+  </form>;
+}

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OrganizationContext } from "../app";
 import { GoodsReceiptsHistory } from "./workflows";
@@ -33,7 +34,7 @@ describe("goods receipts history UI", () => {
   it("renders empty state when no goods receipts exist", async () => {
     sessionStorage.setItem("stocksense.organizationId", organization);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ items: [] }), { status: 200, headers: { "Content-Type": "application/json" } })));
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ items: [], next_offset: null }), { status: 200, headers: { "Content-Type": "application/json" } })));
 
     render(
       <QueryClientProvider client={client}>
@@ -44,7 +45,7 @@ describe("goods receipts history UI", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("No goods receipts recorded yet.")).toBeInTheDocument();
+      expect(screen.getByText("No saved receipts on this page.")).toBeVisible();
     });
   });
 
@@ -68,7 +69,7 @@ describe("goods receipts history UI", () => {
       ],
     };
 
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ items: [receipt] }), { status: 200, headers: { "Content-Type": "application/json" } })));
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ items: [receipt], next_offset: null }), { status: 200, headers: { "Content-Type": "application/json" } })));
 
     render(
       <QueryClientProvider client={client}>
@@ -78,11 +79,10 @@ describe("goods receipts history UI", () => {
       </QueryClientProvider>
     );
 
-    await waitFor(() => {
-      expect(screen.getByText("PURCHASE")).toBeInTheDocument();
-      expect(screen.getByText("3,000")).toBeInTheDocument();
-      expect(screen.getByText("1,000")).toBeInTheDocument();
-      expect(screen.getByText("Damaged packaging / moisture")).toBeInTheDocument();
-    });
+    await userEvent.click(await screen.findByText(`Receipt ${receiptId}`));
+    expect(screen.getByText("Purchase")).toBeVisible();
+    expect(screen.getByText("3000")).toBeVisible();
+    expect(screen.getByText("1000")).toBeVisible();
+    expect(screen.getByText("Damaged packaging / moisture")).toBeVisible();
   });
 });

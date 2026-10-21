@@ -7,6 +7,25 @@ const root = resolve(import.meta.dirname, "..");
 const source = JSON.parse(await readFile(resolve(root, "packages/contracts/openapi.json"), "utf8"));
 const generated = JSON.parse(await readFile(resolve(root, "docs/swagger.json"), "utf8"));
 
+test("receipt list preserves authoritative paging, filters and branch-denial contract", () => {
+  const operation = generated.components["x-list"].Receipts;
+  assert.equal(operation.operationId, "listReceipts");
+  const schema = operation.responses[200].content["application/json"].schema;
+  assert.ok(schema.required.includes("next_offset"));
+  assert.equal(schema.properties.next_offset.nullable, true);
+  assert.equal(schema.properties.items.items.$ref, "#/components/schemas/Receipt");
+  assert.deepEqual(operation, source.components["x-list"].Receipts);
+  assert.match(operation.description, /nonempty branch scope.*403/);
+  for (const name of ["document_id", "document_type"]) assert.ok(operation.parameters.some((parameter) => parameter.name === name));
+  for (const name of ["Organization", "Limit", "Offset"]) assert.ok(operation.parameters.some((parameter) => parameter.$ref === `#/components/parameters/${name}`));
+});
+
+test("receipt nested lines retain accepted and rejected quantities instead of creation line items", () => {
+  assert.deepEqual(generated.components.schemas.Receipt, source.components.schemas.Receipt);
+  assert.equal(generated.components.schemas.Receipt.properties.items.items.$ref, "#/components/schemas/GoodsReceiptItem");
+  assert.deepEqual(generated.components.schemas.GoodsReceiptItem, source.components.schemas.GoodsReceiptItem);
+});
+
 test("product maintenance preserves guarded inputs and immutable base units", { timeout: 5000 }, () => {
   assert.deepEqual(generated.paths["/api/v1/products/{id}"], source.paths["/api/v1/products/{id}"]);
   const update = generated.paths["/api/v1/products/{id}"].patch;

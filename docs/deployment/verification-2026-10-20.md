@@ -2,6 +2,8 @@
 
 This checkpoint records a local development slice, not full delivery or production readiness. No AWS resources were created, no real Cognito login was attempted, and no synthetic fixture data was loaded into production.
 
+Latest follow-up evidence (historical observations below remain unchanged): `docs/deployment/inventory-ledger-2026-10-20.md`, `docs/deployment/inventory-balances-2026-10-20.md` and `docs/deployment/inventory-adjustments-2026-10-21.md`. The latest frontend checks do not replace the pending real Go/PostgreSQL gates.
+
 ## Observed evidence
 
 ### Read-only Windows security diagnosis, 2026-10-20
@@ -229,8 +231,8 @@ pm run build --workspace @stocksense/web: 0 errors, 0 warnings.
 - Live Cognito, real provider rotation and account configuration; Docker image/Compose runtime execution; deployed AWS networking, private worker hosting, backup restore, monitoring and secret rotation.
 - Signed external POS connector, transactional outbox publishing/consumer recovery and scheduled forecast execution. Schedules remain disabled until a real consumer exists.
 - Supplier confirmations, purchase requests/consolidation and picking/packing. Transfer approvals and goods receiving with damaged/rejected item accounting are locally verified; the complete operations phase is not finished. Configurable approval policy lifecycle (versioned editing, deactivation, reactivation, paginated branch selection, category conditions, and risk conditions) is locally verified.
-- Excel/column-mapping/data-quality wizard and fuller CRUD/reporting; all 46 required screens are not complete. Catalog metadata-management UI is locally verified as described above.
+- Native Excel/import lifecycle and fuller CRUD/reporting; all 46 required screens are not complete. CSV mapping/data-quality/review and bounded saved SKU/barcode resolution now have frontend/API-wiring checkpoints (`docs/deployment/csv-import-ui-2026-10-20.md`, `docs/deployment/import-references-2026-10-20.md`); final 151 web tests and 9 presentation browser tests passed, with real CSV backend/browser acceptance still pending. Catalog metadata-management UI is locally verified as described above.
 - Race/load/soak/recovery gates and real CI execution on GitHub. Workflow files are prepared, not externally verified.
-- Client bundle splitting and a trustworthy real-data forecast/impact evaluation. Synthetic results cannot establish real savings.
+- Optional chart and operational route splitting are verified in `docs/deployment/chart-bundle-2026-10-20.md` and `docs/deployment/route-bundle-2026-10-20.md`: final 132 web tests, 3 production-graph checks and 7 intercepted browser tests passed (1 real CSV test skipped). The entry falls from 882.44 kB to 445.65 kB, below the build advisory in this run. A trustworthy real-data forecast/impact evaluation and production performance measurements remain open. Synthetic results cannot establish real savings.
 
 Resume from `TODO.md`; preserve the user's deleted root `readme.md`. Setup guidance is intentionally in `docs/README.md`.

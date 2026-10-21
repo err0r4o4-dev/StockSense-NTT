@@ -216,7 +216,7 @@ func TestAllRejectedPurchaseReceiptDoesNotChangeStock(t *testing.T) {
 }
 
 func TestReceiptsListEndpoint(t *testing.T) {
-	_, _, request, create := setupReceiptTest(t)
+	pool, _, request, create := setupReceiptTest(t)
 
 	organization := create("/organizations", `{"name":"List Receipts Org","currency":"USD"}`, nil)
 	branch := create("/branches", `{"name":"Branch","code":"B04"}`, &organization)
@@ -255,6 +255,30 @@ func TestReceiptsListEndpoint(t *testing.T) {
 	filteredItems := filteredRes["items"].([]any)
 	if len(filteredItems) != 1 {
 		t.Fatalf("expected 1 receipt for order, got %d", len(filteredItems))
+	}
+	listedReceipt := filteredItems[0].(map[string]any)
+	if listedReceipt["organization_id"] != organization || listedReceipt["document_id"] != order {
+		t.Fatalf("receipt ownership mismatch: %+v", listedReceipt)
+	}
+	listedLines, ok := listedReceipt["items"].([]any)
+	if !ok || len(listedLines) != 1 {
+		t.Fatalf("receipt lines missing: %+v", listedReceipt)
+	}
+	listedLine := listedLines[0].(map[string]any)
+	if listedLine["product_id"] != product || listedLine["accepted_milli"] != float64(2000) || listedLine["rejected_milli"] != float64(500) {
+		t.Fatalf("receipt lines mismatch: %+v", listedLine)
+	}
+	for _, role := range []string{"organization_admin", "branch_manager", "viewer"} {
+		_, err := pool.Exec(context.Background(), "UPDATE memberships SET role=$2,branch_ids=ARRAY[$3::uuid] WHERE organization_id=$1 AND subject='receipt-tester'", organization, role, branch)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, path := range []string{"/receipts", "/receipts?limit=1&offset=0", "/receipts?document_id=" + order, "/receipts?document_type=purchase"} {
+			status, result := request("GET", path, "", "", &organization)
+			if status != 403 || result["items"] != nil {
+				t.Fatalf("branch-scoped %s read populated history: %s => %d %+v", role, path, status, result)
+			}
+		}
 	}
 }
 

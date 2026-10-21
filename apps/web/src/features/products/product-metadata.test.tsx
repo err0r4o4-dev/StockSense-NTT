@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrganizationContext, useOrganization } from "../../app";
@@ -48,6 +48,7 @@ function installApi({ failProducts = false, barcodeItems = [{ id: "barcode-1", p
       const limit = Number(query.get("limit") ?? 100);
       return response({ items: barcodeItems.filter((item) => item.product_id === query.get("product_id")).slice(offset, offset + limit) });
     }
+    if (url.includes("/product-units") && init?.method === "POST") return response({ id: "unit-fixture", ...JSON.parse(String(init.body)) });
     if (url.includes("/product-units")) return response({ items: url.includes(productA) ? [{ id: "unit-1", product_id: productA, name: "carton", conversion_milli: 12000 }] : [] });
     if (url.includes("/metadata")) return response({ id: productA, category_id: null });
     if (init?.method === "POST") return response({ id: "created" });
@@ -95,6 +96,33 @@ describe("ProductMetadata", () => {
     await userEvent.type(screen.getByLabelText("Conversion (thousandths)"), "1.5");
     await userEvent.click(screen.getByRole("button", { name: "Add unit" }));
     expect(await screen.findByText("Enter an integer from 1 to 1000000000000.")).toBeVisible();
+  });
+
+  it.each(["999999999999.99999", "1e3", " ", "0", "1000000000001", "9007199254740993", "000000000000000000000000000000001"])("rejects raw unit conversion %s before sending", async (value) => {
+    const fetch = installApi();
+    renderMetadata();
+    await selectApples();
+    await userEvent.type(screen.getByLabelText("Unit name"), "case");
+    fireEvent.change(screen.getByLabelText("Conversion (thousandths)"), { target: { value } });
+    await userEvent.click(screen.getByRole("button", { name: "Add unit" }));
+    expect(await screen.findByText("Enter an integer from 1 to 1000000000000.")).toBeVisible();
+    expect(screen.getByLabelText("Conversion (thousandths)")).toHaveValue(value);
+    expect(fetch.mock.calls.filter(([input, init]) => String(input).includes("/product-units") && init?.method === "POST")).toHaveLength(0);
+  });
+
+  it.each(["1", "1000000000000", "00012000"])("serializes exact unit conversion %s and resets to blank", async (value) => {
+    const fetch = installApi();
+    renderMetadata();
+    await selectApples();
+    await userEvent.type(screen.getByLabelText("Unit name"), "case");
+    fireEvent.change(screen.getByLabelText("Conversion (thousandths)"), { target: { value } });
+    await userEvent.click(screen.getByRole("button", { name: "Add unit" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/product-units"), expect.objectContaining({ body: JSON.stringify({ product_id: productA, name: "case", conversion_milli: Number(value) }) })));
+    await waitFor(() => expect(screen.getByLabelText("Conversion (thousandths)")).toHaveValue(""));
+    await userEvent.type(screen.getByLabelText("Unit name"), "another");
+    await userEvent.click(screen.getByRole("button", { name: "Add unit" }));
+    expect(await screen.findByText("Enter an integer from 1 to 1000000000000.")).toBeVisible();
+    expect(fetch.mock.calls.filter(([input, init]) => String(input).includes("/product-units") && init?.method === "POST")).toHaveLength(1);
   });
 
   it("resets product-scoped forms and history when the selected product changes", async () => {

@@ -8,9 +8,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Type
 
 from ai_worker.forecasting import forecast
-from ai_worker.schema import ForecastRequest
+from ai_worker.schema import ForecastRequest, MAX_REQUEST_BYTES
 
-MAX_BODY_BYTES = 1_000_000
+MAX_BODY_BYTES = MAX_REQUEST_BYTES
 
 
 def _handler(worker_token: str) -> Type[BaseHTTPRequestHandler]:
@@ -35,7 +35,7 @@ def _handler(worker_token: str) -> Type[BaseHTTPRequestHandler]:
                 return
             expected = f"Bearer {worker_token}"
             authorization = self.headers.get("Authorization", "")
-            if not worker_token or not hmac.compare_digest(authorization, expected):
+            if not worker_token or not hmac.compare_digest(authorization.encode("utf-8"), expected.encode("utf-8")):
                 self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "unauthorized"})
                 return
             try:
@@ -50,7 +50,7 @@ def _handler(worker_token: str) -> Type[BaseHTTPRequestHandler]:
             try:
                 payload = json.loads(raw_body)
                 request = ForecastRequest.model_validate(payload)
-            except ValueError:
+            except (ValueError, RecursionError):
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid_request"})
                 return
             try:

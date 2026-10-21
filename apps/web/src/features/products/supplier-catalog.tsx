@@ -21,7 +21,7 @@ type SupplierTerm = {
 };
 type TermsPage = { items: SupplierTerm[]; next_offset: number | null };
 
-const integerField = (minimum: number, maximum: number) => z.string().regex(/^\d+$/, "Enter an exact whole integer.").refine((value) => Number(value) >= minimum && Number(value) <= maximum, `Enter an integer from ${minimum} to ${maximum}.`);
+const integerField = (minimum: number, maximum: number) => z.string().max(32, "Use at most 32 digits.").regex(/^\d+$/, "Enter an exact whole integer.").refine((value) => Number(value) >= minimum && Number(value) <= maximum, `Enter an integer from ${minimum} to ${maximum}.`);
 const termsSchema = z.object({
   product_id: z.string().uuid("Choose a saved product."),
   unit_cost_minor: integerField(0, 1_000_000_000),
@@ -109,9 +109,9 @@ function SupplierTermEditor({ organizationId, supplierID, term, disabled, onSave
     <fieldset className="supplier-terms-fields" disabled={disabled || save.isPending}>
       <legend>Supplier product terms</legend>
       <ReferenceSelect resource="products" label="Catalog product" name="product_id" register={form.register} error={form.formState.errors.product_id?.message} current={term ? { id: term.product_id, name: term.product_name, sku: term.sku } : undefined} paginated />
-      <Field label="Unit cost (minor units)" error={form.formState.errors.unit_cost_minor?.message}><input className={fieldClass} type="number" min="0" max="1000000000" step="1" {...form.register("unit_cost_minor")} /></Field>
-      <Field label="Minimum order (thousandths)" error={form.formState.errors.moq_milli?.message}><input className={fieldClass} type="number" min="1" max="1000000000000" step="1" {...form.register("moq_milli")} /></Field>
-      <Field label="Pack multiple (thousandths)" error={form.formState.errors.pack_milli?.message}><input className={fieldClass} type="number" min="1" max="1000000000000" step="1" {...form.register("pack_milli")} /></Field>
+      <Field label="Unit cost (minor units)" error={form.formState.errors.unit_cost_minor?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("unit_cost_minor")} /></Field>
+      <Field label="Minimum order (thousandths)" error={form.formState.errors.moq_milli?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("moq_milli")} /></Field>
+      <Field label="Pack multiple (thousandths)" error={form.formState.errors.pack_milli?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("pack_milli")} /></Field>
       <button className="button" disabled={save.isPending}>{save.isPending ? "Saving supplier terms…" : "Save supplier terms"}</button>
     </fieldset>
     {save.isError && <p className="form-error" role="alert">{save.error.message}</p>}

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Catalog, OrganizationContext, useOrganization } from "../../app";
@@ -76,11 +76,11 @@ describe("supplier catalog workspace", () => {
     mount("purchasing_manager", true);
     const panel = await openSupplier();
     await userEvent.click(panel.getByRole("button", { name: "Edit terms for Apples" }));
-    expect(panel.getByLabelText("Unit cost (minor units)")).toHaveValue(125);
+    expect(panel.getByLabelText("Unit cost (minor units)")).toHaveValue("125");
     await fillTerms(panel, "190");
     await userEvent.click(panel.getByRole("button", { name: "Save supplier terms" }));
     await panel.findByText("Catalog update needs review");
-    expect(panel.getByLabelText("Unit cost (minor units)")).toHaveValue(190);
+    expect(panel.getByLabelText("Unit cost (minor units)")).toHaveValue("190");
   });
 
   it.each(["", "1.25", "1000000001"])("rejects invalid exact cost %s before mutation", async (cost) => {
@@ -98,6 +98,34 @@ describe("supplier catalog workspace", () => {
     expect(panel.queryByRole("button", { name: "Save supplier terms" })).not.toBeInTheDocument();
     expect(panel.queryByRole("button", { name: "Edit terms for Apples" })).not.toBeInTheDocument();
     expect(panel.getByText(/Catalog permission is required/)).toBeInTheDocument();
+  });
+
+  it.each(["Unit cost (minor units)", "Minimum order (thousandths)", "Pack multiple (thousandths)"])("retains and bounds raw %s text", async (label) => {
+    const fetch = mount();
+    const panel = await openSupplier();
+    await fillTerms(panel);
+    const input = panel.getByLabelText(label);
+    for (const value of ["1e", "000000000000000000000000000000001"]) {
+      fireEvent.change(input, { target: { value } });
+      await userEvent.click(panel.getByRole("button", { name: "Save supplier terms" }));
+      await waitFor(() => expect(input).toHaveAttribute("aria-invalid", "true"));
+      expect(input).toHaveValue(value);
+      expect(fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+    }
+  });
+
+  it.each([["0", "1", "1"], ["1000000000", "1000000000000", "1000000000000"], ["000175", "0002000", "0001000"]])("sends exact supplier term bounds %s/%s/%s", async (cost, minimum, pack) => {
+    const fetch = mount("purchasing_manager", true);
+    const panel = await openSupplier();
+    await fillTerms(panel);
+    for (const [label, value] of [["Unit cost (minor units)", cost], ["Minimum order (thousandths)", minimum], ["Pack multiple (thousandths)", pack]]) fireEvent.change(panel.getByLabelText(label), { target: { value } });
+    await userEvent.click(panel.getByRole("button", { name: "Save supplier terms" }));
+    await panel.findByText("Catalog update needs review");
+    const request = fetch.mock.calls.find(([, init]) => init?.method === "POST")!;
+    expect(JSON.parse(String(request[1]?.body))).toEqual({ supplier_id: supplierID, product_id: productID, unit_cost_minor: Number(cost), moq_milli: Number(minimum), pack_milli: Number(pack) });
+    expect(panel.getByLabelText("Unit cost (minor units)")).toHaveValue(cost);
+    expect(panel.getByLabelText("Minimum order (thousandths)")).toHaveValue(minimum);
+    expect(panel.getByLabelText("Pack multiple (thousandths)")).toHaveValue(pack);
   });
 
   it("fails closed while membership is unresolved", async () => {

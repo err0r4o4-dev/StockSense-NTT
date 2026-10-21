@@ -8,6 +8,8 @@ Playwright runs with `REAL_E2E=1`; Vite proxies browser requests to the running 
 
 This workflow definition has not been observed on GitHub Actions yet. It needs an Ubuntu runner with PostgreSQL client tools, Node, Go, Python, uv, and Playwright Chromium installation support. The existing API, node, worker, and synthetic jobs remain focused gates.
 
+The node job also prepares `node --test scripts/test_web_bundle.mjs` as a one-minute-bounded production-graph gate. It builds in memory and checks that optional charts and operational route implementations are absent from static entry dependencies but remain dynamically reachable. This command passed locally; the workflow edit has not been pushed or executed remotely. Worker pytest includes generated synthetic-scenario integration via a test-only source path; no production worker dependency on the generator was introduced.
+
 ## Prepared manual race/PostgreSQL gate
 
 `.github/workflows/ubuntu-race-postgres.yml` adds a manual-only, secret-backed disposable PostgreSQL verification definition. It has not been executed or triggered. See `ubuntu-race-postgres.md` for toolchain, exact commands, security boundaries, required owner/admin approvals and deliberately pending CSV acceptance. It does not replace the existing browser/live-worker gates or authorize remote source transfer. Existing automatic CI fixture credentials are not copied into the new workflow; review them separately before approving execution of those jobs.

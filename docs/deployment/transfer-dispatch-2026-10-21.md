@@ -1,0 +1,23 @@
+# Transfer dispatch recovery — 2026-10-21
+
+Status: frontend reliability correction COMPLETED_LOCAL; real dispatch/idempotency/authorization reacceptance EXTERNAL_VERIFICATION_PENDING. No phase newly complete; production NOT READY.
+
+## Implemented
+
+`apps/web/src/features/transfer-dispatch.tsx` replaces the prior inline dispatch form with validated organization-keyed approved-transfer paging through the existing GET `/transfers?status=approved&limit=20&offset=N` endpoint. Full IDs, source/destination and timestamps are validated before selection; loading, paused, failed and denied reads conceal stale choices. Pagination and refresh clear selection. Current idle validated stock membership and current query-cache choices are checked before a new dispatch; Go remains the authorization and stock authority.
+
+An immutable transfer ID and Idempotency-Key are retained in organization-scoped session query memory. Explicit retry sends the same `{}` body, route and key; it does not require the transfer to remain approved because a committed dispatch can disappear from that list. Network/5xx/retry_required, malformed or mismatched successful responses retain uncertainty. Only a definitive first validation/conflict rejection allows replacement; later rejections cannot erase an uncertain attempt. Pending/remount guards, scoped late completions, current permission rechecks and401/403 quarantine preserve recovery without claiming persistence. A matching saved ID/org/in_transit response is required before mounted success clears the attempt and invalidates affected reads.
+
+Recovery does not survive a full reload. The UI tells users to inspect saved transfer status before replacement. A wrapping saved-transfer paragraph preserves complete recovery identity outside a clipped mobile native select. Other generic workflow mutations and backend dispatch transactions are unchanged. No schema/migration or server-owned stock calculations changed.
+
+## Evidence
+
+- RED `.local/verify/20261021T030726-81d1a809`:16 failing dispatch regressions against the prior implementation. Focused GREEN and subsequent permission, late-completion and uncertainty variants followed.
+- Final `verify_local.py command --name transfer-dispatch-checkpoint --timeout 85 -- node node_modules/vitest/vitest.mjs run --root apps/web`: `.local/verify/20261021T032005-ae41e43b`,631passed/37files, exit0. Dispatch contributes34 cases. Covers paging/shape/tenant validation, stale choices, access revocation, same-key retries, first versus uncertain rejection, malformed results, pending/remount and late success/401/403.
+- Final seven-spec `verify_local.py web-ui` run `.local/verify/20261021T032056-86e0e274`:37passed/1intentional real-CSV skip; production build and supervised cleanup exit0. Dispatch at1280/390 uses intercepted503 then409 responses to verify identical key/body without a business-success claim. Prior `.local/verify/20261021T031611-7893ec61` screenshots were inspected at both widths; the wrapping identity paragraph was added afterward and the final browser run covers that source.
+- Initial browser build `.local/verify/20261021T031147-2a5ab99a` failed on unsupported RTL exact options; unit selectors corrected. Next browser run `.local/verify/20261021T031229-034b18af` had2failed/16passed due an ambiguous approved-transfer label; browser select locators were made exact. Workflow-only run `.local/verify/20261021T031333-a7eaca3d`:18passed.
+- TypeScript project build and ESLint max-warnings0 from apps/web: exit0 after the final delta. `node --test scripts/test_web_bundle.mjs scripts/test_generate_contracts.mjs scripts/test_inventory_read_contract.mjs scripts/test_receipt_read_contract.mjs`:16passed. `node scripts/generate-contracts.mjs --check`: current artifacts. `git diff --check`: exit0 with existing line-ending warnings. UI detector returned no findings. Independent source review found no blockers; final delta review is recorded separately when received.
+
+Browser fixtures establish presentation/state behavior only. Go executables remain blocked by Smart App Control; no retry/bypass. No real Go/PostgreSQL/race, signed Cognito, remote Actions, source transfer, push, secret inspection, installation or deployment occurred. Formal receipt-authority runtime/post-patch gates remain unresolved. Preserve previous evidence and the deleted root readme.md.
+
+Next: investigate remaining purchase-order release recovery against actual server transition/role contracts. Purchase rejection accounting intentionally preserves supplier replacement entitlement; do not change it to transfer disposition semantics.

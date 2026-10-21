@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { OrganizationContext, useOrganization } from "../../app";
@@ -125,6 +125,46 @@ it("creates an ordered policy with explicit self-approval settings and server mo
   });
 });
 
+it.each([
+  ["Minimum amount (minor units)", "8999999999999999.5", "Enter a whole number from 0 to 9000000000000000."],
+  ["Minimum amount (minor units)", "1e3", "Enter a whole number from 0 to 9000000000000000."],
+  ["Minimum amount (minor units)", "", "Enter a whole number from 0 to 9000000000000000."],
+  ["Minimum amount (minor units)", "000000000000000000000000000000001", "Enter a whole number from 0 to 9000000000000000."],
+  ["Minimum amount (minor units)", "9000000000000001", "Enter a whole number from 0 to 9000000000000000."],
+  ["Minimum amount (minor units)", "9007199254740993", "Enter a whole number from 0 to 9000000000000000."],
+  ["Minimum amount (minor units)", "-1", "Enter a whole number from 0 to 9000000000000000."],
+  ["Expires after (hours)", "719.99999999999999", "Enter a whole number from 1 to 720."],
+  ["Expires after (hours)", "1e2", "Enter a whole number from 1 to 720."],
+  ["Expires after (hours)", "0", "Enter a whole number from 1 to 720."],
+  ["Expires after (hours)", "721", "Enter a whole number from 1 to 720."],
+  ["Expires after (hours)", "", "Enter a whole number from 1 to 720."],
+  ["Expires after (hours)", "000000000000000000000000000000001", "Enter a whole number from 1 to 720."],
+])("rejects raw policy field %s value %s before sending", async (label, value, message) => {
+  const fetcher = apiMock((url, options) => url.endsWith("/approval-policies") && options?.method === "POST" ? respond({ error: { code: "validation_error", message: "No policy saved" } }, 422) : undefined);
+  mount();
+  await userEvent.click(screen.getByRole("button", { name: "Policies" }));
+  await userEvent.type(screen.getByLabelText("Policy name"), "Exact policy");
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  await userEvent.click(screen.getByRole("button", { name: "Create approval policy" }));
+  expect(await screen.findByText(message)).toBeVisible();
+  expect(screen.getByLabelText(label)).toHaveValue(value);
+  expect(fetcher.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
+});
+
+it.each([["0", "1"], ["9000000000000000", "720"], ["00012500", "00024"]])("sends exact policy bounds %s and %s", async (amount, hours) => {
+  const fetcher = apiMock((url, options) => url.endsWith("/approval-policies") && options?.method === "POST" ? respond({ error: { code: "validation_error", message: "No policy saved" } }, 422) : undefined);
+  mount();
+  await userEvent.click(screen.getByRole("button", { name: "Policies" }));
+  await userEvent.type(screen.getByLabelText("Policy name"), "Exact policy");
+  fireEvent.change(screen.getByLabelText("Minimum amount (minor units)"), { target: { value: amount } });
+  fireEvent.change(screen.getByLabelText("Expires after (hours)"), { target: { value: hours } });
+  await userEvent.click(screen.getByRole("button", { name: "Create approval policy" }));
+  expect(await screen.findByText("No policy saved")).toBeVisible();
+  const request = fetcher.mock.calls.find(([, options]) => options?.method === "POST")!;
+  expect(JSON.parse(String(request[1]?.body))).toMatchObject({ min_amount_minor: Number(amount), expires_after_hours: Number(hours) });
+  expect(new Headers(request[1]?.headers).get("X-Organization-ID")).toBe(organization);
+});
+
 it("does not expose policy creation to viewers and displays API permission failures", async () => {
   apiMock((url) => url.includes("/approval-policies?") ? respond({ error: { code: "forbidden", message: "Policy access denied" } }, 403) : undefined);
   mount(<Approvals />, "viewer");
@@ -142,7 +182,7 @@ it("prepopulates saved draft items and PATCHes the current version without clien
   await userEvent.click(await screen.findByRole("button", { name: "Edit North Foods" }));
   expect(screen.getByLabelText("Revision expected date")).toHaveValue("2026-11-20");
   expect(screen.getByLabelText("Product ID 1")).toHaveValue(productId);
-  expect(screen.getByLabelText("Quantity 1 (thousandths)")).toHaveValue(2000);
+  expect(screen.getByLabelText("Quantity 1 (thousandths)")).toHaveValue("2000");
   await userEvent.clear(screen.getByLabelText("Quantity 1 (thousandths)"));
   await userEvent.type(screen.getByLabelText("Quantity 1 (thousandths)"), "3000");
   await userEvent.click(screen.getByRole("button", { name: "Save draft revision" }));
@@ -153,7 +193,63 @@ it("prepopulates saved draft items and PATCHes the current version without clien
     version: 4, supplier_id: supplierId, location_id: locationId, expected_date: "2026-11-20",
     items: [{ product_id: productId, quantity_milli: 3000 }],
   });
-  expect(screen.getByLabelText("Quantity 1 (thousandths)")).toHaveValue(3000);
+  expect(screen.getByLabelText("Quantity 1 (thousandths)")).toHaveValue("3000");
+});
+
+it.each(["999999999999.99999", "1000000000001", "9007199254740993", "1e3", "", "0", "-1", "000000000000000000000000000000001"])("rejects raw draft revision quantity %s before PATCH", async (quantity) => {
+  const fetcher = apiMock((url, options) => {
+    if (url.includes("/purchase-orders?")) return respond({ items: [{ ...order, status: "draft", version: 4 }], next_offset: null });
+    if (options?.method === "PATCH") return respond({ error: { code: "validation_error", message: "Fixture rejection; no persistence." } }, 422);
+  });
+  mount(<PurchaseRevisions />);
+  fireEvent.click(await screen.findByRole("button", { name: "Edit North Foods" }));
+  const input = screen.getByLabelText("Quantity 1 (thousandths)");
+  fireEvent.change(input, { target: { value: quantity } });
+  fireEvent.submit(input.closest("form")!);
+  await screen.findByRole("alert");
+  expect(fetcher.mock.calls.filter(([, options]) => options?.method === "PATCH")).toHaveLength(0);
+});
+
+it.each(["1", "1000000000000", "0001250"])("preserves exact draft revision quantity %s with the expected version", async (quantity) => {
+  const fetcher = apiMock((url, options) => {
+    if (url.includes("/purchase-orders?")) return respond({ items: [{ ...order, status: "draft", version: 4 }], next_offset: null });
+    if (options?.method === "PATCH") return respond({ error: { code: "conflict", message: "Reload the changed draft." } }, 409);
+  });
+  mount(<PurchaseRevisions />);
+  fireEvent.click(await screen.findByRole("button", { name: "Edit North Foods" }));
+  const input = screen.getByLabelText("Quantity 1 (thousandths)");
+  fireEvent.change(input, { target: { value: quantity } });
+  fireEvent.submit(input.closest("form")!);
+  await screen.findByText("Reload the changed draft.");
+  const request = fetcher.mock.calls.find(([, options]) => options?.method === "PATCH")!;
+  expect(JSON.parse(String(request[1]?.body))).toEqual({ version: 4, supplier_id: supplierId, location_id: locationId, expected_date: "2026-11-20", items: [{ product_id: productId, quantity_milli: Number(quantity) }] });
+  expect(new Headers(request[1]?.headers).get("X-Organization-ID")).toBe(organization);
+});
+
+it("validates added revision lines without truncating or renumbering their quantities", async () => {
+  const fetcher = apiMock((url, options) => {
+    if (url.includes("/purchase-orders?")) return respond({ items: [{ ...order, status: "draft", version: 4 }], next_offset: null });
+    if (options?.method === "PATCH") return respond({ error: { code: "conflict", message: "Reload the changed draft." } }, 409);
+  });
+  mount(<PurchaseRevisions />);
+  fireEvent.click(await screen.findByRole("button", { name: "Edit North Foods" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add line item" }));
+  expect(screen.getByLabelText("Quantity 2 (thousandths)")).toHaveValue("1000");
+  fireEvent.change(screen.getByLabelText("Product ID 2"), { target: { value: supplierId } });
+  const second = screen.getByLabelText("Quantity 2 (thousandths)");
+  const oversized = "000000000000000000000000000000001";
+  fireEvent.change(second, { target: { value: oversized } });
+  expect(second).toHaveValue(oversized);
+  fireEvent.submit(second.closest("form")!);
+  await screen.findByRole("alert");
+  expect(fetcher.mock.calls.filter(([, options]) => options?.method === "PATCH")).toHaveLength(0);
+  fireEvent.change(second, { target: { value: "0001250" } });
+  fireEvent.click(screen.getByRole("button", { name: "Remove item 1" }));
+  expect(screen.getByLabelText("Quantity 1 (thousandths)")).toHaveValue("0001250");
+  fireEvent.submit(screen.getByLabelText("Quantity 1 (thousandths)").closest("form")!);
+  await screen.findByText("Reload the changed draft.");
+  const request = fetcher.mock.calls.find(([, options]) => options?.method === "PATCH")!;
+  expect(JSON.parse(String(request[1]?.body)).items).toEqual([{ product_id: supplierId, quantity_milli: 1250 }]);
 });
 
 it("requires a recall reason and returns rejected orders to a versioned draft", async () => {

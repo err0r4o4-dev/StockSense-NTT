@@ -61,3 +61,17 @@ a { color: inherit; }
 @media (max-width: 640px) { .organization { align-items: stretch; max-width: 100%; } .organization select { max-width: 100%; width: 100%; } .organization-toggle { align-self: flex-start; } }
 .count-list { display: grid; gap: .75rem; margin-top: 1.25rem; }.count-row { align-items: center; background: #f7faf8; border-radius: 10px; display: flex; gap: 1rem; justify-content: space-between; padding: 1rem; }.count-row strong, .count-row span { display: block; }.count-row span { color: var(--ss-muted); font-size: .85rem; margin-top: .25rem; }.count-actions { display: flex; gap: .5rem; }.count-actions button { background: white; border: 1px solid var(--ss-line); padding: 0 .75rem; } @media (max-width: 640px) { .count-row { align-items: flex-start; flex-direction: column; }.count-actions { width: 100%; }.count-actions button { flex: 1; } }
 .approval-policy-fields { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 1rem; }
+.receipt-history { min-width: 0; }
+.receipt-inputs { border: 0; display: grid; gap: .85rem; margin: 0; min-width: 0; padding: 0; }
+.dispatch-target { overflow-wrap: anywhere; }
+.receipt-history details { border-bottom: 1px solid var(--ss-line); padding: .75rem 0; }
+.receipt-history summary { cursor: pointer; font-weight: 700; line-height: 1.6; min-height: 44px; overflow-wrap: anywhere; padding: .5rem 0; }
+.receipt-history dl { display: grid; gap: .35rem 1rem; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
+.receipt-history dt { font-weight: 700; }
+.receipt-history dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.receipt-history td { overflow-wrap: anywhere; }
+.receipt-history th:first-child, .receipt-history td:first-child { min-width: 14rem; }
+.receipt-history th:nth-child(2), .receipt-history th:nth-child(3) { min-width: 8rem; }
+.receipt-history th:last-child, .receipt-history td:last-child { min-width: 16rem; }
+.receipt-history .count-actions { flex-wrap: wrap; margin-top: 1rem; }
+@media (max-width: 640px) { .receipt-history dl { grid-template-columns: minmax(0, 1fr); } .receipt-history dd { margin-bottom: .65rem; } }

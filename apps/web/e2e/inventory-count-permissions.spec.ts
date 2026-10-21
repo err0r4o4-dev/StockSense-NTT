@@ -102,8 +102,8 @@ test.describe("real stock count permissions", () => {
       const beforeRevokedAction = await state();
       const revokedResponse = operator.waitForResponse((response) => new URL(response.url()).pathname === `/api/v1/inventory/counts/${draft.id}/apply` && response.request().method() === "POST");
       await operatorPanel.getByRole("button", { name: "Apply snapshot" }).click();
-      const failure = await checked(await revokedResponse, 403);
-      await expect(operatorPanel.getByRole("alert")).toHaveText(failure.error.message);
+      await checked(await revokedResponse, 403);
+      await expect(operatorPanel.getByRole("alert")).toContainText("The count outcome is unconfirmed.");
       await expect(operatorPanel.getByText(/Stock permission is required/)).toBeVisible();
       await expect(operatorPanel.getByRole("button", { name: "Save count draft" })).toHaveCount(0);
       expect(await state()).toEqual(beforeRevokedAction);

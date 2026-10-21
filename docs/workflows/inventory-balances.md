@@ -1,0 +1,9 @@
+# Saved inventory balances
+
+Inventory reuses persisted `GET /inventory?limit=21&offset=N` rather than selecting the first five JSON properties. Go applies organization and branch authorization, joins tenant-owned products/locations and supplies `available_milli`. The UI displays SKU/name/product ID, location/kind/ID, branch ID, on-hand, reserved, server-available integer thousandths and the original updated timestamp. No browser quantity conversion, available-stock substitution, aggregate, in-transit selling or stock mutation is added.
+
+Complete-page validation checks UUIDs, tenant identity, unique product/location pairs, location kind, timestamps and schema-bound exact integers from zero through 1,000,000,000,000. An integrity check requires server-available plus reserved to equal on-hand; displayed availability remains the original server field. Any invalid row rejects the page rather than exposing partial quantities.
+
+Pages show 20 records plus a next-row sentinel. Retry preserves the current offset; Refresh latest invalidates offset zero even when cached as fresh. Loading/403/error states conceal cached balances. Organization-keyed remounts and abort signals isolate pending reads. Existing successful inventory mutation invalidation reaches the balance query. Empty older pages retain newer navigation. Offset 100,000 is the UI bound, not a complete-history guarantee.
+
+The backend now breaks equal SKU/location-name ties with product and location IDs. This makes static pages deterministic but does not create a transactionally stable snapshot across requests: concurrent stock/catalog changes can still shift pages. Actual PostgreSQL branch/tenant/pagination regression execution is pending the approved environment; source checks and Go vet/build are not a substitute. Evidence: `docs/deployment/inventory-balances-2026-10-20.md`.

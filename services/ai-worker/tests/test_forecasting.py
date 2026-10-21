@@ -42,6 +42,28 @@ def test_request_accepts_maximum_quantity():
     })
     assert request.series[0].quantity_milli == 1_000_000_000_000
 
+@pytest.mark.parametrize("observation_date", ["20261018", "2026-W42-7", "2026-10-18T00:00:00", "2026-02-30"])
+def test_request_rejects_noncanonical_calendar_dates(observation_date):
+    with pytest.raises(ValueError, match="YYYY-MM-DD"):
+        ForecastRequest.model_validate({
+            "series": [{"date": observation_date, "quantity_milli": 1000}], "horizon_days": 7,
+        })
+
+@pytest.mark.parametrize(("last_date", "horizon"), [("9999-12-31", 1), ("9999-12-30", 2), ("9999-12-01", 90)])
+def test_request_rejects_forecast_horizon_outside_calendar(last_date, horizon):
+    with pytest.raises(ValueError, match="horizon"):
+        ForecastRequest.model_validate({
+            "series": [{"date": last_date, "quantity_milli": 1000}], "horizon_days": horizon,
+        })
+
+def test_forecast_accepts_horizon_ending_on_last_calendar_day():
+    request = ForecastRequest.model_validate({
+        "series": [{"date": "9999-12-29", "quantity_milli": 1000}], "horizon_days": 2,
+    })
+    response = forecast(request)
+    assert [point.date for point in response.points] == ["9999-12-30", "9999-12-31"]
+    assert [point.quantity_milli for point in response.points] == [1000, 1000]
+
 
 def test_recursive_multistep_holdout_cannot_see_future_observations():
     original = make_series(70)

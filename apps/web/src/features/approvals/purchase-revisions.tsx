@@ -11,22 +11,26 @@ import { CollectionState, MutationError, OrderFacts, Pagination, useCollection, 
 const draftSchema = z.object({
   supplier_id: z.string().uuid(), location_id: z.string().uuid(),
   expected_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD."),
-  items: z.array(z.object({ product_id: z.string().uuid("Enter a saved product UUID."), quantity_milli: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER) })).min(1).max(100),
+  items: z.array(z.object({ product_id: z.string().uuid("Enter a saved product UUID."), quantity_milli: z.string()
+    .max(32, "Enter a whole number of thousandths from 1 to 1000000000000.")
+    .regex(/^\d+$/, "Enter a whole number of thousandths from 1 to 1000000000000.")
+    .transform(Number)
+    .refine((quantity) => Number.isSafeInteger(quantity) && quantity >= 1 && quantity <= 1_000_000_000_000, "Enter a whole number of thousandths from 1 to 1000000000000.") })).min(1).max(100),
 });
 
 function DraftEditor({ order, onSaved }: { order: PurchaseOrder; onSaved: () => void }) {
   const { organizationId } = useOrganization();
   const refresh = useRefreshApprovals();
-  const form = useForm<z.infer<typeof draftSchema>>({ resolver: zodResolver(draftSchema), defaultValues: {
+  const form = useForm<z.input<typeof draftSchema>, unknown, z.output<typeof draftSchema>>({ resolver: zodResolver(draftSchema), defaultValues: {
     supplier_id: order.supplier_id, location_id: order.location_id, expected_date: order.expected_date.slice(0, 10),
-    items: order.items.map((item) => ({ product_id: item.product_id, quantity_milli: item.quantity_milli })),
+    items: order.items.map((item) => ({ product_id: item.product_id, quantity_milli: String(item.quantity_milli) })),
   } });
   const lines = useFieldArray({ control: form.control, name: "items" });
   const mutation = useMutation({
     mutationFn: (values: z.infer<typeof draftSchema>) => apiRequest(`/purchase-orders/${order.id}`, { method: "PATCH", organizationId, body: { ...values, version: order.version } }),
     onSuccess: async () => { onSaved(); await refresh(); },
   });
-  return <form className="form-panel" onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
+  return <form className="form-panel" noValidate onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
     <h3>Edit draft · Version {order.version}</h3>
     <p>Every save reprices against current supplier terms on the server. Previous approvals never authorize the changed draft.</p>
     <ReferenceSelect resource="suppliers" label="Revision supplier" name="supplier_id" register={form.register} error={form.formState.errors.supplier_id?.message} current={{ id: order.supplier_id, name: order.supplier_name }} />
@@ -34,10 +38,10 @@ function DraftEditor({ order, onSaved }: { order: PurchaseOrder; onSaved: () => 
     <Field label="Revision expected date" error={form.formState.errors.expected_date?.message}><input className={fieldClass} type="date" {...form.register("expected_date")} /></Field>
     {lines.fields.map((line, index) => <fieldset className="approval-step" key={line.id}><legend>Item {index + 1}</legend>
       <Field label={`Product ID ${index + 1}`} error={form.formState.errors.items?.[index]?.product_id?.message}><input className={fieldClass} {...form.register(`items.${index}.product_id`)} /></Field>
-      <Field label={`Quantity ${index + 1} (thousandths)`} error={form.formState.errors.items?.[index]?.quantity_milli?.message}><input className={fieldClass} type="number" min="1" step="1" {...form.register(`items.${index}.quantity_milli`)} /></Field>
+      <Field label={`Quantity ${index + 1} (thousandths)`} error={form.formState.errors.items?.[index]?.quantity_milli?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register(`items.${index}.quantity_milli`)} /></Field>
       <button type="button" className="secondary-button" disabled={lines.fields.length === 1 || mutation.isPending} onClick={() => lines.remove(index)}>Remove item {index + 1}</button>
     </fieldset>)}
-    <button type="button" className="secondary-button" disabled={lines.fields.length >= 100 || mutation.isPending} onClick={() => lines.append({ product_id: "", quantity_milli: 1000 })}>Add line item</button>
+    <button type="button" className="secondary-button" disabled={lines.fields.length >= 100 || mutation.isPending} onClick={() => lines.append({ product_id: "", quantity_milli: "1000" })}>Add line item</button>
     <MutationError error={mutation.error} />
     <button className="button" disabled={mutation.isPending}>{mutation.isPending ? "Saving…" : "Save draft revision"}</button>
   </form>;

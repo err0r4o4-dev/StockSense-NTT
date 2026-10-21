@@ -2,11 +2,12 @@ import { cloneElement, createContext, isValidElement, useCallback, useContext, u
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, Boxes, ClipboardCheck, ClipboardList, FileUp, LayoutDashboard, MapPin, Menu, PackagePlus, Repeat2, ShieldAlert, ShoppingCart, Truck, X } from "lucide-react";
+import { BarChart3, Boxes, ClipboardCheck, ClipboardList, FileUp, LayoutDashboard, MapPin, Menu, PackagePlus, Repeat2, Settings as SettingsIcon, ShieldAlert, ShoppingCart, Truck, X } from "lucide-react";
 import { NavLink } from "react-router-dom";
 import { z } from "zod";
-import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { SalesTrend } from "./features/dashboard/sales-trend";
 import { ApiError, apiRequest, list } from "./lib/api";
+import { nonnegativeIntegerText } from "./lib/integer-text";
 import { ProductMetadata } from "./features/products/product-metadata";
 import { SupplierCatalog } from "./features/products/supplier-catalog";
 
@@ -32,7 +33,7 @@ function CreateForm({ title, action, schema, children, onSuccess }: { title: str
   const { organizationId } = useOrganization(); const queryClient = useQueryClient();
   const form = useForm({ resolver: zodResolver(schema) });
   const mutation = useMutation({ mutationFn: (values: Record<string, unknown>) => apiRequest(action, { method: "POST", body: values, organizationId: action === "/organizations" ? undefined : organizationId }), onSuccess: () => { form.reset(); queryClient.invalidateQueries(); onSuccess?.(); } });
-  return <form className="panel form-panel" onSubmit={form.handleSubmit((values) => mutation.mutate(values))}><div className="panel-heading"><h2>{title}</h2><p>Required values are sent directly to the operational API.</p></div>{children(form.register, form.formState.errors)}{mutation.isError && <p className="form-error" role="alert">{(mutation.error as Error).message}</p>}<button className="button" type="submit" disabled={mutation.isPending}>{mutation.isPending ? "Saving…" : title}</button></form>;
+  return <form className="panel form-panel" noValidate onSubmit={form.handleSubmit((values) => mutation.mutate(values))}><div className="panel-heading"><h2>{title}</h2><p>Required values are sent directly to the operational API.</p></div>{children(form.register, form.formState.errors)}{mutation.isError && <p className="form-error" role="alert">{(mutation.error as Error).message}</p>}<button className="button" type="submit" disabled={mutation.isPending}>{mutation.isPending ? "Saving…" : title}</button></form>;
 }
 
 const organizationStorageKey = "stocksense.organizationId";
@@ -69,7 +70,7 @@ function OrganizationPicker() {
   </section>;
 }
 
-const nav = [["/dashboard", "Dashboard", LayoutDashboard], ["/catalog", "Catalog", PackagePlus], ["/locations", "Locations", MapPin], ["/inventory", "Inventory", Boxes], ["/sales", "Sales import", FileUp], ["/intelligence", "Intelligence", BarChart3], ["/purchase-orders", "Purchase orders", ShoppingCart], ["/approvals", "Approvals", ClipboardCheck], ["/transfers", "Transfers", Truck], ["/replenishments", "Replenishments", Repeat2], ["/audit", "Audit", ClipboardList]] as const;
+const nav = [["/dashboard", "Dashboard", LayoutDashboard], ["/catalog", "Catalog", PackagePlus], ["/locations", "Locations", MapPin], ["/inventory", "Inventory", Boxes], ["/sales", "Sales import", FileUp], ["/intelligence", "Intelligence", BarChart3], ["/purchase-orders", "Purchase orders", ShoppingCart], ["/approvals", "Approvals", ClipboardCheck], ["/transfers", "Transfers", Truck], ["/replenishments", "Replenishments", Repeat2], ["/audit", "Audit", ClipboardList], ["/settings", "Settings", SettingsIcon]] as const;
 export function Shell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const { organizationId, setOrganizationId } = useOrganization();
@@ -90,7 +91,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return <div className="app-shell"><a className="skip-link" href="#main">Skip to content</a><aside className={open ? "sidebar open" : "sidebar"}><div className="brand"><span>SS</span><div><strong>StockSense</strong><small>Inventory intelligence</small></div></div><button className="icon-button close" aria-label="Close navigation" onClick={() => setOpen(false)}><X /></button><nav aria-label="Primary navigation">{nav.map(([to, label, Icon]) => <NavLink key={to} to={to} onClick={() => setOpen(false)}><Icon aria-hidden="true" size={19} />{label}</NavLink>)}</nav><button className="logout" disabled={logout.isPending} onClick={() => logout.mutate()}>{logout.isPending ? "Signing out…" : "Sign out"}</button>{logout.isError && <p role="alert">Unable to sign out. Please try again.</p>}</aside><div className="content"><header><button className="icon-button menu" aria-label="Open navigation" onClick={() => setOpen(true)}><Menu /></button><div><p className="page-context">{organizationId ? "Organization context active" : "Choose an organization to work safely"}</p></div><OrganizationPicker /></header><main id="main">{children}</main></div></div>;
 }
 
-export function Dashboard() { const { organizationId } = useOrganization(); const query = useQuery({ queryKey: ["dashboard", organizationId], enabled: Boolean(organizationId), queryFn: () => apiRequest<Item>("/dashboard", { organizationId }) }); if (query.isPending) return <Page title="Dashboard"><div className="state">Loading dashboard…</div></Page>; if (query.isError) return <Page title="Dashboard"><ErrorState error={query.error} retry={() => void query.refetch()} /></Page>; const data = query.data; const metrics = Object.entries(data).filter(([, value]) => typeof value === "number"); const series = Array.isArray(data.sales_series) ? data.sales_series as Array<Record<string, unknown>> : []; return <Page title="Dashboard" description="Live operating signals from the API. No metrics are calculated in this browser."><div className="metrics">{metrics.length ? metrics.map(([key, value]) => <article className="metric" key={key}><span>{key.replaceAll("_", " ")}</span><strong>{String(value)}</strong></article>) : <EmptyState title="No dashboard metrics yet">The dashboard will show measures when the API provides them.</EmptyState>}</div>{series.length > 0 && <section className="panel chart-panel"><h2>Sales trend</h2><ResponsiveContainer width="100%" height={260}><BarChart data={series}><XAxis dataKey="date" /><YAxis /><Tooltip /><Bar dataKey="quantity_milli" fill="#006b54" radius={4} /></BarChart></ResponsiveContainer></section>}</Page>; }
+export function Dashboard() { const { organizationId } = useOrganization(); const query = useQuery({ queryKey: ["dashboard", organizationId], enabled: Boolean(organizationId), queryFn: () => apiRequest<Item>("/dashboard", { organizationId }) }); if (query.isPending) return <Page title="Dashboard"><div className="state">Loading dashboard…</div></Page>; if (query.isError) return <Page title="Dashboard"><ErrorState error={query.error} retry={() => void query.refetch()} /></Page>; const data = query.data; const metrics = Object.entries(data).filter(([, value]) => typeof value === "number"); const series = Array.isArray(data.sales_series) ? data.sales_series as Array<Record<string, unknown>> : []; return <Page title="Dashboard" description="Live operating signals from the API. No metrics are calculated in this browser."><div className="metrics">{metrics.length ? metrics.map(([key, value]) => <article className="metric" key={key}><span>{key.replaceAll("_", " ")}</span><strong>{String(value)}</strong></article>) : <EmptyState title="No dashboard metrics yet">The dashboard will show measures when the API provides them.</EmptyState>}</div><SalesTrend series={series} /></Page>; }
 
 export function Page({ title, description, children }: { title: string; description?: string; children: ReactNode }) { return <section className="page"><div className="page-title"><h1>{title}</h1>{description && <p>{description}</p>}</div>{children}</section>; }
 
@@ -100,11 +101,11 @@ function OrganizationCatalog() {
   const suppliers = useQuery({ queryKey: ["suppliers", organizationId], enabled: Boolean(organizationId), queryFn: () => list<Item>("/suppliers", organizationId) });
   return <Page title="Catalog" description="Define products and suppliers before stocking or purchasing.">
     <div className="two-col">
-      <CreateForm title="Create product" action="/products" schema={z.object({ sku: z.string().min(1), name: z.string().min(1), unit: z.string().min(1), safety_stock_milli: z.coerce.number().int().nonnegative() })}>
-        {(register, errors) => <><Field label="SKU" error={errors.sku?.message as string}><input className={fieldClass} {...register("sku")} /></Field><Field label="Product name" error={errors.name?.message as string}><input className={fieldClass} {...register("name")} /></Field><Field label="Unit" error={errors.unit?.message as string}><input className={fieldClass} placeholder="each" {...register("unit")} /></Field><Field label="Safety stock (thousandths)" error={errors.safety_stock_milli?.message as string}><input className={fieldClass} type="number" {...register("safety_stock_milli")} /></Field></>}
+      <CreateForm title="Create product" action="/products" schema={z.object({ sku: z.string().min(1), name: z.string().min(1), unit: z.string().min(1), safety_stock_milli: nonnegativeIntegerText(1_000_000_000_000) })}>
+        {(register, errors) => <><Field label="SKU" error={errors.sku?.message as string}><input className={fieldClass} {...register("sku")} /></Field><Field label="Product name" error={errors.name?.message as string}><input className={fieldClass} {...register("name")} /></Field><Field label="Unit" error={errors.unit?.message as string}><input className={fieldClass} placeholder="each" {...register("unit")} /></Field><Field label="Safety stock (thousandths)" error={errors.safety_stock_milli?.message as string}><input className={fieldClass} type="text" inputMode="numeric" {...register("safety_stock_milli")} /></Field></>}
       </CreateForm>
-      <CreateForm title="Create supplier" action="/suppliers" schema={z.object({ name: z.string().min(1), lead_time_days: z.coerce.number().int().nonnegative() })}>
-        {(register, errors) => <><Field label="Supplier name" error={errors.name?.message as string}><input className={fieldClass} {...register("name")} /></Field><Field label="Lead time (days)" error={errors.lead_time_days?.message as string}><input className={fieldClass} type="number" {...register("lead_time_days")} /></Field></>}
+      <CreateForm title="Create supplier" action="/suppliers" schema={z.object({ name: z.string().min(1), lead_time_days: nonnegativeIntegerText(365) })}>
+        {(register, errors) => <><Field label="Supplier name" error={errors.name?.message as string}><input className={fieldClass} {...register("name")} /></Field><Field label="Lead time (days)" error={errors.lead_time_days?.message as string}><input className={fieldClass} type="text" inputMode="numeric" {...register("lead_time_days")} /></Field></>}
       </CreateForm>
     </div>
     <ProductMetadata />

@@ -42,7 +42,7 @@ func (session *session) move(location, product string, delta int64, reason strin
 func (api *API) inventoryRoutes(router chi.Router) {
 	api.route(router, "GET", "/inventory", "read", func(session *session, request *http.Request, _ []byte) (any, error) {
 		limit, offset := bounds(request)
-		return session.list("SELECT b.*,b.on_hand_milli-b.reserved_milli AS available_milli,p.name AS product_name,p.sku,l.name AS location_name,l.kind,l.branch_id FROM inventory_balances b JOIN products p ON p.organization_id=b.organization_id AND p.id=b.product_id JOIN locations l ON l.organization_id=b.organization_id AND l.id=b.location_id WHERE b.organization_id=$1 AND (cardinality($2::uuid[])=0 OR l.branch_id=ANY($2::uuid[])) ORDER BY p.sku,l.name LIMIT $3 OFFSET $4", session.org, session.branches, limit, offset)
+		return session.list("SELECT b.*,b.on_hand_milli-b.reserved_milli AS available_milli,p.name AS product_name,p.sku,l.name AS location_name,l.kind,l.branch_id FROM inventory_balances b JOIN products p ON p.organization_id=b.organization_id AND p.id=b.product_id JOIN locations l ON l.organization_id=b.organization_id AND l.id=b.location_id WHERE b.organization_id=$1 AND (cardinality($2::uuid[])=0 OR l.branch_id=ANY($2::uuid[])) ORDER BY p.sku,l.name,p.id,l.id LIMIT $3 OFFSET $4", session.org, session.branches, limit, offset)
 	})
 	api.route(router, "POST", "/inventory/adjustments", "stock", func(session *session, _ *http.Request, data []byte) (any, error) {
 		var input struct {
@@ -139,12 +139,6 @@ func (api *API) inventoryRoutes(router chi.Router) {
 	api.route(router, "GET", "/audit", "admin", func(session *session, request *http.Request, _ []byte) (any, error) {
 		limit, offset := bounds(request)
 		return session.list("SELECT * FROM audit_events WHERE organization_id=$1 ORDER BY created_at DESC,id LIMIT $2 OFFSET $3", session.org, limit, offset)
-	})
-	api.route(router, "GET", "/receipts", "read", func(session *session, _ *http.Request, _ []byte) (any, error) {
-		if len(session.branches) > 0 {
-			return nil, denied()
-		}
-		return session.list("SELECT * FROM goods_receipts WHERE organization_id=$1 ORDER BY created_at DESC LIMIT 100", session.org)
 	})
 }
 

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProductMaintenance } from "./product-maintenance";
@@ -66,6 +66,29 @@ it("exposes read-only details without product mutation controls", async () => {
   mount(false);
   await screen.findByText("OLD · Apples");
   expect(screen.queryByRole("button", { name: "Edit product details" })).not.toBeInTheDocument();
+});
+
+it.each(["1e", "000000000000000000000000000000001"])("retains and rejects raw safety text %s", async (value) => {
+  const { fetch } = mount();
+  await edit();
+  const input = screen.getByLabelText("Product safety stock (thousandths)");
+  fireEvent.change(input, { target: { value } });
+  await userEvent.click(screen.getByRole("button", { name: "Save product details" }));
+  await waitFor(() => expect(input).toHaveAttribute("aria-invalid", "true"));
+  expect(input).toHaveValue(value);
+  expect(fetch.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
+});
+
+it.each(["0", "1000000000000", "0002500"])("sends exact safety stock %s with its original snapshot", async (value) => {
+  const { fetch } = mount(true, true);
+  await edit();
+  const input = screen.getByLabelText("Product safety stock (thousandths)");
+  fireEvent.change(input, { target: { value } });
+  await userEvent.click(screen.getByRole("button", { name: "Save product details" }));
+  await screen.findByRole("alert");
+  expect(input).toHaveValue(value);
+  const request = fetch.mock.calls.find(([, init]) => init?.method === "PATCH")!;
+  expect(JSON.parse(String(request[1]?.body))).toEqual({ sku: original.sku, name: original.name, safety_stock_milli: Number(value), expected_sku: original.sku, expected_name: original.name, expected_safety_stock_milli: original.safety_stock_milli });
 });
 
 it("locks pending controls and isolates a late save from another tenant's draft", async () => {

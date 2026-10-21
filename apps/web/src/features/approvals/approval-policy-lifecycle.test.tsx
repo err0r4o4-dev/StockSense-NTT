@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { OrganizationContext, useOrganization } from "../../app";
@@ -59,6 +59,26 @@ async function openPolicies() {
   await screen.findByRole("heading", { name: "Regional review" });
 }
 
+it("retains exact policy edit text and reviewed version across a conflict", async () => {
+  const fetcher = installApi({ failWrite: true });
+  mount();
+  await openPolicies();
+  await userEvent.click(screen.getByRole("button", { name: "Edit Regional review" }));
+  const form = screen.getByRole("heading", { name: "Edit Regional review" }).closest("form")!;
+  fireEvent.change(screen.getAllByLabelText("Minimum amount (minor units)")[0], { target: { value: "8999999999999999.5" } });
+  await userEvent.click(screen.getByRole("button", { name: "Save policy changes" }));
+  expect(await screen.findByText("Enter a whole number from 0 to 9000000000000000.")).toBeVisible();
+  expect(fetcher.mock.calls.filter(([, options]) => options?.method === "PATCH")).toHaveLength(0);
+  fireEvent.change(form.querySelector('input[name="min_amount_minor"]')!, { target: { value: "0001800" } });
+  fireEvent.change(form.querySelector('input[name="expires_after_hours"]')!, { target: { value: "00072" } });
+  await userEvent.click(screen.getByRole("button", { name: "Save policy changes" }));
+  expect(await screen.findByText("Policy changed. Refresh policies before retrying.")).toBeVisible();
+  const request = fetcher.mock.calls.find(([, options]) => options?.method === "PATCH")!;
+  expect(JSON.parse(String(request[1]?.body))).toMatchObject({ version: 4, min_amount_minor: 1800, expires_after_hours: 72, branch_id: branchId, steps: policy.steps });
+  expect(form.querySelector('input[name="min_amount_minor"]')).toHaveValue("0001800");
+  expect(form.querySelector('input[name="expires_after_hours"]')).toHaveValue("00072");
+});
+
 it("edits a reviewed policy with its version, ordered steps and saved branch", async () => {
   const fetcher = installApi();
   mount();
@@ -66,7 +86,7 @@ it("edits a reviewed policy with its version, ordered steps and saved branch", a
   await userEvent.click(screen.getByRole("button", { name: "Edit Regional review" }));
   expect(screen.getByLabelText("Policy name")).toHaveValue("Regional review");
   expect(screen.getByLabelText("Branch (optional)")).toHaveValue(branchId);
-  expect(screen.getByLabelText("Expires after (hours)")).toHaveValue(72);
+  expect(screen.getByLabelText("Expires after (hours)")).toHaveValue("72");
   await userEvent.clear(screen.getByLabelText("Policy name"));
   await userEvent.type(screen.getByLabelText("Policy name"), "Warehouse review");
   await userEvent.click(screen.getByRole("button", { name: "Save policy changes" }));
@@ -90,7 +110,7 @@ it("retains a conflicted draft and never retries with an unseen version", async 
   await userEvent.type(screen.getByLabelText("Minimum amount (minor units)"), "1800");
   await userEvent.click(screen.getByRole("button", { name: "Save policy changes" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Policy changed.");
-  expect(screen.getByLabelText("Minimum amount (minor units)")).toHaveValue(1800);
+  expect(screen.getByLabelText("Minimum amount (minor units)")).toHaveValue("1800");
   expect(fetcher.mock.calls.filter(([, request]) => request?.method === "PATCH")).toHaveLength(1);
   await userEvent.click(screen.getByRole("button", { name: "Refresh policies" }));
   await waitFor(() => expect(screen.queryByRole("button", { name: "Save policy changes" })).not.toBeInTheDocument());

@@ -5,16 +5,18 @@ import { useMutation } from "@tanstack/react-query";
 import { z } from "zod";
 import { Field, fieldClass, useOrganization } from "../../app";
 import { apiRequest } from "../../lib/api";
+import { nonnegativeIntegerText } from "../../lib/integer-text";
 import { ReferenceSelect } from "../reference-selects";
 import { CollectionState, MutationError, Pagination, useCollection, useRefreshApprovals } from "./shared";
 
+const expiryMessage = "Enter a whole number from 1 to 720.";
 const policySchema = z.object({
   name: z.string().trim().min(1, "Enter a policy name."),
-  min_amount_minor: z.coerce.number().int().min(0).max(9_000_000_000_000_000),
+  min_amount_minor: nonnegativeIntegerText(9_000_000_000_000_000),
   branch_id: z.union([z.literal(""), z.string().uuid()]),
   category_id: z.union([z.literal(""), z.string().uuid()]),
   risk_level: z.union([z.literal(""), z.enum(["healthy", "warning", "critical"])]),
-  expires_after_hours: z.coerce.number().int().min(1).max(720),
+  expires_after_hours: z.string().max(32, expiryMessage).regex(/^\d+$/, expiryMessage).transform(Number).refine((value) => Number.isSafeInteger(value) && value >= 1 && value <= 720, expiryMessage),
   require_distinct_approvers: z.boolean(),
   steps: z.array(z.object({ approver_role: z.enum(["branch_manager", "purchasing_manager", "organization_admin"]), allow_self_approval: z.boolean() })).min(1).max(10),
 });
@@ -40,11 +42,11 @@ function PolicyForm({ policy, onSaved, onCancel, onBusy }: {
 }) {
   const { organizationId } = useOrganization();
   const refresh = useRefreshApprovals();
-  const form = useForm<PolicyValues>({ resolver: zodResolver(policySchema), defaultValues: policy ? {
-    name: policy.name, min_amount_minor: policy.min_amount_minor, branch_id: policy.branch_id ?? "", category_id: policy.category_id ?? "", risk_level: policy.risk_level ?? "",
-    expires_after_hours: policy.expires_after_hours, require_distinct_approvers: policy.require_distinct_approvers,
+  const form = useForm<z.input<typeof policySchema>, unknown, PolicyValues>({ resolver: zodResolver(policySchema), defaultValues: policy ? {
+    name: policy.name, min_amount_minor: String(policy.min_amount_minor), branch_id: policy.branch_id ?? "", category_id: policy.category_id ?? "", risk_level: policy.risk_level ?? "",
+    expires_after_hours: String(policy.expires_after_hours), require_distinct_approvers: policy.require_distinct_approvers,
     steps: policy.steps?.length ? policy.steps : [{ approver_role: policy.approver_role, allow_self_approval: policy.allow_self_approval }],
-  } : { name: "", min_amount_minor: 0, branch_id: "", category_id: "", risk_level: "", expires_after_hours: 24, require_distinct_approvers: true, steps: [{ ...defaultStep }] } });
+  } : { name: "", min_amount_minor: "0", branch_id: "", category_id: "", risk_level: "", expires_after_hours: "24", require_distinct_approvers: true, steps: [{ ...defaultStep }] } });
   const steps = useFieldArray({ control: form.control, name: "steps" });
   const mutation = useMutation({
     mutationFn: (values: PolicyValues) => apiRequest(policy ? `/approval-policies/${policy.id}` : "/approval-policies", {
@@ -61,15 +63,15 @@ function PolicyForm({ policy, onSaved, onCancel, onBusy }: {
     onSettled: () => onBusy(false),
   });
   const errors = form.formState.errors;
-  return <form className="form-panel approval-policy-form" onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
+  return <form className="form-panel approval-policy-form" noValidate onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
     <h2>{policy ? `Edit ${policy.name}` : "Create approval policy"}</h2>
     {policy && <p>Reviewed policy version {policy.version}. Changes apply only to future submissions. Editing does not change whether the policy is active.</p>}
     <p>Policies are evaluated on submission. The highest matching amount threshold wins; branch-specific rules win equal-threshold ties. Existing requests keep their policy snapshot.</p>
     <fieldset className="approval-policy-fields" disabled={mutation.isPending}>
     <Field label="Policy name" error={errors.name?.message}><input className={fieldClass} {...form.register("name")} /></Field>
     <div className="two-col">
-      <Field label="Minimum amount (minor units)" error={errors.min_amount_minor?.message}><input className={fieldClass} type="number" min="0" step="1" {...form.register("min_amount_minor")} /></Field>
-      <Field label="Expires after (hours)" error={errors.expires_after_hours?.message}><input className={fieldClass} type="number" min="1" max="720" step="1" {...form.register("expires_after_hours")} /></Field>
+      <Field label="Minimum amount (minor units)" error={errors.min_amount_minor?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("min_amount_minor")} /></Field>
+      <Field label="Expires after (hours)" error={errors.expires_after_hours?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("expires_after_hours")} /></Field>
     </div>
     <div className="two-col">
       <ReferenceSelect paginated={true} resource="branches" label="Branch (optional)" name="branch_id" register={form.register} error={errors.branch_id?.message} current={policy?.branch_id ? { id: policy.branch_id, name: policy.branch_id } : undefined} />

@@ -8,7 +8,7 @@ import { ApiError, apiRequest } from "../../lib/api";
 
 export type MaintainedProduct = { id: string; sku: string; name: string; unit: string; safety_stock_milli: number; category_id?: string | null };
 const text = (maximum: number) => z.string().trim().min(1, "Enter a value.").refine((value) => [...value].length <= maximum, `Use at most ${maximum} characters.`);
-const schema = z.object({ sku: text(80), name: text(200), safety: z.string().regex(/^\d+$/, "Enter an exact whole integer.").refine((value) => Number(value) <= 1_000_000_000_000, "Use 0 through 1000000000000 thousandths.") });
+const schema = z.object({ sku: text(80), name: text(200), safety: z.string().max(32, "Use at most 32 digits.").regex(/^\d+$/, "Enter an exact whole integer.").refine((value) => Number(value) <= 1_000_000_000_000, "Use 0 through 1000000000000 thousandths.") });
 type Input = z.infer<typeof schema>;
 
 export function ProductMaintenance({ organizationId, productID, canWrite, onSaved }: { organizationId: string; productID: string; canWrite: boolean; onSaved: (product: MaintainedProduct) => void }) {
@@ -47,7 +47,7 @@ function ProductEditor({ organizationId, product, onClose, onSaved, onReload }: 
       <legend>Product identity and safety policy</legend>
       <Field label="Product SKU" error={form.formState.errors.sku?.message}><input className={fieldClass} {...form.register("sku")} /></Field>
       <Field label="Product display name" error={form.formState.errors.name?.message}><input className={fieldClass} {...form.register("name")} /></Field>
-      <Field label="Product safety stock (thousandths)" error={form.formState.errors.safety?.message}><input className={fieldClass} type="number" min="0" max="1000000000000" step="1" {...form.register("safety")} /></Field>
+      <Field label="Product safety stock (thousandths)" error={form.formState.errors.safety?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("safety")} /></Field>
       <button className="button" disabled={save.isPending}>{save.isPending ? "Saving product details…" : "Save product details"}</button>
       <button type="button" onClick={onClose}>Discard product detail edits</button>
     </fieldset>

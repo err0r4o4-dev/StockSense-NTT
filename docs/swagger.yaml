@@ -2190,7 +2190,7 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/LineItem'
+            $ref: '#/components/schemas/GoodsReceiptItem'
         actor:
           type: string
         created_at:
@@ -3036,11 +3036,25 @@ components:
           $ref: '#/components/responses/Error'
     Receipts:
       operationId: listReceipts
+      description: Lists tenant-owned receipts and nested accepted/rejected line quantities. Memberships with a nonempty branch scope receive 403; branch-filtered receipt history is not supported.
       parameters:
         - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+        - name: document_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: document_type
+          in: query
+          schema:
+            type: string
+            enum:
+              - purchase
+              - transfer
       responses:
         '200':
-          description: Successful list response.
+          description: Paginated goods receipts with persisted line quantities.
           content:
             application/json:
               schema:
@@ -3048,11 +3062,16 @@ components:
                 additionalProperties: false
                 required:
                   - items
+                  - next_offset
                 properties:
                   items:
                     type: array
                     items:
                       $ref: '#/components/schemas/Receipt'
+                  next_offset:
+                    type: integer
+                    minimum: 0
+                    nullable: true
         '401':
           $ref: '#/components/responses/Error'
         '403':

@@ -11,7 +11,13 @@ import numpy as np
 BRANCHES = ("BKK-01", "CNX-01", "KKN-01")
 PRODUCT_COUNT = 100
 DAYS = 365
-GENERATOR_VERSION = "1.1"
+GENERATOR_VERSION = "1.2"
+DEFAULT_SCENARIO = "baseline_weekly_seasonality"
+SCENARIOS = {
+    DEFAULT_SCENARIO: {"weekend_multiplier": 1.25},
+    "intermittent_weekly": {"sale_interval_days": 7, "offset": "product_index + branch_index"},
+    "promotion_last_28_days": {"promotion_days": 28, "quantity_multiplier": 2},
+}
 
 
 def _write_csv(path: Path, fieldnames: list[str], rows: list[dict[str, object]]) -> None:
@@ -21,8 +27,10 @@ def _write_csv(path: Path, fieldnames: list[str], rows: list[dict[str, object]])
         writer.writerows(rows)
 
 
-def generate_dataset(output: Path, seed: int, end_date: date | None = None) -> None:
+def generate_dataset(output: Path, seed: int, end_date: date | None = None, scenario: str = DEFAULT_SCENARIO) -> None:
     """Write an explicitly requested, deterministic synthetic inventory dataset."""
+    if scenario not in SCENARIOS:
+        raise ValueError(f"unknown synthetic scenario: {scenario}")
     resolved_end_date = end_date if end_date is not None else date.today() - timedelta(days=1)
     start_date = resolved_end_date - timedelta(days=DAYS - 1)
     output.mkdir(parents=True, exist_ok=True)
@@ -58,13 +66,17 @@ def generate_dataset(output: Path, seed: int, end_date: date | None = None) -> N
                 trend = 1 + (day_index / DAYS) * ((product_index % 5) - 2) * 0.12
                 noise = max(0.35, random.normal(1.0, 0.11))
                 quantity = max(0, int(round(base_demand * weekend_factor * trend * noise * 1_000)))
+                if scenario == "intermittent_weekly" and (day_index + product_index + branch_index) % 7:
+                    quantity = 0
+                if scenario == "promotion_last_28_days" and day_index >= DAYS - 28:
+                    quantity *= 2
                 sales.append(
                     {
                         "date": current_date.isoformat(),
                         "branch_code": branch_code,
                         "product_sku": product["product_sku"],
                         "quantity_milli": quantity,
-                        "scenario": "baseline_weekly_seasonality",
+                        "scenario": scenario,
                     }
                 )
     _write_csv(output / "suppliers.csv", ["supplier_code", "supplier_name", "lead_time_days"], suppliers)
@@ -82,7 +94,8 @@ def generate_dataset(output: Path, seed: int, end_date: date | None = None) -> N
                 "days": DAYS,
                 "branches": list(BRANCHES),
                 "products": PRODUCT_COUNT,
-                "scenario": "baseline_weekly_seasonality",
+                "scenario": scenario,
+                "scenario_parameters": SCENARIOS[scenario],
                 "warning": "Synthetic data only. It must not be treated as observed inventory or sales data.",
             },
             indent=2,
@@ -97,12 +110,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Generate opt-in deterministic StockSense synthetic CSV data.")
     parser.add_argument("--output", type=Path, required=True, help="Directory to write the generated files")
     parser.add_argument("--seed", type=int, default=20261019, help="Deterministic random seed")
+    parser.add_argument("--scenario", choices=tuple(SCENARIOS), default=DEFAULT_SCENARIO, help="Explicit synthetic sales pattern; never applied to observed data")
     parser.add_argument(
         "--end-date", type=date.fromisoformat,
         help="Inclusive sales end date (YYYY-MM-DD); defaults to yesterday in the local timezone. Pin for reproducibility.",
     )
     arguments = parser.parse_args()
-    generate_dataset(arguments.output, arguments.seed, end_date=arguments.end_date)
+    generate_dataset(arguments.output, arguments.seed, end_date=arguments.end_date, scenario=arguments.scenario)
 
 
 if __name__ == "__main__":

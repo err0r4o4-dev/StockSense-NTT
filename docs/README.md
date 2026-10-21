@@ -1,5 +1,43 @@
 # StockSense developer guide
 
+Transfer dispatch recovery: `docs/deployment/transfer-dispatch-2026-10-21.md` (frontend reliability/presentation evidence; real dispatch acceptance pending).
+
+Purchase release recovery: `docs/deployment/purchase-release-recovery-2026-10-21.md` (frontend reliability/presentation evidence; real approval and idempotency acceptance pending).
+
+Workflow cancellation recovery: `docs/deployment/workflow-cancel-recovery-2026-10-21.md` (frontend reliability/presentation evidence; real cancellation acceptance pending).
+
+Workflow submission recovery: `docs/deployment/workflow-submit-recovery-2026-10-21.md` (frontend reliability/presentation evidence; real submission acceptance pending).
+
+Receiving attempt recovery: `docs/deployment/receipt-recovery-2026-10-21.md` (frontend reliability/presentation evidence; real receiving acceptance pending).
+
+Saved receipt history: `docs/deployment/receipt-history-2026-10-21.md` (frontend/presentation checks; real receipt acceptance pending).
+
+Receipt contract regeneration: `docs/deployment/receipt-contract-2026-10-21.md` (source/generated checks only; real receipt acceptance pending).
+
+Receipt branch authority remediation: `docs/deployment/receipt-authority-2026-10-21.md` (source/build evidence only; runtime security acceptance blocked).
+
+Raw catalog maintenance input: `docs/deployment/maintenance-text-2026-10-21.md` (frontend/presentation only; real catalog reacceptance pending).
+
+Exact approval policy inputs: `docs/deployment/policy-precision-2026-10-21.md` (frontend/presentation only; real policy reacceptance pending).
+
+Exact descriptive unit conversion: `docs/deployment/unit-conversion-2026-10-21.md` (frontend/presentation only; real backend reacceptance pending).
+
+Exact catalog/simulation inputs: `docs/deployment/planning-quantities-2026-10-21.md` (frontend/presentation only; real backend/worker reacceptance pending).
+
+Exact versioned purchase revision quantities: `docs/deployment/revision-quantities-2026-10-21.md` (frontend/presentation only; real repricing/version reacceptance pending).
+
+Exact purchasing/transfer/replenishment/receipt quantity input: `docs/deployment/workflow-quantities-2026-10-21.md` (frontend/presentation only; real backend reacceptance pending).
+
+Adjustment recovery follow-up: `docs/deployment/adjustment-recovery-2026-10-21.md` (memory-only; real backend reacceptance pending).
+
+Count mutation recovery: `docs/workflows/inventory-count-recovery.md`; verification: `docs/deployment/count-recovery-2026-10-21.md` (memory-only; real backend reacceptance pending).
+
+Saved-count history: `docs/workflows/inventory-count-history.md`; verification: `docs/deployment/count-history-2026-10-21.md` (frontend/presentation only; real backend reacceptance pending).
+
+Latest count-input checkpoint: `docs/deployment/count-exact-input-2026-10-21.md` (exact absolute quantities; frontend/presentation evidence only, backend reacceptance pending).
+
+Count membership follow-up: `docs/deployment/count-permissions-2026-10-21.md` (validated idle membership snapshots and current-cache pre-request guards; server authorization unchanged).
+
 StockSense is a React inventory-intelligence SPA, a Go modular-monolith API backed by PostgreSQL, and a separate Python forecasting worker. It is not a POS. The current application is a working local operational slice, not the full specification or a production-ready release. See `TODO.md` for phase acceptance and remaining scope.
 
 ## Start locally
@@ -25,6 +63,7 @@ Production requires HTTPS, persistent encrypted BFF sessions, a separate migrati
 | Worker integration | Also set `STOCKSENSE_TEST_WORKER_URL` and `AI_WORKER_TOKEN` to a running local worker. |
 | Python | Under each of `services/ai-worker` and `data/synthetic`: `uv run --frozen pytest -q` |
 | Contracts | `node scripts/generate-contracts.mjs --check` |
+| Production bundle graph | `node --test scripts/test_web_bundle.mjs` (in-memory Vite build, no service startup) |
 | sqlc | With sqlc 1.31.1: `sqlc -f services/api/sqlc.yaml diff` |
 | Infrastructure | `npm test --workspace @stocksense/infra`, `npm run build --workspace @stocksense/infra`, `npm run synth --workspace @stocksense/infra` |
 
@@ -34,11 +73,23 @@ Real-browser E2E additionally needs the explicitly opt-in `TestBrowserFixture` i
 
 - Architecture and boundaries: `docs/architecture/system.md`.
 - Authentication and tenant authority: `docs/authentication/README.md`.
+- Read-only account/current membership and local acceptance limits: `docs/workflows/account-settings.md`, `docs/deployment/account-settings-2026-10-20.md`.
 - Database constraints, migration recovery and grants: `docs/database/README.md`.
 - API, generated OpenAPI and Swagger UI: `docs/api/README.md`.
 - Operational transitions and approvals: `docs/workflows/inventory-and-procurement.md`.
+- Paginated read-only audit event browsing: `docs/workflows/audit-trail.md`, `docs/deployment/audit-trail-2026-10-20.md`.
+- Explicit paginated saved movement provenance: `docs/workflows/inventory-ledger.md`, `docs/deployment/inventory-ledger-2026-10-20.md`.
+- Explicit paginated persisted balance quantities: `docs/workflows/inventory-balances.md`, `docs/deployment/inventory-balances-2026-10-20.md`.
+- Current-permission exact adjustments and logical-key reconciliation: `docs/workflows/inventory-adjustments.md`, `docs/deployment/inventory-adjustments-2026-10-21.md`.
 - Product metadata: `docs/workflows/product-metadata.md`.
 - Supplier prices and order constraints: `docs/workflows/supplier-catalog.md`.
+- Reviewed CSV ingestion and acceptance boundaries: `docs/workflows/sales-import.md`.
+- Current SKU/barcode import verification: `docs/deployment/import-references-2026-10-20.md`.
+- Strict UTF-8 byte integrity and browser recovery: `docs/deployment/csv-encoding-2026-10-20.md`.
+- Saved import history and read-authority boundaries: `docs/deployment/import-history-2026-10-20.md`.
+- Forecast fixtures and worker validation evidence: `docs/deployment/forecast-fixtures-2026-10-20.md`.
+- Worker calendar/auth request boundaries: `docs/deployment/worker-boundaries-2026-10-20.md`.
+- Offline forecast report behavior and verification: `docs/deployment/offline-evaluation-2026-10-20.md`.
 - Implemented and missing UI: `docs/ux/screen-registry.md`.
 - Local verification evidence and unresolved release gates: `docs/deployment/verification-2026-10-20.md`.
 - AWS preparation and deployment blockers: `docs/deployment/aws.md`.

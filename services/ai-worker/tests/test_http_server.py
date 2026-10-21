@@ -74,6 +74,33 @@ def test_authenticated_gapped_series_returns_bad_request(running_server):
     assert status == 400
     assert body == {"error": "invalid_request"}
 
+@pytest.mark.parametrize("observation_date", ["20261018", "2026-W42-7"])
+def test_authenticated_noncanonical_dates_return_safe_bad_request(running_server, observation_date):
+    status, body = request(
+        running_server, "POST", "/forecast",
+        {"series": [{"date": observation_date, "quantity_milli": 1000}], "horizon_days": 7},
+        token="test-secret",
+    )
+    assert status == 400
+    assert body == {"error": "invalid_request"}
+    assert request(running_server, "GET", "/healthz") == (200, {"status": "ok"})
+
+@pytest.mark.parametrize(("last_date", "horizon"), [("9999-12-31", 1), ("9999-12-30", 2)])
+def test_authenticated_calendar_overflow_returns_bad_request(running_server, last_date, horizon):
+    status, body = request(
+        running_server, "POST", "/forecast",
+        {"series": [{"date": last_date, "quantity_milli": 1000}], "horizon_days": horizon},
+        token="test-secret",
+    )
+    assert (status, body) == (400, {"error": "invalid_request"})
+    assert request(running_server, "GET", "/healthz") == (200, {"status": "ok"})
+
+def test_nonascii_authorization_returns_unauthorized_without_disconnect(running_server):
+    assert request(
+        running_server, "POST", "/forecast", {"series": []}, token="invalid-\u00e9",
+    ) == (401, {"error": "unauthorized"})
+    assert request(running_server, "GET", "/healthz") == (200, {"status": "ok"})
+
 
 def test_authenticated_oversized_body_rejected_before_reading(running_server):
     connection = http.client.HTTPConnection(*running_server.server_address, timeout=2)
@@ -138,10 +165,12 @@ def test_authenticated_measured_forecast_http_success(running_server):
     ]
 
 
-def test_json_integer_exceeding_decoder_limits_returns_bad_request(running_server):
+@pytest.mark.parametrize("body", [
+    ('{"series":[{"date":"2026-10-18","quantity_milli":' + "9" * 5000 + '}],"horizon_days":7}').encode("utf-8"),
+    b"[" * 20_000 + b"]" * 20_000,
+], ids=["oversized-integer", "excessive-nesting"])
+def test_json_exceeding_decoder_limits_returns_bad_request(running_server, body):
     connection = http.client.HTTPConnection(*running_server.server_address, timeout=2)
-    body = ('{"series":[{"date":"2026-10-18","quantity_milli":'
-            + "9" * 5000 + '}],"horizon_days":7}').encode("utf-8")
     try:
         connection.request("POST", "/forecast", body=body, headers={
             "Authorization": "Bearer test-secret", "Content-Type": "application/json",
@@ -151,6 +180,7 @@ def test_json_integer_exceeding_decoder_limits_returns_bad_request(running_serve
         assert json.loads(response.read()) == {"error": "invalid_request"}
     finally:
         connection.close()
+    assert request(running_server, "GET", "/healthz") == (200, {"status": "ok"})
 
 
 def request(server, method: str, path: str, body: dict | None = None, token: str | None = None):

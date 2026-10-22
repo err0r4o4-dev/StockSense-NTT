@@ -12,8 +12,23 @@ worker Go integration test, builds the web app, and supervises Vite directly
 before running one Playwright worker. It always terminates the worker, fixture,
 and Vite process trees. It writes
 ignored logs and `evidence.json` to a unique `.local/verify/<run>/` directory.
-Provide only an explicit local, migrated E2E fixture database URL; the runner
-generates the worker token and redacts that token and URL from its own logs.
+Provide explicit owner and restricted runtime URLs for the same local, migrated
+fixture database. Provision `stocksense_runtime` with `infra/local/runtime-role.sql`
+after migrations. Both URLs require explicit usernames/passwords; roles and passwords
+must differ. Host spelling, effective port and database name must match. Startup
+still verifies actual PostgreSQL privileges; distinct usernames alone do not prove
+that a role is restricted. The runner never provisions or modifies a shared database.
+
+Prefer private process environment inputs `STOCKSENSE_TEST_DATABASE_URL` (owner)
+and `STOCKSENSE_E2E_RUNTIME_DATABASE_URL` (restricted), loaded by your existing
+approved secret mechanism. Do not put real secrets in shell history or evidence.
+The compatible `--database-url` owner option remains, with no runtime fallback.
+The owner URL reaches only the live-worker Go fixture; the BFF harness receives only
+the restricted URL. Worker/Vite/Playwright/build subprocesses receive no database URLs;
+Vite/Playwright/build also receive no worker token. Inherited database URLs and libpq
+`PG*` overrides are removed. Logs redact both URLs, encoded/decoded passwords and
+the generated worker token. These offline runner guarantees do not establish actual
+API role/RLS or Go execution acceptance.
 
 The test-only identity provider accepts only the default `browser-e2e-user`,
 `browser-e2e-viewer` and `browser-e2e-operator` identities. Browser tests create
@@ -24,7 +39,8 @@ is compiled only into the opt-in Go test harness, never the production API.
 Business API responses, stock and forecast results are not intercepted.
 
 ```powershell
-& services/ai-worker/.venv/Scripts/python.exe scripts/verify_local.py browser --database-url '<local-e2e-fixture-url>'
+# Only after approved Go execution is available and both private variables are loaded:
+& services/ai-worker/.venv/Scripts/python.exe scripts/verify_local.py browser
 ```
 
 For any finite local check, use the generic mode. The command's stdout, stderr,
@@ -45,6 +61,14 @@ When Go fixture execution is blocked, independently verify UI parsing, interacti
 This mode builds the web app, directly supervises loopback Vite on port 4175, waits for readiness, and invokes only reviewed allowlisted presentation specs (`login.spec.ts`, `sales-import.spec.ts`, `dashboard-bundle.spec.ts`, `account-settings.spec.ts`) through Playwright. Repeat `--spec` to combine them. It strips fixture/database variables, forces `REAL_E2E=0`, overrides the API proxy to the unreachable loopback port 0 (including inherited/environment-file targets), disables Playwright's nested web-server management and always closes its owned process trees. It refuses occupied ports and records a failure if teardown fails. Results and screenshots are retained under a unique `.local/verify/` directory with scope `presentation_only_no_backend_acceptance`. Each spec must intercept the API responses it needs; real-only files are rejected and the mixed CSV spec's real test stays skipped. It does not execute Go, start PostgreSQL/the Python worker, or bypass Windows Application Control. Use the separate full `browser` mode only when the real fixture and database execution are approved and available.
 
 The reviewed read-only `audit-trail.spec.ts` is also allowlisted. It verifies desktop/mobile server paging and denied-data concealment with intercepted events, not real audit authorization/persistence. See `docs/deployment/audit-trail-2026-10-20.md`.
+
+The reviewed `catalog-create.spec.ts`, `catalog-edit.spec.ts` and `catalog-directory.spec.ts` are also allowlisted. To reproduce all eight desktop/mobile Catalog presentation/recovery cases without starting Go or a database:
+
+```powershell
+& services/ai-worker/.venv/Scripts/python.exe scripts/verify_local.py web-ui --spec catalog-directory.spec.ts --spec catalog-create.spec.ts --spec catalog-edit.spec.ts --timeout 60 --build-timeout 60 --ready-timeout 15
+```
+
+This includes malformed-list recovery; it does not accept database grants, signed provider identities, same-key persistence or transactional audit/outbox behavior.
 
 The reviewed read-only `inventory-ledger.spec.ts` is also allowlisted for exact signed quantities, saved provenance, server paging and denied-state concealment. Its intercepted events do not establish stock persistence or real branch/RLS acceptance. See `docs/deployment/inventory-ledger-2026-10-20.md`.
 

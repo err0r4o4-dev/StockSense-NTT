@@ -21,6 +21,9 @@ func (session *session) simulate(data []byte) (any, error) {
 	if err := decode(data, &input); err != nil {
 		return nil, err
 	}
+	if err := metadataActiveProduct(session, input.Product); err != nil {
+		return nil, err
+	}
 	transferArrival, purchaseArrival := input.Arrival, input.Arrival
 	if input.TransferArrival != nil {
 		transferArrival = *input.TransferArrival

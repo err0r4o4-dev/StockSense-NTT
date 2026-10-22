@@ -13,6 +13,7 @@ import { z } from "zod";
 import { SalesTrend } from "./features/dashboard/sales-trend";
 import { ApiError, apiRequest, list } from "./lib/api";
 import { CatalogCreation } from "./features/products/catalog-create";
+import { CatalogDirectory } from "./features/products/catalog-directory";
 import { ProductMetadata } from "./features/products/product-metadata";
 import { SupplierCatalog } from "./features/products/supplier-catalog";
 
@@ -111,15 +112,12 @@ export function Page({ title, description, children }: { title: string; descript
 
 function OrganizationCatalog() {
   const { t: tr } = useI18n();
-  const { organizationId } = useOrganization();
-  const products = useQuery({ queryKey: ["products", organizationId], enabled: Boolean(organizationId), queryFn: () => list<Item>("/products", organizationId) });
-  const suppliers = useQuery({ queryKey: ["suppliers", organizationId], enabled: Boolean(organizationId), queryFn: () => list<Item>("/suppliers", organizationId) });
   return <Page title={tr("Catalog")} description={tr("Define products and suppliers before stocking or purchasing.")}>
     <CatalogCreation />
     <ProductMetadata />
     <SupplierCatalog />
-    <section className="panel"><h2><Text value="Products · first page" /></h2><DataState query={products} empty={tr("No products")}>{(items) => <RecordTable items={items} columns={[["sku", "SKU"], ["name", "Name"], ["unit", "Unit"], ["safety_stock_milli", "Safety stock"]]} />}</DataState></section>
-    <section className="panel"><h2><Text value="Suppliers · first page" /></h2><DataState query={suppliers} empty={tr("No suppliers")}>{(items) => <RecordTable items={items} columns={[["name", "Name"], ["lead_time_days", "Lead time (days)"]]} />}</DataState></section>
+    <CatalogDirectory resource="products" />
+    <CatalogDirectory resource="suppliers" />
   </Page>;
 }
 

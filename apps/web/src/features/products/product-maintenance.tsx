@@ -9,59 +9,76 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Field, fieldClass } from "../../app";
 import { apiRequest } from "../../lib/api";
-import { CatalogEditAccessNotice, CatalogEditRetry, editAttemptKey, savedCatalogRecord, useCatalogEditAccess, useCatalogEditRecovery } from "./catalog-edit-recovery";
+import { CatalogEditAccessNotice, CatalogEditRetry, editAttemptKey, useCatalogEditAccess, useCatalogEditRecovery, type EditAttempt } from "./catalog-edit-recovery";
+import { currentCatalogDetailReady, productDetailSchema, readCatalogDetail } from "./catalog-detail-contract";
+import type { ProductReadContext } from "./product-metadata-selection";
 
-export type MaintainedProduct = { id: string; sku: string; name: string; unit: string; safety_stock_milli: number; category_id?: string | null };
+export type MaintainedProduct = { id: string; sku: string; name: string; unit: string; safety_stock_milli: number; category_id?: string | null; archived_at?: string | null; lifecycle_version?: number };
 const text = (maximum: number) => z.string().trim().min(1, "Enter a value.").refine((value) => [...value].length <= maximum, `Use at most ${maximum} characters.`);
 const schema = z.object({ sku: text(80), name: text(200), safety: z.string().max(32, "Use at most 32 digits.").regex(/^\d+$/, "Enter an exact whole integer.").refine((value) => Number(value) <= 1_000_000_000_000, "Use 0 through 1000000000000 thousandths.") });
 type Input = z.infer<typeof schema>;
 
-export function ProductMaintenance({ organizationId, productID, canWrite, onSaved }: { organizationId: string; productID: string; canWrite: boolean; onSaved: (product: MaintainedProduct) => void }) {
-  return <ProductWorkspace key={`${organizationId}:${productID}`} organizationId={organizationId} productID={productID} canWrite={canWrite} onSaved={onSaved} />;
+export function ProductMaintenance({ organizationId, productID, canWrite, onSaved, readContext }: { organizationId: string; productID: string; canWrite: boolean; onSaved: (product: MaintainedProduct) => void; readContext?: ProductReadContext }) {
+  return <ProductWorkspace key={`${organizationId}:${productID}`} organizationId={organizationId} productID={productID} canWrite={canWrite} onSaved={onSaved} readContext={readContext} />;
 }
 
-function ProductWorkspace({ organizationId, productID, canWrite, onSaved }: { organizationId: string; productID: string; canWrite: boolean; onSaved: (product: MaintainedProduct) => void }) {
+function ProductWorkspace({ organizationId, productID, canWrite, onSaved, readContext }: { organizationId: string; productID: string; canWrite: boolean; onSaved: (product: MaintainedProduct) => void; readContext?: ProductReadContext }) {
   const { t: tr, locale } = useI18n();
   const client = useQueryClient();
-  const [editing, setEditing] = useState(() => Boolean(client.getQueryData(editAttemptKey(organizationId, "products", productID))));
+  const [editorRecord, setEditorRecord] = useState<MaintainedProduct | null>(() => client.getQueryData<EditAttempt<Input, MaintainedProduct>>(editAttemptKey(organizationId, "products", productID))?.original ?? null);
   const access = useCatalogEditAccess(organizationId, "products", productID, canWrite);
-  const product = useQuery({ queryKey: ["product", organizationId, productID], queryFn: ({ signal }) => apiRequest<MaintainedProduct>(`/products/${encodeURIComponent(productID)}`, { organizationId, signal }), refetchOnWindowFocus: false });
+  const product = useQuery({
+    queryKey: ["product", organizationId, productID],
+    enabled: !readContext,
+    queryFn: ({ signal }) => apiRequest<unknown>(`/products/${encodeURIComponent(productID)}`, { organizationId, signal }),
+    // Validate both network responses and shared detail-cache entries.
+    select: (value) => readCatalogDetail(value, productDetailSchema, organizationId, productID),
+    retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false,
+  });
+  const busy = product.isPending || product.fetchStatus !== "idle";
+  const readable = product.isSuccess && !busy && (readContext?.readable ?? true);
+  const ready = (activeOnly = false) => (readContext?.ready() ?? true) && currentCatalogDetailReady(client.getQueryState(["product", organizationId, productID]), productDetailSchema, organizationId, productID, { activeOnly });
+  const writeAccess = { ...access, canSubmit: () => readable && ready() && access.canSubmit(), canStart: () => readable && ready(true) && access.canSubmit() };
   return <section className="product-maintenance" aria-label={tr("Product details")}>
     <h3><Text value="Product details and safety stock" /></h3>
-    {product.isPending && <p><Text value="Loading product details…" /></p>}
-    {product.isError && <div role="alert"><p>{<ErrorText error={product.error} />}</p><button type="button" onClick={() => void product.refetch()}><Text value="Retry product details" /></button></div>}
-    {product.data && <>
+    {!readContext && (busy ? <p role="status"><Text value="Loading product details…" /></p> : product.isError && <div role="alert"><p>{<ErrorText error={product.error} />}</p><button type="button" onClick={() => void product.refetch()}><Text value="Retry product details" /></button></div>)}
+    {readable && product.data && <>
       <p>{product.data.sku} · {product.data.name}</p>
       <p><Text value="Base unit:" />{" "}{product.data.unit}<Text value=". Safety stock:" />{" "}{formatNumber(product.data.safety_stock_milli, locale)} {" "}<Text value="thousandths." /></p>
       <p><Text value="Editing keeps the product identity, base unit, balances and history. Safety stock affects current planning; changing a SKU changes future catalog lookup, not historical records." /></p>
-      {access.allowed ? (editing ? <ProductEditor organizationId={organizationId} product={product.data} access={access} onClose={() => setEditing(false)} onSaved={(updated) => { setEditing(false); onSaved(updated); }} onReload={async () => { setEditing(false); await product.refetch(); }} /> : <button type="button" disabled={product.isFetching} onClick={() => setEditing(true)}><Text value="Edit product details" /></button>) : <CatalogEditAccessNotice access={access} />}
+      {product.data.archived_at ? <p role="status"><Text value="This catalog record is archived. Restore it before editing." /></p> : access.allowed ? (!editorRecord && <button type="button" onClick={() => { if (writeAccess.canStart()) setEditorRecord(product.data); }}><Text value="Edit product details" /></button>) : <CatalogEditAccessNotice access={access} />}
     </>}
+    {editorRecord && access.allowed && <ProductEditor organizationId={organizationId} product={editorRecord} access={writeAccess} concealed={!readable} onClose={() => setEditorRecord(null)} onSaved={(updated) => { setEditorRecord(null); onSaved(updated); }} onReload={async () => { setEditorRecord(null); if (readContext) await readContext.retry(); else await product.refetch(); }} />}
   </section>;
 }
 
-const resultSchema = savedCatalogRecord.extend({ sku: z.string().min(1), unit: z.string().min(1), safety_stock_milli: z.number().int().safe().min(0).max(1_000_000_000_000), category_id: z.string().uuid().nullable().optional() });
-
-function ProductEditor({ organizationId, product, access, onClose, onSaved, onReload }: { organizationId: string; product: MaintainedProduct; access: ReturnType<typeof useCatalogEditAccess>; onClose: () => void; onSaved: (product: MaintainedProduct) => void; onReload: () => Promise<void> }) {
+function ProductEditor({ organizationId, product, access, concealed, onClose, onSaved, onReload }: { organizationId: string; product: MaintainedProduct; access: ReturnType<typeof useCatalogEditAccess> & { canStart: () => boolean }; concealed: boolean; onClose: () => void; onSaved: (product: MaintainedProduct) => void; onReload: () => Promise<void> }) {
   const { t: tr } = useI18n();
   const save = useCatalogEditRecovery<Input, MaintainedProduct>({
-    organizationId, resource: "products", id: product.id, record: product, canSubmit: access.canSubmit, onDenied: access.onDenied,
+    organizationId, resource: "products", id: product.id, record: product, canSubmit: access.canSubmit, canStart: access.canStart, onDenied: access.onDenied,
     body: (values, original) => ({ sku: values.sku, name: values.name, safety_stock_milli: Number(values.safety), expected_sku: original.sku, expected_name: original.name, expected_safety_stock_milli: original.safety_stock_milli }),
     parse: (value, current) => {
-      const parsed = resultSchema.safeParse(value);
+      const parsed = productDetailSchema.safeParse(value);
       return parsed.success && parsed.data.id === product.id && parsed.data.organization_id === organizationId && parsed.data.unit === current.original.unit && parsed.data.sku === current.body.sku && parsed.data.name === current.body.name && parsed.data.safety_stock_milli === current.body.safety_stock_milli ? parsed.data : null;
     },
     onConfirmed: onSaved, invalidate: ["products", "supplier-products", "inventory", "movements", "forecasts", "risks", "recommendations"],
   });
   const form = useForm<Input>({ resolver: zodResolver(schema), defaultValues: save.attempt?.input ?? { sku: save.original.sku, name: save.original.name, safety: String(save.original.safety_stock_milli) } });
-  return <form className="metadata-inline-form" aria-label={tr("Edit product details")} noValidate onSubmit={form.handleSubmit(save.submit)}>
-    <fieldset className="product-maintenance-fields" disabled={save.locked}>
+  // Keep the form controller and immutable attempt mounted while concealing its
+  // fields. A recovering read must not replace an unsaved draft or expectations.
+  if (concealed) return null;
+  return <form className="metadata-inline-form" aria-label={tr("Edit product details")} noValidate onSubmit={(event) => {
+    if (!access.canStart()) { event.preventDefault(); return; }
+    void form.handleSubmit(save.submit)(event);
+  }}>
+    <fieldset className="product-maintenance-fields" disabled={save.locked || !access.canStart()}>
       <legend><Text value="Product identity and safety policy" /></legend>
       <Field label={tr("Product SKU")} error={form.formState.errors.sku?.message}><input className={fieldClass} {...form.register("sku")} /></Field>
       <Field label={tr("Product display name")} error={form.formState.errors.name?.message}><input className={fieldClass} {...form.register("name")} /></Field>
       <Field label={tr("Product safety stock (thousandths)")} error={form.formState.errors.safety?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("safety")} /></Field>
       <button className="button" disabled={save.locked}>{save.working ? tr("Saving product details…") : tr("Save product details")}</button>
-      <button type="button" onClick={onClose}><Text value="Discard product detail edits" /></button>
     </fieldset>
+    <button type="button" disabled={save.locked} onClick={onClose}><Text value="Discard product detail edits" /></button>
     <CatalogEditRetry uncertain={save.uncertain} retry={save.retry} />
     {save.error && !save.attempt && <div role="alert"><p><ErrorText error={save.error} /></p>{save.canReload && <button type="button" onClick={() => void onReload()}><Text value="Reload latest product details" /></button>}</div>}
   </form>;

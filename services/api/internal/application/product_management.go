@@ -29,8 +29,12 @@ func (session *session) updateProduct(id string, data []byte) (any, error) {
 	}
 	var currentSKU, currentName string
 	var currentSafety int64
-	if err := session.tx.QueryRow(session.ctx, "SELECT sku,name,safety_stock_milli FROM products WHERE organization_id=$1 AND id=$2 FOR UPDATE", session.org, id).Scan(&currentSKU, &currentName, &currentSafety); err != nil {
+	var archivedAt any
+	if err := session.tx.QueryRow(session.ctx, "SELECT sku,name,safety_stock_milli,archived_at FROM products WHERE organization_id=$1 AND id=$2 FOR UPDATE", session.org, id).Scan(&currentSKU, &currentName, &currentSafety, &archivedAt); err != nil {
 		return nil, err
+	}
+	if archivedAt != nil {
+		return nil, conflict("Archived products must be restored before editing.")
 	}
 	if currentSKU != input.ExpectedSKU || currentName != input.ExpectedName || currentSafety != *input.ExpectedSafety {
 		return nil, conflict("Product details changed. Reload the latest product details before saving again.")

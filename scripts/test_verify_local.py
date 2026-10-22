@@ -166,13 +166,113 @@ HTTPServer(('127.0.0.1', int(sys.argv[1])), Handler).serve_forever()
         self.assertEqual(verify_local.generic_command_cwd(), Path(__file__).resolve().parent.parent)
 
     def test_web_ui_verification_cannot_inherit_real_e2e_or_start_nested_server(self) -> None:
-        environment = verify_local.web_ui_environment({"REAL_E2E": "1", "STOCKSENSE_E2E": "1", "EXISTING": "value", "AI_WORKER_TOKEN": "test-only", "DATABASE_URL": "test-only", "STOCKSENSE_TEST_DATABASE_URL": "test-only", "API_PROXY_TARGET": "https://backend.invalid"})
+        environment = verify_local.web_ui_environment({"REAL_E2E": "1", "STOCKSENSE_E2E": "1", "EXISTING": "value", "AI_WORKER_TOKEN": "test-only", "DATABASE_URL": "test-only", "STOCKSENSE_TEST_DATABASE_URL": "test-only", "STOCKSENSE_E2E_RUNTIME_DATABASE_URL": "test-only", "PGPASSWORD": "test-only", "API_PROXY_TARGET": "https://backend.invalid"})
         self.assertEqual(environment["REAL_E2E"], "0")
         self.assertEqual(environment["PLAYWRIGHT_SKIP_WEBSERVER"], "1")
         self.assertEqual(environment["EXISTING"], "value")
         self.assertEqual(environment["API_PROXY_TARGET"], "http://127.0.0.1:0")
-        for name in ("AI_WORKER_TOKEN", "DATABASE_URL", "STOCKSENSE_TEST_DATABASE_URL", "STOCKSENSE_E2E"):
+        for name in ("AI_WORKER_TOKEN", "DATABASE_URL", "STOCKSENSE_TEST_DATABASE_URL", "STOCKSENSE_E2E_RUNTIME_DATABASE_URL", "PGPASSWORD", "STOCKSENSE_E2E"):
             self.assertNotIn(name, environment)
+
+    def test_runtime_url_requires_the_same_isolated_database_and_distinct_credentials(self) -> None:
+        owner = "postgres://owner:owner-only@127.0.0.1:55432/stocksense_test_runner?sslmode=disable"
+        runtime = "postgresql://stocksense_runtime:runtime-only@127.0.0.1:55432/stocksense_test_runner?connect_timeout=5"
+        self.assertEqual(verify_local.runtime_database_url(runtime, owner), runtime)
+        for value in (
+            "", owner, runtime.replace("runtime-only", "owner-only"),
+            runtime.replace("stocksense_runtime", "%6fwner"),
+            runtime.replace("55432", "55433"), runtime.replace("127.0.0.1", "localhost"),
+            runtime.replace("stocksense_test_runner", "stocksense_test_other"),
+            runtime.replace("stocksense_runtime:runtime-only", "stocksense_runtime"),
+            runtime.replace("127.0.0.1", "remote.invalid"), runtime + "&options=-crole=owner",
+        ):
+            with self.subTest(value=value), self.assertRaises(verify_local.VerificationError):
+                verify_local.runtime_database_url(value, owner)
+
+    def test_browser_rejects_missing_runtime_url_before_starting_any_process(self) -> None:
+        run_dir = self.root / "missing-runtime"
+        args = Namespace(database_url="postgres://owner:owner-only@127.0.0.1:55432/stocksense_test_runner", harness_timeout="5m", build_timeout=15, ready_timeout=5, timeout=20, playwright_global_timeout_ms=15000)
+        with mock.patch.dict(os.environ, {}, clear=True), mock.patch.object(verify_local, "make_run_dir", return_value=run_dir), mock.patch.object(verify_local, "ManagedProcess") as managed, mock.patch.object(verify_local, "require_ports_available") as ports, mock.patch.object(verify_local, "run_command") as run:
+            managed.return_value.process.pid = 123
+            run.return_value = subprocess.CompletedProcess([], 0)
+            result = verify_local.browser(args)
+        self.assertEqual(result, verify_local.EXIT_CONFIGURATION)
+        managed.assert_not_called()
+        ports.assert_not_called()
+        self.assertEqual(json.loads((run_dir / "evidence.json").read_text(encoding="utf-8"))["status"], "configuration_failed")
+
+    def test_browser_scopes_credentials_to_their_consuming_process(self) -> None:
+        owner = "postgres://owner:owner-only@127.0.0.1:55432/stocksense_test_runner"
+        runtime = "postgres://stocksense_runtime:runtime-only@127.0.0.1:55432/stocksense_test_runner"
+        args = Namespace(database_url=owner, harness_timeout="5m", build_timeout=15, ready_timeout=5, timeout=20, playwright_global_timeout_ms=15000)
+        inherited = {"STOCKSENSE_E2E_RUNTIME_DATABASE_URL": runtime, "DATABASE_URL": "shared-owner-secret", "MIGRATION_DATABASE_URL": "shared-migration-secret", "PGSERVICE": "shared", "PGPASSWORD": "shared-password", "EXISTING": "preserved"}
+        with mock.patch.dict(os.environ, inherited, clear=True), mock.patch.object(verify_local, "make_run_dir", return_value=self.root / "scoped"), mock.patch.object(verify_local, "require_ports_available"), mock.patch.object(verify_local, "ManagedProcess") as managed, mock.patch.object(verify_local, "run_command") as run:
+            managed.return_value.process.pid = 123
+            run.return_value = subprocess.CompletedProcess([], 0)
+            result = verify_local.browser(args)
+        self.assertEqual(result, 0)
+        processes = {call.args[0]: call.args[3] for call in managed.call_args_list}
+        stages = {call.kwargs["name"]: call.kwargs["env"] for call in run.call_args_list}
+        self.assertEqual(processes["harness"]["STOCKSENSE_E2E_RUNTIME_DATABASE_URL"], runtime)
+        self.assertNotIn("STOCKSENSE_TEST_DATABASE_URL", processes["harness"])
+        self.assertEqual(stages["live-worker"]["STOCKSENSE_TEST_DATABASE_URL"], owner)
+        self.assertNotIn("STOCKSENSE_E2E_RUNTIME_DATABASE_URL", stages["live-worker"])
+        for environment in [*processes.values(), *stages.values()]:
+            self.assertEqual(environment["EXISTING"], "preserved")
+            for name in ("DATABASE_URL", "MIGRATION_DATABASE_URL", "PGSERVICE", "PGPASSWORD"):
+                self.assertNotIn(name, environment)
+        for environment in (processes["worker"], processes["vite"], stages["build-harness"], stages["build-web"], stages["playwright"]):
+            for name in ("STOCKSENSE_TEST_DATABASE_URL", "STOCKSENSE_E2E_RUNTIME_DATABASE_URL"):
+                self.assertNotIn(name, environment)
+        for environment in (processes["vite"], stages["build-harness"], stages["build-web"], stages["playwright"]):
+            self.assertNotIn("AI_WORKER_TOKEN", environment)
+        evidence = (self.root / "scoped" / "evidence.json").read_text(encoding="utf-8")
+        self.assertNotIn("owner-only", evidence)
+        self.assertNotIn("runtime-only", evidence)
+
+    def test_browser_redacts_runtime_url_and_decoded_password_on_failure(self) -> None:
+        owner = "postgres://owner:owner-only@127.0.0.1:55432/stocksense_test_runner"
+        runtime = "postgres://stocksense_runtime:runtime%2Dsecret@127.0.0.1:55432/stocksense_test_runner"
+        args = Namespace(database_url=owner, harness_timeout="5m", build_timeout=15)
+        run_dir = self.root / "redacted"
+        with mock.patch.dict(os.environ, {"STOCKSENSE_E2E_RUNTIME_DATABASE_URL": runtime}, clear=True), mock.patch.object(verify_local, "make_run_dir", return_value=run_dir), mock.patch.object(verify_local, "require_ports_available"), mock.patch.object(verify_local, "ManagedProcess") as managed, mock.patch.object(verify_local, "run_command", side_effect=RuntimeError(f"{runtime} runtime-secret runtime%2Dsecret {owner} owner-only")):
+            managed.return_value.process.pid = 123
+            result = verify_local.browser(args)
+        self.assertEqual(result, verify_local.EXIT_FAILED)
+        evidence = (run_dir / "evidence.json").read_text(encoding="utf-8")
+        for secret in (owner, runtime, "runtime-secret", "runtime%2Dsecret", "owner-only"):
+            self.assertNotIn(secret, evidence)
+        self.assertIn("[REDACTED]", evidence)
+
+    def test_browser_cli_can_read_owner_url_without_putting_it_on_the_command_line(self) -> None:
+        owner = "postgres://owner:owner-only@127.0.0.1:55432/stocksense_test_runner"
+        with mock.patch.dict(os.environ, {"STOCKSENSE_TEST_DATABASE_URL": owner}, clear=True), mock.patch.object(verify_local, "browser", return_value=0) as browser:
+            result = verify_local.main(["browser"])
+        self.assertEqual(result, 0)
+        self.assertEqual(browser.call_args.args[0].database_url, owner)
+
+    def test_database_credentials_are_redacted_from_actual_child_logs(self) -> None:
+        owner = "postgres://owner:owner%2Dsecret@127.0.0.1:55432/stocksense_test_runner"
+        runtime = "postgres://stocksense_runtime:runtime%2Dsecret@127.0.0.1:55432/stocksense_test_runner"
+        result = verify_local.run_command(name="credential-log", command=[PYTHON, "-c", "import sys; print(*sys.argv[1:]); print(*sys.argv[1:], file=sys.stderr)", owner, runtime, "owner-secret", "runtime-secret", "owner%2Dsecret", "runtime%2Dsecret"], run_dir=self.root / "logs", timeout_seconds=5, secrets_to_redact=verify_local.database_secrets(owner, runtime))
+        self.assertEqual(result.returncode, 0)
+        for name in ("credential-log.stdout.log", "credential-log.stderr.log", "evidence.json"):
+            content = (self.root / "logs" / name).read_text(encoding="utf-8")
+            for secret in (owner, runtime, "owner-secret", "runtime-secret", "owner%2Dsecret", "runtime%2Dsecret"):
+                self.assertNotIn(secret, content)
+
+    def test_browser_rejects_malformed_or_mismatched_runtime_before_port_checks(self) -> None:
+        owner = "postgres://owner:owner-only@127.0.0.1:55432/stocksense_test_runner"
+        for index, runtime in enumerate(("postgres://[broken-secret", "postgres://runtime:runtime-secret@127.0.0.1:55433/stocksense_test_runner", owner)):
+            run_dir = self.root / f"invalid-runtime-{index}"
+            with mock.patch.dict(os.environ, {"STOCKSENSE_E2E_RUNTIME_DATABASE_URL": runtime}, clear=True), mock.patch.object(verify_local, "make_run_dir", return_value=run_dir), mock.patch.object(verify_local, "ManagedProcess") as managed, mock.patch.object(verify_local, "require_ports_available") as ports:
+                result = verify_local.browser(Namespace(database_url=owner))
+            self.assertEqual(result, verify_local.EXIT_CONFIGURATION)
+            managed.assert_not_called()
+            ports.assert_not_called()
+            content = (run_dir / "evidence.json").read_text(encoding="utf-8")
+            for secret in ("broken-secret", "runtime-secret", "owner-only"):
+                self.assertNotIn(secret, content)
 
     def test_web_ui_supervises_only_vite_and_always_cleans_up(self) -> None:
         args = Namespace(spec=["sales-import.spec.ts"], timeout=20, build_timeout=15, ready_timeout=5)
@@ -234,6 +334,22 @@ HTTPServer(('127.0.0.1', int(sys.argv[1])), Handler).serve_forever()
             managed.return_value.process.pid = 123
             result = verify_local.web_ui(Namespace(spec=["dashboard-bundle.spec.ts"], timeout=20, build_timeout=15, ready_timeout=5))
         self.assertEqual(result, 0)
+
+    def test_web_ui_allows_reviewed_catalog_presentation_specs_without_go(self) -> None:
+        specs = ["catalog-create.spec.ts", "catalog-edit.spec.ts", "catalog-directory.spec.ts"]
+        run_dir = self.root / "catalog-ui"
+        with mock.patch.object(verify_local, "make_run_dir", return_value=run_dir), mock.patch.object(verify_local, "require_ports_available"), mock.patch.object(verify_local, "ManagedProcess") as managed, mock.patch.object(verify_local, "run_command") as run:
+            run.return_value = subprocess.CompletedProcess([], 0)
+            managed.return_value.process.pid = 123
+            result = verify_local.web_ui(Namespace(spec=specs, timeout=20, build_timeout=15, ready_timeout=5))
+        self.assertEqual(result, 0)
+        command = run.call_args.kwargs["command"]
+        for spec in specs:
+            self.assertIn(spec, command)
+        self.assertNotIn("go", command)
+        self.assertEqual(managed.call_count, 1)
+        self.assertEqual(managed.call_args.args[0], "vite")
+        self.assertEqual(json.loads((run_dir / "evidence.json").read_text(encoding="utf-8"))["scope"], "presentation_only_no_backend_acceptance")
 
     def test_web_ui_allows_reviewed_account_settings_presentation_spec(self) -> None:
         run_dir = self.root / "settings-ui"

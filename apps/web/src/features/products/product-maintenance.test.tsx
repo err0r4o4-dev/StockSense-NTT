@@ -14,7 +14,7 @@ function mount(canWrite = true, conflict = false, pending?: Promise<Response>) {
   const saved = vi.fn();
   const fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === "PATCH" && pending) return pending;
-    return new Response(JSON.stringify(init?.method === "PATCH" ? conflict ? { error: { code: "conflict", message: "Product details changed. Reload the latest product details before saving again." } } : { ...original, sku: "NEW", name: "Fresh apples", safety_stock_milli: 2500 } : original), { status: init?.method === "PATCH" && conflict ? 409 : 200, headers: { "Content-Type": "application/json" } });
+    return new Response(JSON.stringify(init?.method === "PATCH" ? conflict ? { error: { code: "conflict", message: "Product details changed. Reload the latest product details before saving again." } } : { ...original, sku: "NEW", name: "Fresh apples", safety_stock_milli: 2500 } : { ...original, organization_id: new Headers(init?.headers).get("X-Organization-ID") }), { status: init?.method === "PATCH" && conflict ? 409 : 200, headers: { "Content-Type": "application/json" } });
   });
   vi.stubGlobal("fetch", fetch);
   const component = (organizationId: string) => <QueryClientProvider client={client}><ProductMaintenance key={organizationId} organizationId={organizationId} productID={original.id} canWrite={canWrite} onSaved={saved} /></QueryClientProvider>;

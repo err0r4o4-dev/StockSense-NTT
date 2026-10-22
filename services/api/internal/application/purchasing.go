@@ -32,6 +32,9 @@ func (session *session) pricePurchaseOrder(input purchaseOrderInput) (pricedPurc
 	if err := session.location(input.Location); err != nil {
 		return order, err
 	}
+	if err := session.activeSupplierReference(input.Supplier); err != nil {
+		return order, err
+	}
 	if err := validateItems(input.Items); err != nil {
 		return order, err
 	}
@@ -44,6 +47,9 @@ func (session *session) pricePurchaseOrder(input purchaseOrderInput) (pricedPurc
 	}
 	order.costs = make([]int64, len(input.Items))
 	for index, line := range input.Items {
+		if err := metadataActiveProduct(session, line.Product); err != nil {
+			return order, err
+		}
 		var moq, pack int64
 		err = session.tx.QueryRow(session.ctx, "SELECT unit_cost_minor,moq_milli,pack_milli FROM supplier_products WHERE organization_id=$1 AND supplier_id=$2 AND product_id=$3", session.org, input.Supplier, line.Product).Scan(&order.costs[index], &moq, &pack)
 		if err != nil {

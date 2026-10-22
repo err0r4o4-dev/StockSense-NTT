@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Component, type ReactNode } from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,11 +21,17 @@ function OrganizationSwitch() {
   return <button onClick={() => setOrganizationId(orgB)}>Switch organization</button>;
 }
 
+class MetadataBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() { return this.state.failed ? <p>Metadata rendering crashed</p> : this.props.children; }
+}
+
 function renderMetadata(role = "organization_admin", switchable = false) {
   sessionStorage.setItem("stocksense.organizationId", orgA);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } });
   client.setQueryData(["organizations"], { items: [{ id: orgA, name: "One", role }, { id: orgB, name: "Two", role }] });
-  render(<QueryClientProvider client={client}><OrganizationContext>{switchable && <OrganizationSwitch />}<ProductMetadata /></OrganizationContext></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><OrganizationContext>{switchable && <OrganizationSwitch />}<MetadataBoundary><ProductMetadata /></MetadataBoundary></OrganizationContext></QueryClientProvider>);
   return client;
 }
 
@@ -33,24 +40,26 @@ async function selectApples() {
   await userEvent.selectOptions(screen.getByLabelText("Product"), productA);
 }
 
-function installApi({ failProducts = false, barcodeItems = [{ id: "barcode-1", product_id: productA, barcode: "001234" }], pendingBarcode, pendingCategory }: { failProducts?: boolean; barcodeItems?: Array<{ id: string; product_id: string; barcode: string }>; pendingBarcode?: Promise<Response>; pendingCategory?: Promise<Response> } = {}) {
+function installApi({ failProducts = false, barcodeItems = [{ id: "40000000-0000-4000-8000-000000000001", product_id: productA, barcode: "001234" }], pendingBarcode, pendingCategory }: { failProducts?: boolean; barcodeItems?: Array<{ id: string; product_id: string; barcode: string }>; pendingBarcode?: Promise<Response>; pendingCategory?: Promise<Response> } = {}) {
   const fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
-    if (url.endsWith(`/products/${productA}`)) return response({ id: productA, sku: "A-1", name: "Apples", unit: "each", safety_stock_milli: 0, category_id: category });
-    if (url.endsWith(`/products/${productB}`)) return response({ id: productB, sku: "B-1", name: "Beans", unit: "can", safety_stock_milli: 0, category_id: null });
-    if (url.includes("/products?") || url.endsWith("/products")) return failProducts ? response({ error: { message: "Catalog offline" } }, 500) : response({ items: [{ id: productA, sku: "A-1", name: "Apples", unit: "each", category_id: category }, { id: productB, sku: "B-1", name: "Beans", unit: "can", category_id: null }] });
+    if (url.endsWith(`/products/${productA}`)) return response({ id: productA, organization_id: new Headers(init?.headers).get("X-Organization-ID"), created_at: "2026-10-22T08:00:00Z", sku: "A-1", name: "Apples", unit: "each", safety_stock_milli: 0, category_id: category });
+    if (url.endsWith(`/products/${productB}`)) return response({ id: productB, organization_id: new Headers(init?.headers).get("X-Organization-ID"), created_at: "2026-10-22T08:00:00Z", sku: "B-1", name: "Beans", unit: "can", safety_stock_milli: 0, category_id: null });
+    if (url.includes("/products?") || url.endsWith("/products")) return failProducts ? response({ error: { message: "Catalog offline" } }, 500) : response({ items: [{ id: productA, organization_id: new Headers(init?.headers).get("X-Organization-ID"), created_at: "2026-10-22T08:00:00Z", sku: "A-1", name: "Apples", unit: "each", safety_stock_milli: 0, category_id: category }, { id: productB, organization_id: new Headers(init?.headers).get("X-Organization-ID"), created_at: "2026-10-22T08:00:00Z", sku: "B-1", name: "Beans", unit: "can", safety_stock_milli: 0, category_id: null }] });
     if (url.includes("/product-categories") && init?.method === "POST" && pendingCategory) return pendingCategory;
-    if (url.includes("/product-categories")) return response({ items: [{ id: category, name: "Pantry" }] });
+    if (url.includes("/product-categories") && (init?.method === "POST" || init?.method === "PATCH")) return response({ id: category, organization_id: new Headers(init.headers).get("X-Organization-ID"), created_at: "2026-10-22T08:00:00Z", updated_at: "2026-10-22T08:00:00Z", ...JSON.parse(String(init.body)) });
+    if (url.includes("/product-categories")) return response({ items: [{ id: category, organization_id: new Headers(init?.headers).get("X-Organization-ID"), name: "Pantry", created_at: "2026-10-22T08:00:00Z", updated_at: "2026-10-22T08:00:00Z" }] });
     if (url.includes("/product-barcodes") && init?.method === "POST" && pendingBarcode) return pendingBarcode;
+    if (url.includes("/product-barcodes") && init?.method === "POST") return response({ id: "40000000-0000-4000-8000-000000000001", organization_id: new Headers(init.headers).get("X-Organization-ID"), created_at: "2026-10-22T08:00:00Z", ...JSON.parse(String(init.body)) });
     if (url.includes("/product-barcodes")) {
       const query = new URL(url, "http://localhost").searchParams;
       const offset = Number(query.get("offset") ?? 0);
       const limit = Number(query.get("limit") ?? 100);
-      return response({ items: barcodeItems.filter((item) => item.product_id === query.get("product_id")).slice(offset, offset + limit) });
+      return response({ items: barcodeItems.filter((item) => item.product_id === query.get("product_id")).slice(offset, offset + limit).map((item) => ({ ...item, organization_id: new Headers(init?.headers).get("X-Organization-ID"), created_at: "2026-10-22T08:00:00Z" })) });
     }
-    if (url.includes("/product-units") && init?.method === "POST") return response({ id: "unit-fixture", ...JSON.parse(String(init.body)) });
-    if (url.includes("/product-units")) return response({ items: url.includes(productA) ? [{ id: "unit-1", product_id: productA, name: "carton", conversion_milli: 12000 }] : [] });
-    if (url.includes("/metadata")) return response({ id: productA, category_id: null });
+    if (url.includes("/product-units") && init?.method === "POST") return response({ id: "50000000-0000-4000-8000-000000000001", organization_id: new Headers(init.headers).get("X-Organization-ID"), created_at: "2026-10-22T08:00:00Z", ...JSON.parse(String(init.body)) });
+    if (url.includes("/product-units")) return response({ items: url.includes(productA) ? [{ id: "50000000-0000-4000-8000-000000000001", organization_id: new Headers(init?.headers).get("X-Organization-ID"), product_id: productA, name: "carton", conversion_milli: 12000, created_at: "2026-10-22T08:00:00Z" }] : [] });
+    if (url.includes("/metadata")) return response({ id: productA, organization_id: new Headers(init?.headers).get("X-Organization-ID"), created_at: "2026-10-22T08:00:00Z", sku: "A-1", name: "Apples", unit: "each", safety_stock_milli: 0, ...JSON.parse(String(init?.body)) });
     if (init?.method === "POST") return response({ id: "created" });
     return response({ items: [] });
   });
@@ -62,6 +71,38 @@ beforeEach(() => sessionStorage.clear());
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("ProductMetadata", () => {
+  it.each([
+    ["products", { items: null }], ["product-categories", { items: null }],
+    ["product-barcodes", { items: null }], ["product-units", { items: null }],
+    ["products", {}], ["product-categories", { items: "invalid" }],
+    ["products", { items: [{ id: productA, name: { private: "bad name" } }] }],
+    ["product-barcodes", { items: [null] }],
+    ["product-units", { items: [{ id: "unit-1", name: "carton", conversion_milli: 1.5 }] }],
+    ["products", { items: Array.from({ length: 22 }, (_, index) => ({ id: String(index), name: "Oversized" })) }],
+  ])('contains malformed %s lists (%j) and recovers with explicit retry', async (resource, invalidBody) => {
+    const original = installApi();
+    let invalid = true;
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input), "http://localhost");
+      if (url.pathname === `/api/v1/${resource}` && init?.method === "GET" && invalid) return response({ ...invalidBody, diagnostic: "Private response diagnostic" });
+      return original(input, init);
+    }));
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    renderMetadata("viewer");
+    if (resource === "product-barcodes" || resource === "product-units") await selectApples();
+    const noun = { products: "products", "product-categories": "categories", "product-barcodes": "barcodes", "product-units": "units" }[resource];
+    await screen.findByRole("button", { name: `Retry ${noun}` });
+    expect(screen.queryByText("Metadata rendering crashed")).not.toBeInTheDocument();
+    expect(screen.queryByText("Private response diagnostic")).not.toBeInTheDocument();
+    expect(consoleError).not.toHaveBeenCalled();
+    invalid = false;
+    fireEvent.click(screen.getByRole("button", { name: `Retry ${noun}` }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: `Retry ${noun}` })).not.toBeInTheDocument());
+    if (resource === "products") expect(screen.getByRole("option", { name: /Apples/ })).toBeInTheDocument();
+    if (resource === "product-categories") expect(screen.getByText("Pantry")).toBeVisible();
+    if (resource === "product-barcodes") expect(screen.getByText("001234")).toBeVisible();
+    if (resource === "product-units") expect(screen.getByText(/carton: 12,000/)).toBeVisible();
+  });
   it("uses the documented server search parameter", async () => {
     const fetch = installApi();
     renderMetadata();
@@ -199,7 +240,7 @@ describe("ProductMetadata", () => {
   });
 
   it("keeps the 21st barcode behind an honest next-page control", async () => {
-    const barcodeItems = Array.from({ length: 21 }, (_, index) => ({ id: `barcode-${index}`, product_id: productA, barcode: String(index).padStart(4, "0") }));
+    const barcodeItems = Array.from({ length: 21 }, (_, index) => ({ id: `40000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`, product_id: productA, barcode: String(index).padStart(4, "0") }));
     const fetch = installApi({ barcodeItems });
     renderMetadata();
     await selectApples();
@@ -214,6 +255,41 @@ describe("ProductMetadata", () => {
     expect(await screen.findByText("0019")).toBeVisible();
   });
 
+  it("preserves the original barcode attempt when returning to the first metadata page", async () => {
+    const barcodeItems = Array.from({ length: 21 }, (_, index) => ({ id: `40000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`, product_id: productA, barcode: String(index).padStart(4, "0") }));
+    const original = installApi({ barcodeItems });
+    const writes: RequestInit[] = [];
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes("/product-barcodes") && init?.method === "POST") {
+        writes.push(init);
+        if (writes.length === 1) return response({ error: { message: "Uncertain response" } }, 503);
+      }
+      return original(input, init);
+    }));
+    renderMetadata();
+    await selectApples();
+    fireEvent.change(await screen.findByLabelText("Barcode"), { target: { value: "000456" } });
+    fireEvent.change(screen.getByLabelText("Unit name"), { target: { value: "unsaved carton" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add barcode" }));
+    await screen.findByRole("button", { name: "Retry same barcode creation" });
+    fireEvent.click(screen.getByRole("button", { name: "More barcodes" }));
+    await screen.findByText("0020");
+    fireEvent.click(screen.getByRole("button", { name: "First page barcodes" }));
+    await screen.findByText("0019");
+    expect(screen.getByLabelText("Product")).toHaveValue(productA);
+    expect(screen.getByLabelText("Barcode")).toHaveValue("000456");
+    expect(screen.getByLabelText("Unit name")).toHaveValue("unsaved carton");
+    fireEvent.click(screen.getByRole("button", { name: "Retry same barcode creation" }));
+    await waitFor(() => expect(screen.getByLabelText("Barcode")).toHaveValue(""));
+    expect(writes).toHaveLength(2);
+    expect(writes.map((write) => JSON.parse(String(write.body)))).toEqual([
+      { product_id: productA, barcode: "000456" }, { product_id: productA, barcode: "000456" },
+    ]);
+    const originalKey = new Headers(writes[0].headers).get("Idempotency-Key");
+    expect(originalKey).toMatch(/^[0-9a-f-]{36}$/);
+    expect(new Headers(writes[1].headers).get("Idempotency-Key")).toBe(originalKey);
+  });
+
   it("locks category drafts and actions while a category is being saved", async () => {
     let finish: (value: Response) => void = () => undefined;
     const pendingCategory = new Promise<Response>((resolve) => { finish = resolve; });
@@ -226,7 +302,7 @@ describe("ProductMetadata", () => {
     expect(screen.getByRole("button", { name: "Add category" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Rename category" })).toBeDisabled();
     expect(fetcher.mock.calls.filter(([, request]) => request?.method === "POST")).toHaveLength(1);
-    finish(new Response(JSON.stringify({ id: "saved-category", name: "Frozen" }), { status: 200 }));
+    finish(new Response(JSON.stringify({ id: category, organization_id: orgA, name: "Frozen", created_at: "2026-10-22T08:00:00Z", updated_at: "2026-10-22T08:00:00Z" }), { status: 200 }));
     expect(await screen.findByText("Saved. The server returned the persisted metadata.")).toBeVisible();
     expect(screen.getByLabelText("New category")).toBeEnabled();
   });
@@ -257,7 +333,7 @@ describe("ProductMetadata", () => {
     await selectApples();
     if (dirty) await userEvent.selectOptions(screen.getByLabelText("Category"), "");
     const latestCategory = "40000000-0000-4000-8000-000000000001";
-    client.setQueryData(["products", orgA, "metadata", "", 0], { items: [{ id: productA, name: "Apples", category_id: latestCategory }] });
+    client.setQueryData(["products", orgA, "metadata", "", 0], { items: [{ id: productA, organization_id: orgA, created_at: "2026-10-22T08:00:00Z", sku: "A-1", name: "Apples", unit: "each", safety_stock_milli: 0, category_id: latestCategory }] });
     expect(await screen.findByRole("alert")).toHaveTextContent("The saved category changed.");
     expect(screen.getByRole("button", { name: "Save category" })).toBeDisabled();
     expect(fetcher.mock.calls.some(([, request]) => request?.method === "PATCH")).toBe(false);

@@ -35,7 +35,7 @@ func (api *API) catalogMetadataRoutes(router chi.Router) {
 	})
 	api.route(router, "PATCH", "/products/{id}/metadata", "catalog", func(session *session, request *http.Request, data []byte) (any, error) {
 		product := chi.URLParam(request, "id")
-		if err := ids(product); err != nil {
+		if err := metadataActiveProduct(session, product); err != nil {
 			return nil, err
 		}
 		var input struct {
@@ -81,7 +81,7 @@ func (api *API) catalogMetadataRoutes(router chi.Router) {
 		if utf8.RuneCountInString(input.Barcode) < 1 || utf8.RuneCountInString(input.Barcode) > 128 || strings.IndexFunc(input.Barcode, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
 			return nil, invalid("barcode must contain 1 to 128 characters without whitespace or control characters.")
 		}
-		if err := metadataProduct(session, input.Product); err != nil {
+		if err := metadataActiveProduct(session, input.Product); err != nil {
 			return nil, err
 		}
 		return session.object("INSERT INTO product_barcodes(organization_id,product_id,barcode) VALUES($1,$2,$3) RETURNING *", session.org, input.Product, input.Barcode)
@@ -110,7 +110,7 @@ func (api *API) catalogMetadataRoutes(router chi.Router) {
 		if input.Conversion < 1 || input.Conversion > 1000000000000 {
 			return nil, invalid("conversion_milli must be an integer between 1 and 1000000000000.")
 		}
-		if err := metadataProduct(session, input.Product); err != nil {
+		if err := metadataActiveProduct(session, input.Product); err != nil {
 			return nil, err
 		}
 		return session.object("INSERT INTO product_units(organization_id,product_id,name,conversion_milli) VALUES($1,$2,$3,$4) RETURNING *", session.org, input.Product, input.Name, input.Conversion)
@@ -137,6 +137,17 @@ func metadataProduct(session *session, product string) error {
 	}
 	var id string
 	return session.tx.QueryRow(session.ctx, "SELECT id FROM products WHERE organization_id=$1 AND id=$2 FOR KEY SHARE", session.org, product).Scan(&id)
+}
+
+func metadataActiveProduct(session *session, product string) error {
+	if err := ids(product); err != nil {
+		return err
+	}
+	var id string
+	if err := session.tx.QueryRow(session.ctx, "SELECT id FROM products WHERE organization_id=$1 AND id=$2 AND archived_at IS NULL FOR UPDATE", session.org, product).Scan(&id); err != nil {
+		return err
+	}
+	return nil
 }
 
 func metadataProductFilter(session *session, request *http.Request) (any, error) {

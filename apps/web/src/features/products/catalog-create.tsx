@@ -54,6 +54,12 @@ function CreationAccess({ organizationId }: { organizationId: string }) {
     return Boolean(organizationId && !client.getQueryData(denialKey) && current?.status === "success" && current.fetchStatus === "idle" && catalogAccess(current.data, organizationId));
   };
   const onDenied = () => { client.setQueryData(denialKey, true); void client.invalidateQueries({ queryKey: ["organizations"] }); };
+  const refreshAccess = async () => {
+    try {
+      const fresh = await client.fetchQuery({ queryKey: ["organizations"], queryFn: () => list("/organizations", ""), staleTime: 0, retry: false });
+      if (catalogAccess(fresh, organizationId)) client.setQueryData(denialKey, false);
+    } catch { /* A failed or untrusted read must not release the denial quarantine. */ }
+  };
   if (organizationId && !denial.data && organizations.isSuccess && organizations.fetchStatus === "idle" && catalogAccess(organizations.data, organizationId)) {
     return <div className="two-col"><CreationForm organizationId={organizationId} noun="product" canSubmit={canSubmit} onDenied={onDenied} /><CreationForm organizationId={organizationId} noun="supplier" canSubmit={canSubmit} onDenied={onDenied} /></div>;
   }
@@ -61,7 +67,7 @@ function CreationAccess({ organizationId }: { organizationId: string }) {
     <p role={organizations.isFetching ? "status" : undefined}>{organizations.isFetching ? tr("Checking catalog permissions…") : tr("Current catalog permission is required to create products and suppliers.")}</p>
     {organizations.isError && <p role="alert"><Text value="Unable to verify catalog permissions." /></p>}
     {denial.data && <p role="alert"><Text value="The server denied catalog creation. Refresh access before retrying." /></p>}
-    <button type="button" disabled={organizations.isFetching} onClick={() => { client.setQueryData(denialKey, false); void client.invalidateQueries({ queryKey: ["organizations"] }); }}><Text value="Refresh catalog creation access" /></button>
+    <button type="button" disabled={organizations.isFetching} onClick={() => void refreshAccess()}><Text value="Refresh catalog creation access" /></button>
   </section>;
 }
 
@@ -92,7 +98,7 @@ function CreationForm({ organizationId, noun, canSubmit, onDenied }: { organizat
     },
     onSuccess: (_saved, current) => {
       inFlight.current = false;
-      if (mounted.current) { clear(current); form.reset(blank); } else retain(current);
+      if (mounted.current && canSubmit()) { clear(current); form.reset(blank); } else retain(current);
       void client.invalidateQueries({ queryKey: [definition.resource, organizationId] });
     },
     onError: (error, current) => {

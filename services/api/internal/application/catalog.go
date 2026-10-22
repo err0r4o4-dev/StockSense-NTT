@@ -186,9 +186,7 @@ func (api *API) catalogRoutes(router chi.Router) {
 		return session.object("INSERT INTO locations(organization_id,branch_id,name,kind) VALUES($1,$2,$3,$4) RETURNING *", session.org, input.BranchID, input.Name, input.Kind)
 	})
 	api.route(router, "GET", "/products", "read", func(session *session, request *http.Request, _ []byte) (any, error) {
-		limit, offset := bounds(request)
-		search := request.URL.Query().Get("search")
-		return session.list("SELECT * FROM products WHERE organization_id=$1 AND (name ILIKE '%'||$2||'%' OR sku ILIKE '%'||$2||'%') ORDER BY sku,id LIMIT $3 OFFSET $4", session.org, search, limit, offset)
+		return session.productDirectory(request)
 	})
 	api.route(router, "POST", "/products", "catalog", func(session *session, _ *http.Request, data []byte) (any, error) {
 		var input struct {
@@ -218,9 +216,14 @@ func (api *API) catalogRoutes(router chi.Router) {
 	api.route(router, "PATCH", "/products/{id}", "catalog", func(session *session, request *http.Request, data []byte) (any, error) {
 		return session.updateProduct(chi.URLParam(request, "id"), data)
 	})
+	api.route(router, "POST", "/products/{id}/archive", "catalog", func(session *session, request *http.Request, data []byte) (any, error) {
+		return session.transitionCatalog("products", chi.URLParam(request, "id"), true, data)
+	})
+	api.route(router, "POST", "/products/{id}/restore", "catalog", func(session *session, request *http.Request, data []byte) (any, error) {
+		return session.transitionCatalog("products", chi.URLParam(request, "id"), false, data)
+	})
 	api.route(router, "GET", "/suppliers", "read", func(session *session, request *http.Request, _ []byte) (any, error) {
-		limit, offset := bounds(request)
-		return session.list("SELECT * FROM suppliers WHERE organization_id=$1 ORDER BY name,id LIMIT $2 OFFSET $3", session.org, limit, offset)
+		return session.supplierDirectory(request)
 	})
 	api.route(router, "POST", "/suppliers", "catalog", func(session *session, _ *http.Request, data []byte) (any, error) {
 		var input struct {
@@ -244,6 +247,12 @@ func (api *API) catalogRoutes(router chi.Router) {
 	})
 	api.route(router, "PATCH", "/suppliers/{id}", "catalog", func(session *session, request *http.Request, data []byte) (any, error) {
 		return session.updateSupplier(chi.URLParam(request, "id"), data)
+	})
+	api.route(router, "POST", "/suppliers/{id}/archive", "catalog", func(session *session, request *http.Request, data []byte) (any, error) {
+		return session.transitionCatalog("suppliers", chi.URLParam(request, "id"), true, data)
+	})
+	api.route(router, "POST", "/suppliers/{id}/restore", "catalog", func(session *session, request *http.Request, data []byte) (any, error) {
+		return session.transitionCatalog("suppliers", chi.URLParam(request, "id"), false, data)
 	})
 	api.route(router, "GET", "/supplier-products", "read", func(session *session, request *http.Request, _ []byte) (any, error) {
 		return session.supplierCatalog(request)

@@ -24,14 +24,15 @@ function SwitchOrganization() {
 
 function mount({ role = "organization_admin", write = async () => failure(503) }: { role?: string; write?: (options?: RequestInit) => Promise<Response> } = {}) {
   sessionStorage.setItem("stocksense.organizationId", organization);
-  const memberships = { items: [{ id: organization, role }, { id: otherOrganization, role }] };
+  let memberships: unknown = { items: [{ id: organization, role }, { id: otherOrganization, role }] };
+  let membershipStatus = 200;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } });
   client.setQueryData(["organizations"], memberships);
-  const fetcher = vi.fn<typeof fetch>(async (input, options) => options?.method === "POST" ? write(options) : json(String(input).endsWith("/organizations") ? memberships : { items: [] }));
+  const fetcher = vi.fn<typeof fetch>(async (input, options) => options?.method === "POST" ? write(options) : String(input).endsWith("/organizations") ? json(memberships, membershipStatus) : json({ items: [] }));
   vi.stubGlobal("fetch", fetcher);
   const tree = () => <I18nProvider initialLocale="en"><QueryClientProvider client={client}><MemoryRouter><OrganizationContext><LanguageSelect /><SwitchOrganization /><Catalog /></OrganizationContext></MemoryRouter></QueryClientProvider></I18nProvider>;
   const view = render(tree());
-  return { fetcher, client, view, tree };
+  return { fetcher, client, view, tree, setMembershipResponse: (value: unknown, status = 200) => { memberships = value; membershipStatus = status; } };
 }
 
 const writes = (fetcher: ReturnType<typeof mount>["fetcher"]) => fetcher.mock.calls.filter(([, options]) => options?.method === "POST");
@@ -217,3 +218,55 @@ it("requires idle current permission reads before retry and preserves its attemp
   await waitFor(() => expect(writes(fetcher)).toHaveLength(2));
   expect(new Headers(writes(fetcher)[1][1]?.headers).get("Idempotency-Key")).toBe(new Headers(writes(fetcher)[0][1]?.headers).get("Idempotency-Key"));
 });
+
+for (const noun of ["product", "supplier"] as const) {
+  it.each([
+    { items: [] },
+    { items: [{ id: organization, role: "viewer" }] },
+    { items: [{ id: organization, role: "organization_admin" }, { id: organization, role: "viewer" }] },
+  ])(`retains original ${noun} creation if current authority changes before success notification (%j)`, async (snapshot) => {
+    let count = 0;
+    const result = mount({ write: async () => {
+      if (++count === 1) client.setQueryData(["organizations"], snapshot);
+      return json(noun === "product" ? product : supplier);
+    } });
+    const client = result.client;
+    fill(noun); submit(noun);
+    await screen.findByText("Current catalog permission is required to create products and suppliers.");
+    await act(async () => { client.setQueryData(["organizations"], { items: [{ id: organization, role: "organization_admin" }] }); });
+    await screen.findByRole("heading", { name: `Create ${noun}` });
+    fireEvent.click(await formFor(noun).findByRole("button", { name: "Retry same creation" }));
+    await formFor(noun).findByText("Creation confirmed by the server.");
+    expect(writes(result.fetcher)).toHaveLength(2);
+    expect(writes(result.fetcher)[1][1]?.body).toBe(writes(result.fetcher)[0][1]?.body);
+    expect(new Headers(writes(result.fetcher)[1][1]?.headers).get("Idempotency-Key")).toBe(new Headers(writes(result.fetcher)[0][1]?.headers).get("Idempotency-Key"));
+  });
+
+  it.each([
+    [{ error: { code: "request_failed" } }, 503],
+    [{ items: [{ id: organization, role: "organization_admin" }, { id: organization, role: "viewer" }] }, 200],
+    [{ items: [{ id: organization, role: "viewer" }] }, 200],
+  ] as const)(`keeps ${noun} creation denial through unsuccessful fresh access and later cache update (%j, %s)`, async (response, status) => {
+    let count = 0;
+    const { client, fetcher, setMembershipResponse } = mount({ write: async () => ++count === 1 ? failure(403, "forbidden") : json(noun === "product" ? product : supplier) });
+    fill(noun); submit(noun);
+    await screen.findByText("The server denied catalog creation. Refresh access before retrying.");
+    setMembershipResponse(response, status);
+    fireEvent.click(screen.getByRole("button", { name: "Refresh catalog creation access" }));
+    await waitFor(() => {
+      const state = client.getQueryState(["organizations"]);
+      expect(state?.fetchStatus).toBe("idle");
+      if (status === 503) expect(state?.status).toBe("error"); else expect(state?.data).toEqual(response);
+    });
+    await act(async () => { client.setQueryData(["organizations"], { items: [{ id: organization, role: "organization_admin" }] }); });
+    expect(await screen.findByText("The server denied catalog creation. Refresh access before retrying.")).toBeVisible();
+    expect(screen.queryByRole("heading", { name: `Create ${noun}` })).not.toBeInTheDocument();
+    setMembershipResponse({ items: [{ id: organization, role: "organization_admin" }] });
+    fireEvent.click(screen.getByRole("button", { name: "Refresh catalog creation access" }));
+    await screen.findByRole("heading", { name: `Create ${noun}` });
+    fireEvent.click(await formFor(noun).findByRole("button", { name: "Retry same creation" }));
+    await formFor(noun).findByText("Creation confirmed by the server.");
+    expect(writes(fetcher)).toHaveLength(2);
+    expect(new Headers(writes(fetcher)[1][1]?.headers).get("Idempotency-Key")).toBe(new Headers(writes(fetcher)[0][1]?.headers).get("Idempotency-Key"));
+  });
+}

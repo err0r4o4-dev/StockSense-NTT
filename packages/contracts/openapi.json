@@ -121,6 +121,16 @@
         }
       }
     },
+    "/api/v1/products/{id}/archive": {
+      "post": {
+        "$ref": "#/components/x-mutation/ArchiveProduct"
+      }
+    },
+    "/api/v1/products/{id}/restore": {
+      "post": {
+        "$ref": "#/components/x-mutation/RestoreProduct"
+      }
+    },
     "/api/v1/suppliers": {
       "get": {
         "$ref": "#/components/x-list/Suppliers"
@@ -154,6 +164,16 @@
           "409": { "$ref": "#/components/responses/Error" },
           "422": { "$ref": "#/components/responses/Error" }
         }
+      }
+    },
+    "/api/v1/suppliers/{id}/archive": {
+      "post": {
+        "$ref": "#/components/x-mutation/ArchiveSupplier"
+      }
+    },
+    "/api/v1/suppliers/{id}/restore": {
+      "post": {
+        "$ref": "#/components/x-mutation/RestoreSupplier"
       }
     },
     "/api/v1/supplier-products": {
@@ -1263,7 +1283,9 @@
           "sku",
           "name",
           "unit",
-          "safety_stock_milli"
+          "safety_stock_milli",
+          "archived_at",
+          "lifecycle_version"
         ],
         "properties": {
           "id": {
@@ -1283,6 +1305,15 @@
           },
           "safety_stock_milli": {
             "$ref": "#/components/schemas/Milli"
+          },
+          "archived_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "nullable": true
+          },
+          "lifecycle_version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
           }
         }
       },
@@ -1313,7 +1344,9 @@
           "id",
           "organization_id",
           "name",
-          "lead_time_days"
+          "lead_time_days",
+          "archived_at",
+          "lifecycle_version"
         ],
         "properties": {
           "id": {
@@ -1327,6 +1360,15 @@
           },
           "lead_time_days": {
             "type": "integer"
+          },
+          "archived_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "nullable": true
+          },
+          "lifecycle_version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
           }
         }
       },
@@ -2791,10 +2833,161 @@
         "$ref": "#/components/x-list/Branches"
       },
       "Products": {
-        "$ref": "#/components/x-list/Branches"
+        "operationId": "listProducts",
+        "description": "Organization-wide read permission, including branch-restricted readers. Results are scoped to the selected organization and ordered by sku, then id. Category and search filters apply before limit/offset. Valid foreign or nonexistent category UUIDs return an empty list. Duplicate, empty or invalid category_id and malformed query encoding return 422. No total or next_offset is returned; concurrent changes may shift pages.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Organization"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Existing case-insensitive SKU/name ILIKE substring search. Percent and underscore retain PostgreSQL wildcard semantics; backslash retains pattern escaping. Omitted/empty search matches all authorized products."
+          },
+          {
+            "name": "category_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "none"
+                  ]
+                }
+              ]
+            },
+            "description": "Omitted returns all authorized products. A UUID selects an existing product category; none selects products with no category. Supply at most one nonempty value. Foreign and nonexistent UUIDs both return an empty list."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["active", "archived", "all"],
+              "default": "active"
+            },
+            "description": "Filters records before search/category predicates and pagination. Omitted defaults to active; archived records remain readable by explicit archived/all selection and detail routes."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful list response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Product"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
       },
       "Suppliers": {
-        "$ref": "#/components/x-list/Branches"
+        "operationId": "listSuppliers",
+        "description": "Organization-wide read permission, including branch-restricted readers. Results are scoped to the selected organization and ordered by name, then id. Optional search filters before limit/offset; changes may shift pages. A duplicate search parameter or invalid UTF-8/null characters return 422. No total or next_offset is returned.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Organization"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "description": "Optional literal case-insensitive substring of the supplier name using database lowercase rules. Leading/trailing Unicode whitespace is ignored. Percent, underscore and backslash are ordinary characters; omitted/empty/whitespace-only search returns all authorized suppliers. Maximum 200 Unicode characters after trimming."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["active", "archived", "all"],
+              "default": "active"
+            },
+            "description": "Filters records before search/category predicates and pagination. Omitted defaults to active; archived records remain readable by explicit archived/all selection and detail routes."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful list response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Supplier"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
       },
       "SupplierProducts": {
         "operationId": "listSupplierProducts",

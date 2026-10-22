@@ -54,6 +54,11 @@ func (api *API) transferRoutes(router chi.Router) {
 		if err := validateItems(input.Items); err != nil {
 			return nil, err
 		}
+		for _, line := range input.Items {
+			if err := metadataActiveProduct(session, line.Product); err != nil {
+				return nil, err
+			}
+		}
 		if input.ExpectedDate != nil {
 			date, err := time.Parse("2006-01-02", *input.ExpectedDate)
 			if err != nil || date.Before(time.Now().UTC().Truncate(24*time.Hour)) {

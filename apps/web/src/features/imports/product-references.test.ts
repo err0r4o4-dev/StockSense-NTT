@@ -17,7 +17,7 @@ it("loads all tenant-scoped pages and preserves exact SKU characters", async () 
   expect(lookup.get("00001")).toBe(other);
   expect(lookup.get("1")).toBeUndefined();
   expect(fetch.mock.calls).toHaveLength(2);
-  expect(fetch.mock.calls[1][0]).toBe("/api/v1/products?limit=500&offset=500");
+  expect(fetch.mock.calls[1][0]).toBe("/api/v1/products?limit=500&offset=500&status=all");
   expect((fetch.mock.calls[0][1]!.headers as Headers).get("X-Organization-ID")).toBe(organization);
   expect(fetch.mock.calls[0][1]!.signal).toBe(signal);
 });
@@ -95,7 +95,7 @@ it("accepts exactly 10000 references only after confirming the terminal page", a
   expect(index.size).toBe(10_000);
   expect(index.get("SKU-9999")).toBe(product);
   expect(fetch).toHaveBeenCalledTimes(21);
-  expect(fetch.mock.calls[20][0]).toBe("/api/v1/products?limit=500&offset=10000");
+  expect(fetch.mock.calls[20][0]).toBe("/api/v1/products?limit=500&offset=10000&status=all");
 });
 
 it("rejects a malformed late page instead of exposing the earlier valid references", async () => {

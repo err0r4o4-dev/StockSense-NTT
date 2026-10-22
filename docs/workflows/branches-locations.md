@@ -1,0 +1,17 @@
+# Branch and location directories
+
+Scope: complete read navigation and safe branch/location creation recovery on the existing `/locations` screen. Phase 2 remains IN_PROGRESS; P0 runtime acceptance remains open.
+
+The API already supports bounded limit/offset with stable name/UUID ordering. Branch rows contain only `id`, `name` and `code`; location rows include their organization, branch UUID, branch name and kind. Do not invent organization IDs for branch responses, join unbounded branch pages in the browser, or claim the displayed data grants authority. Go still applies membership, tenant and branch restrictions.
+
+Each directory requests 21 rows and displays 20, using the extra validated row only to enable the next page. Branch and location offsets are independent, reset on organization change, and stop at offset 100000. Refresh returns that directory to the first page. Do not fabricate totals. The list is live: authorized changes can shift subsequent pages. Empty later pages retain previous/first-page navigation. Reads carry the organization header and AbortSignal.
+
+Validate UUIDs, exact API display fields, unique rows and page bounds before rendering, including the lookahead and current shared cache. Location organization must match the selected organization. Unavailable/loading/paused/failed reads conceal stale rows. HTTP 401/403 denial persists for that tenant/resource across paging/cache replacement/remounts until a fresh explicit valid retry. Retry reads remain independent from mutation state. No organization selection means no directory request.
+
+Keep existing creation forms/controllers mounted during paging and read errors. The Create location branch chooser uses the existing opted-in validated paginated ReferenceSelect so branches beyond the old first-100 limit can be selected. It validates branch UUID/name/code and optional organization, preserves choice/location draft during continuations and retries the same read offset after a failed continuation. Directory keys remain separate from choice keys. Generic selectors and other forms keep their existing configuration.
+
+Branch and location creation uses a tenant-scoped immutable attempt. The first submitted body, actor subject and idempotency key remain fixed while the outcome is uncertain, including remounts and tenant round trips. Rapid submits are serialized. A 401/403 retains the attempt and quarantines creation until an explicit successful authority refresh; a 5xx, timeout or malformed persisted response remains retryable with the same key. A definitive 409 conflict or 422 validation error releases the attempt so the draft can be corrected with a new key. Current administrator and branch authority are checked before send and before accepting a response. Permission refresh reads `/me` directly and does not put a transient refresh error into the shared `SessionGate` identity query.
+
+This slice does not add edit/archive or new branch/location filters. The browser recovery state does not grant authority; the submitted branch UUID and every mutation are still reauthorized server-side.
+
+Acceptance requires focused rendered navigation/recovery/cancellation/tenant/locale/draft regressions, full web suite, typecheck/lint/build, contract drift and production bundle checks. Signed-session, actual branch-restricted API/PostgreSQL/RLS and browser acceptance remain blocked until approved execution and isolated identities/runtime are available; jsdom does not establish them.

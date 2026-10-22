@@ -6,16 +6,184 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 
 ## Open delivery work
 
+### Session B — reproducible native SQL verifier
+- [x] Promote the owned native PostgreSQL adapter into repository tooling; verify environment/credential isolation, ownership checks and failure cleanup with 10 Python regressions.
+- [x] Run the existing fresh/upgrade security and extracted supplier-search/product-category SQL checks on separate disposable clusters; 214/214 SQL checks passed and every cluster reported graceful stop/process closure. Evidence: docs/deployment/session-b-native-verifier-2026-10-22.md.
+- [?] Go API/migration-runner and signed-session acceptance remain blocked by Application Control/identity gates; SQL evidence does not resolve P0.
+
+### Session B — native isolated P0 SQL recheck
+- [x] Start and gracefully stop a new owned native PostgreSQL 16.15 cluster; separate loopback port/data directory/passwords and protected private ACLs. No Session A/shared runtime touched.
+- [x] Apply source SQL migrations 1–16 and runtime role provisioning; verify 42 SQL checks including direct restricted session/current role, startup guard privilege/escalation cases, receipt grants/RLS/FKs, append-only denial, rollback/ledger and forward grant repair/downgrade refusal. Evidence: docs/deployment/session-b-native-p0-sql-2026-10-22.md.
+- [?] Actual Go migration runner was blocked by Application Control on `migrate.exe`; no blocked retry or subsequent Go test execution. API startup/receiving/branch/tenant/idempotency/rollback, signed identities and coordinated shared runtime replacement remain unverified; P0 stays OPEN.
+
+### Session B — catalog submit event eligibility
+- [x] Reproduce and prevent ineligible category/barcode/unit/product/supplier edit submit events from becoming new commands after details recover during async validation; keep explicit original retries intact. Initial RED: 5 FAIL / 25 PASS.
+- [x] Verify related 132 / 7 files, full 1234 / 69 files, typecheck/lint/build, 18 contract/bundle checks, generated-contract drift and scoped source/diff review. Evidence: docs/deployment/session-b-catalog-submit-event-2026-10-22.md.
+- [?] Actual signed-session/restricted API/PostgreSQL lifecycle/idempotency acceptance remains blocked by isolated runtime/identity/Application Control gates.
+
+### Session B — archived supplier term commands
+- [x] Require validated live active supplier/product details before new terms replacement and queued HTTP; preserve historical terms and original uncertain body/key across archive/remount. Initial archive/detail regressions: 11 FAIL / 4 PASS.
+- [x] Verify 17 new regressions, related 119 / 7 files, full 1229 / 69 files, typecheck/lint/build, 18 contract/bundle checks, generated-contract drift and scoped source review. Evidence: docs/deployment/session-b-supplier-archived-terms-2026-10-22.md.
+- [?] Verify real terms replay/active denial/atomic audit/outbox using restricted isolated API/PostgreSQL and signed identities; P0 runtime/Application Control gates remain.
+
+### Session B — archived product metadata commands
+- [x] Guard new category/barcode/unit commands using validated live active detail at submit and queued-send boundaries; preserve historical reads, unsent drafts and original uncertain body/key reconciliation after archive/remount. Initial archive regressions: 13 FAIL / 2 PASS.
+- [x] Verify 15 archive regressions, related 130 / 5 files, full 1212 / 68 files, typecheck/lint/build, 18 contract/bundle checks, generated-contract drift and scoped source review. Evidence: docs/deployment/session-b-archived-metadata-recovery-2026-10-22.md.
+- [?] Accept actual metadata replay/denial and single audit/outbox transaction against restricted isolated API/PostgreSQL and designated identities; existing runtime/Application Control gates remain. P0 and Phase 3 remain open.
+
+### Session B — archived catalog edit reconciliation
+- [x] Preserve original same-key product/supplier edit reconciliation after a later archive, block new edits against live archived detail at submit/queued-send boundaries and prevent older replay responses from replacing newer lifecycle snapshots. Preserve read/role gates and session-memory remount recovery.
+- [x] Verify 10 new regressions, 1197 web tests / 67 files, typecheck/lint/build, 18 contract/bundle checks and contract drift; review source/diff and preserve prior evidence. Evidence: docs/deployment/session-b-archived-edit-recovery-2026-10-22.md.
+- [?] Verify real replay-after-archive, one audit/outbox event and unchanged stock/order snapshots against restricted isolated PostgreSQL and designated identities. Existing Docker Engine/Application Control/runtime gates remain; P0 and Phase 3 stay open.
+- [x] Apply the archive-aware start/reconciliation distinction to supplier-term and category/barcode/unit save controls; local checks are recorded above. Keep historical reads and original recovery attempts available; runtime acceptance remains blocked.
+
+### Session B — catalog archive/restore local verification
+- [x] Implement versioned archive/restore routes, status-filtered directories, active checks for catalog edits/new references, historical import indexing and immutable same-key recovery. Local checks cover response/cache validation, changed roles/actors, denial refresh and unreadable-directory late responses.
+- [x] Verify 1187 web tests / 66 files, 65 focused catalog/import tests, 18 contract/bundle checks, 50 Python verifier/environment tests, lint/typecheck/build, Go build/vet and 6 focused Go unit tests; 3 PostgreSQL cases SKIP. Evidence: docs/deployment/session-b-catalog-archive-restore-2026-10-22.md.
+- [?] Accept migration 16, lifecycle/RBAC/concurrency/replay, restricted-runtime receiving/branch denial and ledger/rollback on an isolated database with designated identities. Docker Engine pipe is absent; database URLs are unset; full uncached Go suite is blocked by Application Control on purchasing.test.exe. P0 and Phase 3 remain open.
+- [ ] Settle and verify existing-draft submit and later purchase/transfer transitions after catalog archive; current active guards cover purchase create/revise and transfer create, while existing submit/approval/release/dispatch paths retain their prior behavior. Preserve receiving and reservation release.
+
+### Session B — branch/location directory pagination
+- [x] Replace first-page-only branch/location summaries with independent bounded directories using existing GET contracts, validated display fields, explicit read recovery and tenant reset; preserve existing creation forms. Initial malformed-page RED: 28 failed / 0 passed (DataState crash).
+- [x] Verify 28 focused, full 1143 web tests, typecheck/lint/build, contract drift, 18 contract/bundle checks and diff review. Evidence: docs/deployment/session-b-branch-location-directory-2026-10-22.md.
+- [x] Complete the connected Create location branch selector beyond its old first-100 limit using existing validated pagination; preserve location draft/selected branch and submit UUID 101. Branch chooser RED: 3 failed; related 49 / 3 files, full final 1146 / 64 files, typecheck/lint/build/contracts PASS.
+- [x] Reproduce and repair branch/location creation retry after an ambiguous response; immutable tenant-scoped body/subject/key attempts, serialized submits, current authority checks and SessionGate-safe access refresh preserve the original request through remounts. Evidence: docs/deployment/session-b-branch-location-creation-2026-10-22.md.
+- [?] Accept real branch-restricted/signed-session reads and persistence after approved Go/browser execution, isolated database/identities and Docker Engine availability; P0 remains open.
+
+### Session B — supplier terms read/write handoff
+- [x] Guard current saved-page readiness at Edit, Submit, retry and late confirmation; preserve mounted hidden drafts, original body/key and explicit read recovery across denial/remounts. Initial RED: 8 failed / 15 passed; edited-snapshot concealment RED: 1 failed / 23 passed.
+- [x] Verify related 87 / 5 files, full 1115 / 62 files, typecheck/lint/build, 18 contract/bundle checks and scoped source review. Evidence: docs/deployment/session-b-terms-handoff-2026-10-22.md.
+- [?] Accept signed-session/restricted API/PostgreSQL receiving and terms replay only after approved Go/browser execution and designated identities are available; P0 runtime rollout remains unverified.
+
+### Session B — validated product choice aggregate recovery
+- [x] Complete opted-in Supplier Terms product choice aggregate validation before observer use, including null/empty/inconsistent pages/offsets, live selection and resource/tenant denial across remounts. Preserve 20/21-row navigation, numeric drafts and original terms body/key. Initial RED: 9 failed / 5 passed.
+- [x] Keep read retry usable while terms are pending/uncertain by locking write controls individually; actual user-click regression initially failed. Verify 17 product-choice cases, related 75 / 5 files, full 1106 / 62 files, typecheck/lint/build, 18 contract/bundle checks and scoped diff review. Evidence: docs/deployment/session-b-product-choice-aggregate-2026-10-22.md.
+- [?] Accept actual product choice/paging/denial and same-key terms resource/audit/outbox replay on signed sessions/restricted isolated API/PostgreSQL; existing Go/Python/browser application-control and identity gates remain. P0/Phase 3 stay open.
+
+### Session B — metadata pagination boundary
+- [x] Prevent product/category/barcode/unit navigation beyond the API offset bound (100000, above which Go resets to zero); preserve selections/drafts and offer first-page recovery. Boundary RED: 7 failed / 7, then PASS 7; actual barcode retry preserves body/key through return to page one.
+- [x] Verify full 1071 web tests / 60 files, typecheck/lint/build, 18 contract/bundle checks and local diff review. Evidence: docs/deployment/session-b-metadata-pagination-2026-10-22.md.
+- [?] Verify real signed-session/restricted API/PostgreSQL pagination and replay with approved execution/isolated identities; existing Go/Python/browser/P0 gates remain.
+
+### Session B — supplier choice read validation
+- [x] Validate supplier chooser HTTP/shared-cache tenant/UUID/name/lead-time/timestamp identities and distinct pages before selection while preserving search/pagination/drafts/retry. Scope is the supplier catalog consumer; generic ReferenceSelect consumers remain unchanged. Initial RED: 15 failed / 15.
+- [x] Verify focused/related 73 tests, full 1086 web tests / 61 files, typecheck/lint/build, 18 contract/bundle checks and diff review. Evidence: docs/deployment/session-b-supplier-choice-read-2026-10-22.md.
+- [?] Verify actual supplier choice/search/paging/tenant denial using signed sessions against restricted API/PostgreSQL; Go/Python/browser application-control and P0 runtime gates remain.
+
+### Session B — supplier terms shared-cache read validation
+- [x] Validate supplier terms pages again at the shared-cache boundary before rendering rows/edit controls; conceal malformed/foreign/duplicate cached pages while retaining existing retry, paging and mutation recovery. Initial RED: 3 failed / 3.
+- [x] Verify focused 21 terms-read tests, full 1089 web tests / 61 files, typecheck/lint/build, 18 contract/bundle checks and diff review. Evidence: docs/deployment/session-b-supplier-terms-cache-2026-10-22.md.
+- [?] Verify terms cache/read/retry and same-key mutation behavior against signed sessions/restricted API/PostgreSQL; current Go/Python/browser/P0 runtime gates remain.
+
+### Session B — supplier terms product-choice read validation
+- [x] Add opt-in full product-page validation to the Supplier Terms selector (tenant/UUID/persisted fields/unique IDs) and make malformed raw infinite-query cache safe before `getNextPageParam`; generic branch/location selectors retain existing contracts. Raw-cache RED exposed a real crash before the guard.
+- [x] Verify HTTP/cache product-choice regressions, related reference/supplier suites, full 1094 web tests / 62 files, typecheck/lint/build, 18 contract/bundle checks and diff review. Evidence: docs/deployment/session-b-supplier-product-choice-2026-10-22.md.
+- [?] Verify product choice and terms writes with signed sessions/restricted API/PostgreSQL, including tenant/role denial and same-key replay; P0/runtime gates remain.
+
+### Session B — product metadata selection recovery
+- [x] Validate chooser pages and selected product HTTP/raw-cache identities; conceal unreadable/denied snapshots while keeping identity/category/barcode/unit controllers and immutable attempts mounted. Preserve selected product/drafts through changed/cleared search. Initial RED: 24 failed / 2 passed; search retention RED: 2 failed / 33 passed.
+- [x] Verify 35 selection regressions, full 1063 web tests / 59 files, typecheck/lint/build, 18 contract/bundle checks and static read-only review without concrete findings. Evidence: docs/deployment/session-b-product-metadata-selection-2026-10-22.md.
+- [?] Verify signed-session product reads, tenant/branch denial and same-key single audit/outbox with restricted isolated API/PostgreSQL; existing Go/Python/browser application-control and identity gates remain. P0 and Phase 3 remain open.
+
+### Session B — barcode/unit metadata read recovery
+- [x] Validate product-scoped barcode/unit HTTP and shared-cache pages, conceal unavailable/denied reads and preserve draft/body/key; verify live readiness before creation and late confirmation. Initial RED: 32/32 regressions fail.
+- [x] Verify 1028 web tests / 58 files, typecheck/lint/build, 18 contract/bundle checks and static read-only review without concrete findings. Fix category paused-test coverage using actual paused network reads and native query resume. Evidence: docs/deployment/session-b-product-metadata-read-2026-10-22.md.
+- [?] Verify authenticated product metadata recovery, tenant/branch denial and same-key audit/outbox replay against isolated restricted API/PostgreSQL; Go/Python/browser application-control and designated identity gates remain. P0 and Phase 3 stay open.
+
+### Session B — category metadata read recovery
+
+- [x] Validate category HTTP/shared-cache pages by tenant/UUID/name/uniqueness; conceal unavailable reads while preserving drafts and original retry attempts, and recheck read readiness at category write boundaries. Initial regression: 13 failed / 1 passed, including malformed-cache render crash.
+- [x] Verify focused/full web regressions, quality gates and contract checks; record evidence and review diff. Go/Python/browser/P0 runtime acceptance remain under existing blocked gates. Evidence: docs/deployment/session-b-category-metadata-read-2026-10-22.md.
+
+### Session B — category choice coherence
+- [x] Refresh existing directory/shared category choice caches after confirmed create/rename within the same tenant; verify actual rendered options and preserve other-tenant caches and immutable recovery. Verified 976 web tests / 56 files, typecheck/lint/build and 18 contract/bundle checks. Evidence: docs/deployment/session-b-category-choice-coherence-2026-10-22.md; backend/browser acceptance remains under the category/P0 gates below.
+
+### Session B — category create/rename recovery
+- [x] Preserve immutable original category name/body/key across uncertain create/rename outcomes and remounts; validate persisted tenant/UUID/name/timestamps and current authority, serialize category writes and preserve existing API/paging.
+- [x] Verify 974 web tests / 56 files, 18 contract/bundle checks, typecheck/lint/build and independent static review without findings. Evidence: docs/deployment/session-b-category-management-2026-10-22.md.
+- [?] Verify same-key resource/audit/outbox replay, tenant/role/branch denials and transactional acceptance using approved Go/browser execution, restricted isolated database and designated identities; application-control/identity gates remain.
+
+### Session B — catalog creation / terms authority reconciliation
+- [x] Repair current-authority confirmation in existing product/supplier creation and explicit fresh-access quarantine in creation/supplier terms; preserve original attempts/body/key and all previous recovery behavior.
+- [x] Verify 941 web tests / 55 files, 18 contract/bundle checks, typecheck/lint/build and independent static review without findings; const-only test lint fix reverified 35 creation tests. Evidence: docs/deployment/session-b-creation-authority-2026-10-22.md.
+- [?] Verify changed-role/tenant denial, original-key replay and single audit/outbox against restricted isolated API/PostgreSQL with approved Go/browser execution and designated identities; application-control/identity gates remain.
+
+### Session B — barcode and descriptive-unit creation recovery
+- [x] Add immutable body/key recovery for existing barcode/unit POSTs, current-authority/response confirmation and product/tenant-scoped remount handling; preserve raw numeric validation/shared pending locks and keep denied access quarantined after ambiguous explicit refresh.
+- [x] Verify 926 web tests / 55 files, 18 contract/bundle checks, typecheck/lint/build and independent static review without findings. Evidence: docs/deployment/session-b-metadata-creation-2026-10-22.md.
+- [?] Accept real same-key resource/audit/outbox, tenant/branch denial and rollback only with approved Go/browser execution, restricted isolated database and designated identities; current application-control gates remain.
+
+### Session B — category assignment safe retry
+- [x] Preserve immutable category UUID/null assignment/key through uncertainty/remounts using existing edit recovery; recheck current authority, validate exact persisted confirmation and retain changed-category review/discard guard.
+- [x] Verify 892 web tests / 54 files, 18 contract/bundle checks, typecheck/lint/build and independent static review without findings. Evidence: docs/deployment/session-b-category-assignment-2026-10-22.md.
+- [?] Verify original-key replay/audit/outbox/authority/tenant acceptance using approved Go/browser execution, restricted isolated database and designated identities. Existing application-control/identity gates remain; P0 and Phase 3 are not complete.
+
+### Session B — catalog detail read recovery
+- [x] Validate product/supplier network and shared-cache details against requested tenant/UUID and value bounds; conceal unreadable snapshots/fields while retaining draft/expected values and immutable attempt; recheck current detail state at send/confirmation.
+- [x] Verify malformed/foreign/cache/read/paused/batched-submit/late-save recovery: 880 web tests / 53 files, 18 contract/bundle checks, typecheck/lint/build and independent static review without findings. Evidence: docs/deployment/session-b-catalog-detail-read-2026-10-22.md.
+- [?] Verify signed-session/Go/PostgreSQL acceptance once approved execution/isolated identities are available; P0 runtime acceptance and browser/Python execution remain BLOCKED.
+
+### Session B — supplier catalog choice search
+- [x] Connect literal server name search to the existing paginated supplier chooser; preserve selected supplier, detail/terms drafts and immutable retry through changed/cleared searches; reset tenant state and quarantine denied choices until explicit successful retry.
+- [x] Verify 846 web tests / 52 files, 18 contract/bundle checks, typecheck/lint/build and independent static review without findings. Evidence: docs/deployment/session-b-supplier-choice-search-2026-10-22.md.
+- [?] Verify search/paging/recovery using approved browser/Go execution and designated signed identities against a restricted isolated database; existing application-control and identity blockers remain. P0 and Phase 3 are not complete.
+
+### Session B — supplier terms read recovery
+- [x] Validate saved terms pages by tenant/supplier/pair/value and server paging before render; conceal stale/loading/paused/error snapshots, add explicit retry/first-page refresh, and preserve immutable write attempts.
+- [x] Verify malformed/foreign/invalid-paging/read-recovery interactions: 838 web tests / 51 files, 18 contract/bundle checks and typecheck/lint/build pass. Evidence: docs/deployment/session-b-supplier-terms-read-2026-10-22.md.
+- [?] Verify terms reads/recovery/paging with approved browser/Go execution, restricted isolated database and designated signed identities; Python/Go application-control blockers remain.
+
+### Session B — supplier terms safe retry
+- [x] Preserve exact immutable supplier/product terms replacements and idempotency keys across uncertainty/remounts; serialize supplier writes, validate confirmations, and recheck current catalog authority without adding a backend version guarantee.
+- [x] Verify retry/remount/late-response/denial/role/response guards: 819 web tests / 50 files, 18 contract/bundle checks, typecheck/lint/build and independent static review with no findings. Evidence: docs/deployment/session-b-supplier-term-recovery-2026-10-22.md.
+- [?] Verify same-key audit/outbox replay, authority/tenant/branch changes and saved-order invariants against isolated Go/PostgreSQL/race/signed sessions; Go/Python/browser execution and designated identities remain BLOCKED.
+
+### Session B — reference choice read recovery
+- [x] Validate malformed reference-list envelopes/rows before selector rendering/infinite-pagination evaluation; preserve saved selection and normal later-page retry. Conceal cached/saved choice labels and disable selection after 401/403 until explicit successful refresh.
+- [x] Verify 808 web tests, 18 contract/bundle checks, typecheck/lint/build and read-only static review with no findings. Evidence: docs/deployment/session-b-reference-recovery-2026-10-22.md.
+- [?] Run Python-supervised browser and Go/signed-session acceptance only after approved execution and identities are available; current application-control blockers remain.
+
+### Session B — product directory search
+- [x] Expose existing server SKU/name search in Product Directory and combine it with category filtering; preserve ILIKE semantics/spaces, stable paging, tenant resets and mutation recovery.
+- [x] Verify search/filter/pagination/cancellation/error interactions: 795 web tests, 18 contract/bundle checks and typecheck/lint/build pass. Evidence: docs/deployment/session-b-product-search-2026-10-22.md.
+- [?] Execute updated browser/Go/signed-session acceptance after approved execution/identities are available. Python-supervised browser and Go tests remain BLOCKED by application-control restrictions; no bypass or interpreter substitution.
+
+### Session B — product category filtering
+- [x] Add tenant-scoped existing-category/uncategorized product list filtering before pagination, preserving existing product search semantics and mutation recovery; local SQL/frontend scope only.
+- [x] Verify production SQL with restricted login (36 checks), complete paginated category choices and filter recovery (792 web tests), contracts/bundle (18), typecheck/lint/build and Go build/vet. Evidence: docs/deployment/session-b-category-filter-2026-10-22.md.
+- [?] Execute updated intercepted browser cases and Python regressions once the repository Python interpreter has an administrator-approved execution path. A new Windows Application Control denial prevents the supervisor from starting; do not retry or switch interpreters to bypass policy. Prior browser/Python passes do not accept this category milestone.
+- [?] Execute Go parser/full-handler/RBAC/race and signed-session acceptance after an approved Go execution environment and isolated identities are available; SQL evidence does not substitute for handler verification.
+
+### Session B — supplier directory search
+- [x] Add literal case-insensitive supplier name search to the existing tenant-scoped list API and directory, preserving stable paging, read permissions and all mutation/retry behavior.
+- [x] Verify bounded query input/UI recovery locally; 780 web, 48 Python, 17 contract/bundle, 8 intercepted browser and 34 isolated SQL checks pass; Go build/vet pass. Evidence: docs/deployment/session-b-supplier-search-2026-10-22.md. Full parser/handler/RBAC acceptance remains blocked below.
+- [?] Execute full-handler Go/RBAC/race and signed-session acceptance after an approved Go execution environment and designated isolated database/identities are available; do not treat SQL or interception as API acceptance.
+
 ### Session B — P0 database security checkpoint
 - [x] Implement source fixes for A-001 runtime credential fallback/role enforcement and A-002 receipt-item grants; local SQL/build scope only, not shared-runtime acceptance. FORCE RLS retained; all database checks isolated from Session A.
 - [x] Verify fresh/populated-14 upgrade SQL grants, restricted-login receipt reads/inserts, tenant denial, append-only ledger and rollback: 72 checks each; final pinned baseline/patched assessment complete (8 checks), human review required. Python 40/infra 17/receipt source 3 and Go build/vet pass. Evidence: docs/deployment/session-b-database-security-2026-10-22.md.
-- [?] Verify Go startup/application receiving, branch restrictions, idempotency/concurrency/race and authenticated runtime rollout. Go execution remains blocked by Smart App Control; designated identities and coordinated runtime replacement are required. Do not declare P0 resolved or start new Phase 3 features before acceptance.
+- [?] Verify Go startup/application receiving, branch restrictions, idempotency/concurrency/race and authenticated restricted-runtime rollout. Go build/vet and focused unit tests pass locally; the uncached full Go suite is blocked by Application Control on purchasing.test.exe. PostgreSQL integration cases SKIP because `STOCKSENSE_TEST_DATABASE_URL` is unset; designated identities, isolated database and coordinated runtime replacement are required. Do not declare P0 resolved.
+- [?] Re-run isolated SQL security checks when the approved Docker Engine is available; installed Docker client is accessible outside the filesystem sandbox, but dockerDesktopLinuxEngine pipe is absent. Do not start/restart shared services. Python verifier/environment/SQL-parameter unit tests now run (50 passed); this does not execute SQL or the browser supervisor.
+
+### Session B — catalog directory pagination
+- [x] Replace first-page-only summaries with independent bounded product/supplier directories using existing limit/offset APIs; validate tenant-owned rows, use lookahead for more pages, reset tenant state and conceal stale/error snapshots.
+- [x] Verify navigation, first-page refresh, empty/error/denied/paused states, malformed/foreign data, read-only presentation, locale switching and responsive keyboard browsing; preserve creation/edit same-key recovery. Local checks: 765 web tests, 8 intercepted browser cases, build/lint and 16 contract/bundle checks pass.
+- [x] Record bounded local results in docs/deployment/session-b-catalog-directory-2026-10-22.md; Phase 3 remains IN_PROGRESS. Next safe task: repair verification runner credential separation.
+- [?] Accept directory paging against signed sessions/restricted API/PostgreSQL and tenant/role revocation; requires approved Go execution, isolated test DB and designated identities.
+
+### Session B — restricted verification runner credentials
+- [x] Supply an explicit restricted runtime URL to the BFF fixture, require matching isolated database targets and separate credentials, and limit credential inheritance by process.
+- [x] Verify fail-closed configuration, secret redaction and process credential boundaries: final 48 Python tests and 8 supervised intercepted Catalog cases pass. Evidence: docs/deployment/session-b-verification-credentials-2026-10-22.md. Full Go/BFF execution remains BLOCKED; P0 is not resolved.
+
+### Session B — catalog metadata read recovery
+- [x] Reproduce and fix metadata rendering crashes from malformed list responses at the API read boundary; retain existing error/retry UI and preserve edit recovery.
+- [x] Verify malformed products/categories/barcodes/units, explicit recovery and Catalog integration: 775 web tests, build/lint, 16 contract/bundle checks and 8 intercepted browser cases pass. Evidence: docs/deployment/session-b-catalog-read-recovery-2026-10-22.md; backend acceptance remains BLOCKED.
 
 ### Session B — Phase 3 edit lifecycle recovery
 - [x] Preserve product/supplier edit payloads, expected snapshots and idempotency keys through uncertain outcomes/remounts; lock replacement/discard/reload, recheck current catalog access, validate confirmations and preserve definitive conflict reload. Local evidence: 42 new regressions, 744 web tests, typecheck/lint/build, Go build/vet, 16 contract/bundle checks and 6 isolated intercepted browser checks pass.
-- [x] Record lifecycle operation coverage and milestone evidence; keep Phase 3 IN_PROGRESS. See docs/workflows/catalog-lifecycle.md and docs/deployment/session-b-catalog-edit-2026-10-22.md. Archive/restore remain absent; do not implement browser-only archive flags.
+- [x] Implement archive/restore lifecycle, status-filtered directories, active-reference guards and recovery-safe UI actions; keep Phase 3 IN_PROGRESS. See docs/workflows/catalog-lifecycle.md, docs/workflows/catalog-archive-readiness.md and docs/deployment/session-b-catalog-archive-restore-2026-10-22.md. Runtime acceptance remains blocked.
 - [?] Accept edit recovery against real signed identities and isolated PostgreSQL/race, including original same-key replay, one audit/outbox event, later remote changes, changed authority and existing stock/order snapshots. Requires approved Go execution, Session B-owned database and designated identities; preserve Session A environment/evidence/fixtures.
-- [ ] Complete catalog-directory pagination using existing stable list API after the newer P0 security acceptance gate; supplier server search/category/status filtering and archive/restore require backend contracts and their relevant acceptance gates.
+- [x] Complete local catalog-directory pagination, supplier search, category/status filtering and archive/restore using existing stable list contracts plus migration 000016. P0 runtime and signed-session/PostgreSQL acceptance remain separate.
 
 ### Session B — catalog creation recovery
 - [x] Replace generic product/supplier creation with current-role-gated, tenant-scoped immutable same-key retry; prevent duplicate submits, retain uncertain outcomes across route remounts, validate saved responses and preserve exact integer inputs. Local evidence: 23 new regressions, 702 web tests, typecheck/lint/build, Go build/vet, 16 contract/bundle checks and 2 intercepted desktop/mobile browser checks pass; existing API owns persistence, authorization and atomic audit/outbox.
@@ -43,7 +211,8 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 - [x] Run available build/configuration/startup checks, document external values and manual actions, and review the diff. Live Cognito/AWS, Docker runtime and Go executable acceptance remain separate gates.
 
 ### Catalog, import and procurement (phases 3, 5, 9)
-- [ ] Complete remaining product/supplier lifecycle before dependent import/procurement/reporting; reuse existing models and preserve saved purchase snapshots. Supplier terms use explicit replacement; supplier/product expected-value guards are not monotonic versions and cannot detect edits that restore identical values.
+- [x] Map archive/restore dependencies and acceptance gaps from current catalog, planning, purchase, transfer, replenishment, counts and history sources; implement the settled lifecycle boundaries. Source/acceptance register: docs/workflows/catalog-archive-readiness.md.
+- [/] Complete remaining product/supplier lifecycle acceptance before dependent import/procurement/reporting; archive/restore source behavior is present, while restricted PostgreSQL/RBAC/concurrency and downstream receiving checks await an isolated runtime. Supplier terms use explicit replacement; supplier/product expected-value guards remain separate from lifecycle versions.
 - [ ] Implement native Excel parsing through the existing review/UUID contract. Bound ZIP expansion/worksheet dimensions; define cancellation/deadline, exact number/string/date handling, cached-formula policy and sheet selection. Verify registry versions/advisories and obtain required download approval before installing a parser.
 - [ ] Complete server import-job lifecycle and downstream reconciliation; SKU/barcode resolution and saved history have local frontend evidence, not backend acceptance.
 - [ ] Complete purchasing requests, consolidation and supplier confirmation.
@@ -64,7 +233,11 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 
 ## Pending runtime acceptance
 
-Generated Go test executables remain blocked by host Smart App Control. Resume dependent acceptance only after administrator review or explicit approval of a suitable execution environment. Do not retry blocked executables, weaken security or silently switch environments. Historical Windows race passes do not satisfy newer Ubuntu/CSV/runtime gates.
+The uncached full Go suite remains blocked by host Application Control on the purchasing test executable, although focused catalog unit tests execute successfully. Resume the blocked checks only after administrator review or explicit approval of a suitable execution environment. Do not retry blocked executables, weaken security or silently switch environments. Historical Windows race passes do not satisfy newer Ubuntu/CSV/runtime gates.
+
+Native PostgreSQL isolation is now executable: the Session B owned 16.15 cluster passed 42 SQL security checks and was gracefully stopped. This supersedes the older native-startup blocker only. A fresh actual Go migration invocation was blocked by Application Control on `migrate.exe`; SQL apply is not migration-runner/API acceptance. Reproduce SQL-only without retrying Go using the Session B script documented in `docs/deployment/session-b-native-p0-sql-2026-10-22.md`. Existing URLs remain unset; the isolated harness generates its own credentials and does not load shared `.env` files.
+
+The repository Python interpreter (`services/ai-worker/.venv/Scripts/python.exe`) was denied during the earlier category-filter milestone, but now executes environment/verification unit tests (50 passed including 2 SQL-parameter regressions). This does not verify PostgreSQL or browser supervision; Docker Engine, isolated database/runtime credentials and designated identity gates remain. Preserve historical failures and do not switch binaries to evade policy.
 
 ### Workflow mutations and receipts
 - [ ] Reaccept transfer dispatch against PostgreSQL/race: same-key replay, branch/role authority and concurrent outcomes; preserve intentional purchase replacement accounting.

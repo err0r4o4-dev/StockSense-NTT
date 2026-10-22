@@ -4,11 +4,11 @@ import { z } from "zod";
 import { ApiError, apiRequest, list } from "../../lib/api";
 import { Text } from "../../i18n/text";
 
-type Resource = "products" | "suppliers";
+type Resource = "products" | "suppliers" | "product-metadata";
 export type EditAttempt<Input, RecordType> = { input: Input; original: RecordType; body: Record<string, unknown>; key: string; uncertain: boolean };
 const membershipSchema = z.object({ items: z.array(z.object({ id: z.string().uuid(), role: z.string().optional() })).max(500) });
+const lifecycleSchema = z.object({ lifecycle_version: z.number().int().safe().min(1) });
 export const editAttemptKey = (org: string, resource: Resource, id: string) => ["catalog-edit-attempt", org, resource, id];
-export const savedCatalogRecord = z.object({ id: z.string().uuid(), organization_id: z.string().uuid(), name: z.string().min(1), created_at: z.string().datetime({ offset: true }) });
 
 function catalogAuthority(snapshot: unknown, org: string) {
   const parsed = membershipSchema.safeParse(snapshot);
@@ -17,7 +17,7 @@ function catalogAuthority(snapshot: unknown, org: string) {
   return role === "organization_admin" || role === "purchasing_manager";
 }
 
-export function useCatalogEditAccess(org: string, resource: Resource, id: string, canWrite: boolean) {
+export function useCatalogEditAccess(org: string, resource: Resource | "product-barcodes" | "product-units" | "product-categories", id: string, canWrite: boolean) {
   const client = useQueryClient();
   const denialKey = ["catalog-edit-access-denied", org, resource, id];
   const denial = useQuery({ queryKey: denialKey, initialData: false, queryFn: () => false, enabled: false, gcTime: Infinity });
@@ -33,7 +33,10 @@ export function useCatalogEditAccess(org: string, resource: Resource, id: string
     onDenied: () => { client.setQueryData(denialKey, true); void client.invalidateQueries({ queryKey: ["organizations"] }); },
     refresh: async () => {
       // Keep quarantine until an explicit fresh read succeeds, including a same-role membership response.
-      try { await client.fetchQuery({ queryKey: ["organizations"], queryFn: () => list("/organizations", ""), staleTime: 0 }); client.setQueryData(denialKey, false); } catch { /* Keep the failed membership state and quarantine visible. */ }
+      try {
+        const fresh = await client.fetchQuery({ queryKey: ["organizations"], queryFn: () => list("/organizations", ""), staleTime: 0 });
+        if (catalogAuthority(fresh, org)) client.setQueryData(denialKey, false);
+      } catch { /* Keep the failed membership state and quarantine visible. */ }
     },
   };
 }
@@ -46,9 +49,10 @@ export function CatalogEditAccessNotice({ access }: { access: ReturnType<typeof 
   </div>;
 }
 
-export function useCatalogEditRecovery<Input, RecordType>({ organizationId, resource, id, record, canSubmit, onDenied, body, parse, onConfirmed, invalidate }: {
+export function useCatalogEditRecovery<Input, RecordType>({ organizationId, resource, id, record, canSubmit, canStart = canSubmit, onDenied, body, parse, onConfirmed, invalidate }: {
   organizationId: string; resource: Resource; id: string; record: RecordType;
   canSubmit: () => boolean; onDenied: () => void;
+  canStart?: () => boolean;
   body: (input: Input, original: RecordType) => Record<string, unknown>;
   parse: (value: unknown, attempt: EditAttempt<Input, RecordType>) => RecordType | null;
   onConfirmed: (updated: RecordType) => void; invalidate: string[];
@@ -56,6 +60,8 @@ export function useCatalogEditRecovery<Input, RecordType>({ organizationId, reso
   const client = useQueryClient();
   const attemptKey = editAttemptKey(organizationId, resource, id);
   const mutationKey = ["catalog-edit", organizationId, resource, id];
+  const detailKey = resource === "suppliers" ? "supplier" : "product";
+  const endpoint = resource === "product-metadata" ? `/products/${encodeURIComponent(id)}/metadata` : `/${resource}/${encodeURIComponent(id)}`;
   // Session-memory only. Queries and mutation keys serialize observers across route/permission remounts.
   const recovery = useQuery<EditAttempt<Input, RecordType> | null>({ queryKey: attemptKey, queryFn: () => null, initialData: null, enabled: false, gcTime: Infinity });
   const [original] = useState(() => recovery.data?.original ?? record);
@@ -68,8 +74,8 @@ export function useCatalogEditRecovery<Input, RecordType>({ organizationId, reso
   const mutation = useMutation({
     mutationKey, retry: false,
     mutationFn: async (current: EditAttempt<Input, RecordType>) => {
-      if (!canSubmit()) throw new Error("Current catalog permission is required.");
-      const saved = parse(await apiRequest<unknown>(`/${resource}/${encodeURIComponent(id)}`, { method: "PATCH", organizationId, body: current.body, idempotencyKey: current.key }), current);
+      if (!canSubmit() || (!current.uncertain && !canStart())) throw new Error("Current catalog permission and eligible detail are required.");
+      const saved = parse(await apiRequest<unknown>(endpoint, { method: "PATCH", organizationId, body: current.body, idempotencyKey: current.key }), current);
       if (!saved) throw new Error("Unconfirmed catalog detail response.");
       return saved;
     },
@@ -77,11 +83,16 @@ export function useCatalogEditRecovery<Input, RecordType>({ organizationId, reso
       inFlight.current = false;
       if (mounted.current && canSubmit()) {
         clear(current);
-        client.setQueryData([resource === "products" ? "product" : "supplier", organizationId, id], saved);
+        const liveLifecycle = lifecycleSchema.safeParse(client.getQueryData([detailKey, organizationId, id]));
+        const savedLifecycle = lifecycleSchema.safeParse(saved);
+        // A replay confirms the original edit, not the current lifecycle state.
+        if (!liveLifecycle.success || (savedLifecycle.success && savedLifecycle.data.lifecycle_version >= liveLifecycle.data.lifecycle_version)) {
+          client.setQueryData([detailKey, organizationId, id], saved);
+        }
         onConfirmed(saved);
       } else retain(current);
       // A replay confirms the saved operation, while a new read supplies any later remote changes.
-      for (const key of [resource === "products" ? "product" : "supplier", ...invalidate]) void client.invalidateQueries({ queryKey: [key, organizationId] });
+      for (const key of [detailKey, ...invalidate]) void client.invalidateQueries({ queryKey: [key, organizationId] });
     },
     onError: (error, current) => {
       inFlight.current = false;
@@ -107,7 +118,8 @@ export function useCatalogEditRecovery<Input, RecordType>({ organizationId, reso
     uncertain: Boolean(recovery.data) && !working,
     error: mutation.error,
     canReload: !recovery.data && !working && mutation.error instanceof ApiError && mutation.error.status === 409,
-    submit: (input: Input) => { if (!client.getQueryData(attemptKey)) send({ input, original, body: body(input, original), key: crypto.randomUUID(), uncertain: false }); },
+    resetError: () => { if (!client.getQueryData(attemptKey) && client.isMutating({ mutationKey, exact: true }) === 0) mutation.reset(); },
+    submit: (input: Input) => { if (!client.getQueryData(attemptKey) && canStart()) send({ input, original, body: body(input, original), key: crypto.randomUUID(), uncertain: false }); },
     retry: () => { const current = client.getQueryData<EditAttempt<Input, RecordType> | null>(attemptKey); if (current) send({ ...current, uncertain: true }); },
   };
 }

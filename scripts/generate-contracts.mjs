@@ -112,10 +112,39 @@ function materializeOperations(document) {
     TransferDispatch: mutation("dispatchTransfer", "EmptyInput", "Transfer", true),
     ReceiveTransfer: mutation("receiveTransfer", "ReceiptInput", "Transfer", true)
   };
+  components.schemas.CatalogLifecycleInput = {
+    type: "object",
+    additionalProperties: false,
+    required: ["expected_version"],
+    properties: {
+      expected_version: { type: "integer", format: "int64", minimum: 1, description: "Required current monotonic lifecycle version; stale values return 409." }
+    }
+  };
+  components.requestBodies.CatalogLifecycleInput = {
+    required: true,
+    content: { "application/json": { schema: { $ref: "#/components/schemas/CatalogLifecycleInput" }, example: { expected_version: 1 } } }
+  };
+  for (const [operation, resource, schema] of [["ArchiveProduct", "product", "Product"], ["RestoreProduct", "product", "Product"], ["ArchiveSupplier", "supplier", "Supplier"], ["RestoreSupplier", "supplier", "Supplier"]]) {
+    components["x-mutation"][operation] = mutation(operation[0].toLowerCase() + operation.slice(1), "CatalogLifecycleInput", schema, true);
+    components["x-mutation"][operation].responses[404] = { $ref: "#/components/responses/Error" };
+    components["x-mutation"][operation].description = `Catalog ${operation.startsWith("Archive") ? "archive" : "restore"} for the tenant-owned ${resource}. Locks the row, checks expected_version, increments lifecycle_version exactly once, preserves the UUID and historical references, and records the idempotent audit/outbox mutation.`;
+  }
+  for (const schemaName of ["Product", "Supplier"]) {
+    for (const field of ["archived_at", "lifecycle_version"]) {
+      if (!components.schemas[schemaName].required.includes(field)) components.schemas[schemaName].required.push(field);
+    }
+    components.schemas[schemaName].properties.archived_at = { $ref: "#/components/schemas/Timestamp", nullable: true };
+    components.schemas[schemaName].properties.lifecycle_version = { type: "integer", format: "int64", minimum: 1 };
+  }
+  const statusParameter = { name: "status", in: "query", required: false, schema: { type: "string", enum: ["active", "archived", "all"], default: "active" }, description: "Filters records before search/category predicates and pagination. Omitted defaults to active; archived records remain readable by explicit archived/all selection and detail routes." };
+  for (const listName of ["Products", "Suppliers"]) {
+    const list = components["x-list"][listName];
+    if (!list.parameters.some((parameter) => parameter.name === "status")) list.parameters.push(statusParameter);
+  }
   components["x-mutation"].UpsertSupplierProduct.responses[404] = { $ref: "#/components/responses/Error" };
   components["x-list"].Locations = typedList("listLocations", "Location");
-  components["x-list"].Products = typedList("listProducts", "Product", true);
-  components["x-list"].Suppliers = typedList("listSuppliers", "Supplier");
+  // Products/Suppliers list filters are authoritative in the source document.
+  // Preserve their distinct search semantics and category/paging contracts.
   components["x-list"].ApprovalPolicies = pagedList("listApprovalPolicies", "ApprovalPolicy");
   components.schemas.ApprovalStepInput = { type: "object", additionalProperties: false, required: ["approver_role", "allow_self_approval"], properties: { approver_role: { type: "string", enum: ["organization_admin", "purchasing_manager", "branch_manager"] }, allow_self_approval: { type: "boolean" } } };
   components.schemas.ApprovalPolicyInput = { type: "object", additionalProperties: false, required: ["name", "min_amount_minor"], properties: { name: { type: "string", minLength: 1, maxLength: 120 }, min_amount_minor: { type: "integer", format: "int64", minimum: 0, maximum: 9000000000000000 }, approver_role: { type: "string", enum: ["organization_admin", "purchasing_manager", "branch_manager"], description: "Legacy single-step input. Required when steps is omitted." }, allow_self_approval: { type: "boolean", description: "Legacy single-step input; defaults to false when omitted." }, branch_id: { $ref: "#/components/schemas/UUID" }, expires_after_hours: { type: "integer", minimum: 1, maximum: 720, default: 24 }, require_distinct_approvers: { type: "boolean", default: true }, steps: { type: "array", minItems: 1, maxItems: 10, items: { $ref: "#/components/schemas/ApprovalStepInput" } } } };

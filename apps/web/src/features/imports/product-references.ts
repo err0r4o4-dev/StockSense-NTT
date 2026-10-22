@@ -16,7 +16,12 @@ export async function loadProductReferences(organizationId: string, kind: Exclud
   const resource = kind === "sku" ? "products" : "product-barcodes";
   for (let offset = 0; offset <= MAX_REFERENCES; offset += PAGE_SIZE) {
     signal.throwIfAborted();
-    const response = await apiRequest(`/${resource}?limit=${PAGE_SIZE}&offset=${offset}`, { organizationId, signal });
+    // Historical sales may legitimately reference an archived product. The
+    // catalog directory defaults to active rows, so imports opt into the full
+    // identity index explicitly; barcode/unit collection routes ignore this
+    // filter and retain their existing historical behavior.
+    const status = kind === "sku" ? "&status=all" : "";
+    const response = await apiRequest(`/${resource}?limit=${PAGE_SIZE}&offset=${offset}${status}`, { organizationId, signal });
     signal.throwIfAborted();
     const parsed = pageSchema.safeParse(response);
     if (!parsed.success) throw new Error("Saved product references could not be validated for this organization. Retry or use product UUIDs.");

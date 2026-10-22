@@ -58,6 +58,9 @@ func (api *API) intelligenceRoutes(router chi.Router) {
 		if err := ids(input.Product); err != nil {
 			return nil, err
 		}
+		if err := metadataActiveProduct(session, input.Product); err != nil {
+			return nil, err
+		}
 		rows, err := session.tx.Query(session.ctx, "SELECT to_char(date,'YYYY-MM-DD'),sum(quantity_milli)::bigint FROM sales_records WHERE organization_id=$1 AND branch_id=$2 AND product_id=$3 GROUP BY date ORDER BY date LIMIT 3660", session.org, input.Branch, input.Product)
 		if err != nil {
 			return nil, err

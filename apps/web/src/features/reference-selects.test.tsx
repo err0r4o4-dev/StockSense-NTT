@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useForm } from "react-hook-form";
+import { Component, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrganizationContext, useOrganization } from "../app";
 import { ReferenceSelect } from "./reference-selects";
@@ -84,10 +85,16 @@ function renderWithClient(ui: React.ReactElement, initialOrg = orgA) {
   });
   render(
     <QueryClientProvider client={client}>
-      <OrganizationContext>{ui}</OrganizationContext>
+      <ChoiceBoundary><OrganizationContext>{ui}</OrganizationContext></ChoiceBoundary>
     </QueryClientProvider>
   );
   return client;
+}
+
+class ChoiceBoundary extends Component<{ children: ReactNode }, { crashed: boolean }> {
+  state = { crashed: false };
+  static getDerivedStateFromError() { return { crashed: true }; }
+  render() { return this.state.crashed ? <p>Choice rendering crashed</p> : this.props.children; }
 }
 
 beforeEach(() => {
@@ -101,6 +108,85 @@ afterEach(() => {
 });
 
 describe("ReferenceSelect", () => {
+  it.each([false, true])("conceals cached and saved choice labels after denied refresh (paginated=%s)", async (paginated) => {
+    let denied = false;
+    vi.stubGlobal("fetch", vi.fn(async () => denied ? jsonResponse({ error: { code: "forbidden", message: "Private detail" } }, 403) : jsonResponse({ items: all101Branches.slice(0, 1) })));
+    const client = renderWithClient(<TestHarness paginated={paginated} current={{ id: "saved-branch", name: "Private saved branch" }} />);
+    await screen.findByRole("option", { name: "Branch 001 (B001)" });
+    expect(screen.getByRole("option", { name: "Private saved branch (saved)" })).toBeInTheDocument();
+    denied = true;
+    await act(async () => { await client.invalidateQueries({ queryKey: ["branches", orgA] }); });
+    const retry = await screen.findByRole("button", { name: "Retry loading branches" });
+    expect(screen.getByLabelText("Branch")).toBeDisabled();
+    expect(screen.queryByRole("option", { name: "Branch 001 (B001)" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Private saved branch (saved)" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Private detail")).not.toBeInTheDocument();
+    denied = false;
+    await userEvent.click(retry);
+    await screen.findByRole("option", { name: "Private saved branch (saved)" });
+    expect(screen.getByLabelText("Branch")).toHaveValue("saved-branch");
+  });
+
+  it.each([401, 403])("denied additional page conceals earlier choices until explicit successful retry (%s)", async (status) => {
+    let denied = true;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const offset = Number(new URL(String(input), "http://localhost").searchParams.get("offset") ?? 0);
+      return offset && denied ? jsonResponse({}, status) : jsonResponse({ items: all101Branches.slice(offset, offset + 21) });
+    }));
+    renderWithClient(<TestHarness paginated />);
+    await screen.findByRole("option", { name: "Branch 001 (B001)" });
+    await userEvent.selectOptions(screen.getByLabelText("Branch"), "branch-001");
+    await userEvent.click(screen.getByRole("button", { name: "Load more branches" }));
+    const retry = await screen.findByRole("button", { name: "Retry loading branches" });
+    expect(screen.getByLabelText("Branch")).toBeDisabled();
+    expect(screen.queryByRole("option", { name: "Branch 001 (B001)" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load more branches" })).not.toBeInTheDocument();
+    denied = false;
+    await userEvent.click(retry);
+    await screen.findByRole("option", { name: "Branch 001 (B001)" });
+    expect(screen.getByLabelText("Branch")).toHaveValue("branch-001");
+  });
+
+  for (const paginated of [false, true]) {
+    it.each([
+      { items: null }, {}, { items: [null] }, { items: [{ id: "bad", name: {} }] },
+    ])(`recovers malformed choices without a rendering failure (paginated=${paginated}) %j`, async (payload) => {
+      let broken = true;
+      vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(broken ? payload : { items: all101Branches.slice(0, 1) })));
+      renderWithClient(<TestHarness paginated={paginated} />);
+      await waitFor(() => expect(screen.queryByText("Choice rendering crashed")).not.toBeInTheDocument());
+      expect(await screen.findByRole("alert")).toHaveTextContent("Choices could not be loaded");
+      expect(screen.getByLabelText("Branch")).toBeDisabled();
+      broken = false;
+      await userEvent.click(screen.getByRole("button", { name: "Retry loading branches" }));
+      await screen.findByRole("option", { name: "Branch 001 (B001)" });
+      expect(screen.getByLabelText("Branch")).toBeEnabled();
+      expect(screen.queryByText("Choice rendering crashed")).not.toBeInTheDocument();
+    });
+  }
+
+  it("rejects malformed additional choices and retries without losing the selected earlier page", async () => {
+    let broken = true;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "http://localhost");
+      const offset = Number(url.searchParams.get("offset") ?? 0);
+      return jsonResponse(offset && broken ? { items: null } : { items: all101Branches.slice(offset, offset + 21) });
+    }));
+    const onSubmit = vi.fn();
+    renderWithClient(<TestHarness paginated onSubmit={onSubmit} />);
+    await screen.findByRole("option", { name: "Branch 001 (B001)" });
+    await userEvent.selectOptions(screen.getByLabelText("Branch"), "branch-001");
+    await userEvent.click(screen.getByRole("button", { name: "Load more branches" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load additional");
+    expect(screen.getByLabelText("Branch")).toHaveValue("branch-001");
+    broken = false;
+    await userEvent.click(screen.getByRole("button", { name: "Retry loading more branches" }));
+    await screen.findByRole("option", { name: "Branch 021 (B021)" });
+    await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ branch_id: "branch-001" }), expect.anything()));
+    expect(screen.queryByText("Choice rendering crashed")).not.toBeInTheDocument();
+  });
+
   it("preserves existing default non-paginated behavior for standard consumers", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);

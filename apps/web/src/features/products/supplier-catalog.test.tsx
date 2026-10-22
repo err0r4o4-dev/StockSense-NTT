@@ -8,7 +8,7 @@ const organizationID = "00000000-0000-4000-8000-000000000101";
 const otherOrganizationID = "00000000-0000-4000-8000-000000000102";
 const supplierID = "00000000-0000-4000-8000-000000000103";
 const productID = "00000000-0000-4000-8000-000000000104";
-const saved = { id: productID, supplier_id: supplierID, product_id: productID, supplier_name: "Farm", product_name: "Apples", sku: "APPLE", unit_cost_minor: 125, moq_milli: 2000, pack_milli: 1000 };
+const saved = { id: productID, organization_id: organizationID, supplier_id: supplierID, product_id: productID, supplier_name: "Farm", product_name: "Apples", sku: "APPLE", unit_cost_minor: 125, moq_milli: 2000, pack_milli: 1000 };
 
 function SwitchOrganization() {
   const { setOrganizationId } = useOrganization();
@@ -24,15 +24,18 @@ function mount(role: string | null = "organization_admin", failSave = false, sec
     let body: unknown = { items: [] };
     let status = 200;
     if (url.pathname.endsWith("/organizations") && role === null) return new Promise<Response>(() => undefined);
-    if (url.pathname.endsWith("/products")) body = { items: [{ id: productID, name: "Apples", sku: "APPLE", unit: "each" }] };
-    if (url.pathname.endsWith("/suppliers")) body = { items: [{ id: supplierID, name: "Farm", lead_time_days: 2 }] };
+    if (url.pathname.endsWith("/products")) body = { items: [{ id: productID, organization_id: organizationID, created_at: "2026-10-22T08:00:00Z", name: "Apples", sku: "APPLE", unit: "each", safety_stock_milli: 0, category_id: null }] };
+    if (url.pathname.endsWith(`/products/${productID}`)) body = { id: productID, organization_id: organizationID, created_at: "2026-10-22T08:00:00Z", name: "Apples", sku: "APPLE", unit: "each", safety_stock_milli: 0, category_id: null };
+    if (url.pathname.endsWith("/suppliers")) body = { items: [{ id: supplierID, organization_id: organizationID, name: "Farm", lead_time_days: 2, created_at: "2026-10-22T08:00:00Z" }] };
+    if (url.pathname.endsWith(`/suppliers/${supplierID}`)) body = { id: supplierID, organization_id: organizationID, name: "Farm", lead_time_days: 2, created_at: "2026-10-22T08:00:00Z" };
     if (url.pathname.endsWith("/supplier-products")) {
       if (init?.method === "POST") {
         if (pendingSave) return pendingSave;
-        body = failSave ? { error: { code: "conflict", message: "Catalog update needs review" } } : saved;
+        body = failSave ? { error: { code: "conflict", message: "Catalog update needs review" } } : { ...saved, organization_id: organizationID, ...JSON.parse(String(init.body)) };
         status = failSave ? 409 : 200;
       } else {
-        body = { items: url.searchParams.get("offset") === "20" ? [] : [saved], next_offset: secondPage && url.searchParams.get("offset") !== "20" ? 20 : null };
+        const terms = secondPage ? [saved, ...Array.from({ length: 19 }, (_, index) => { const id = `30000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`; return { ...saved, id, product_id: id, product_name: `Product ${index + 1}`, sku: `SKU-${index + 1}` }; })] : [saved];
+        body = { items: url.searchParams.get("offset") === "20" ? [] : terms, next_offset: secondPage && url.searchParams.get("offset") !== "20" ? 20 : null };
       }
     }
     return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });

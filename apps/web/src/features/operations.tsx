@@ -15,6 +15,8 @@ import { InventoryCounts } from "./inventory-counts";
 import { InventoryLedger } from "./inventory-ledger";
 import { InventoryBalances } from "./inventory-balances";
 import { InventoryAdjustment } from "./inventory-adjustment";
+import { LocationDirectories } from "./locations/location-directory";
+import { LocationCreation } from "./locations/location-creation";
 
 type Item = Record<string, unknown> & { id?: string };
 const uuid = z.string().uuid("Enter a UUID from a saved resource.");
@@ -28,7 +30,12 @@ function ApiForm({ title, endpoint, schema, fields }: { title: string; endpoint:
 }
 
 export function Locations() {
-  const { t: tr } = useI18n(); const { organizationId } = useOrganization(); const branches = useQuery({ queryKey: ["branches", organizationId], enabled: Boolean(organizationId), queryFn: () => list<Item>("/branches", organizationId) }); const locations = useQuery({ queryKey: ["locations", organizationId], enabled: Boolean(organizationId), queryFn: () => list<Item>("/locations", organizationId) }); return <Page title={tr("Branches & locations")} description={tr("Model where inventory physically belongs.")}><div className="two-col"><ApiForm title={tr("Create branch")} endpoint="/branches" schema={z.object({ name: z.string().min(1), code: z.string().min(1) })} fields={[{ name: "name", label: "Branch name" }, { name: "code", label: "Branch code" }]} /><ApiForm title={tr("Create location")} endpoint="/locations" schema={z.object({ branch_id: uuid, name: z.string().min(1), kind: z.enum(["shelf", "backroom", "warehouse"]) })} fields={[{ name: "branch_id", label: "Branch", resource: "branches" }, { name: "name", label: "Location name" }, { name: "kind", label: "Kind (shelf, backroom, warehouse)" }]} /></div><section className="panel"><h2><Text value="Branches" /></h2><DataState query={branches} empty={tr("No branches")}>{(items) => <RecordTable items={items} columns={[["name", "Name"], ["code", "Code"]]} />}</DataState></section><section className="panel"><h2><Text value="Locations" /></h2><DataState query={locations} empty={tr("No locations")}>{(items) => <RecordTable items={items} columns={[["name", "Name"], ["kind", "Kind"], ["branch_id", "Branch"]]} />}</DataState></section></Page>; }
+  const { t: tr } = useI18n();
+  return <Page title={tr("Branches & locations")} description={tr("Model where inventory physically belongs.")}>
+    <LocationCreation />
+    <LocationDirectories />
+  </Page>;
+}
 
 
 export function Inventory() {

@@ -39,6 +39,11 @@ func (api *API) replenishmentRoutes(router chi.Router) {
 			return nil, err
 		}
 		sort.Slice(input.Items, func(first, second int) bool { return input.Items[first].Product < input.Items[second].Product })
+		for _, line := range input.Items {
+			if err := metadataActiveProduct(session, line.Product); err != nil {
+				return nil, err
+			}
+		}
 		var id string
 		err := session.tx.QueryRow(session.ctx, `INSERT INTO replenishment_tasks
  (organization_id,source_location_id,destination_location_id,actor) VALUES($1,$2,$3,$4) RETURNING id`,

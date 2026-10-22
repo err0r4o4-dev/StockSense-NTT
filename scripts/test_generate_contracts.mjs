@@ -7,6 +7,39 @@ const root = resolve(import.meta.dirname, "..");
 const source = JSON.parse(await readFile(resolve(root, "packages/contracts/openapi.json"), "utf8"));
 const generated = JSON.parse(await readFile(resolve(root, "docs/swagger.json"), "utf8"));
 
+test("product category filtering preserves search, typed results and tenant-safe paging contract", () => {
+  const operation = generated.components["x-list"].Products;
+  assert.deepEqual(operation, source.components["x-list"].Products);
+  const filter = operation.parameters.find((parameter) => parameter.name === "category_id");
+  assert.ok(filter);
+  assert.equal(filter.schema.oneOf[0].format, "uuid");
+  assert.deepEqual(filter.schema.oneOf[1].enum, ["none"]);
+  assert.match(filter.description, /omitted.*all/i);
+  assert.match(operation.description, /before limit\/offset/);
+  assert.match(operation.description, /foreign.*empty/);
+  assert.ok(operation.parameters.some((parameter) => parameter.name === "search"));
+  const status = operation.parameters.find((parameter) => parameter.name === "status");
+  assert.deepEqual(status.schema.enum, ["active", "archived", "all"]);
+  assert.equal(status.schema.default, "active");
+  assert.equal(operation.responses[200].content["application/json"].schema.properties.items.items.$ref, "#/components/schemas/Product");
+});
+
+test("supplier search preserves literal bounded name search, stable paging and authoritative schema", () => {
+  const operation = generated.components["x-list"].Suppliers;
+  assert.deepEqual(operation, source.components["x-list"].Suppliers);
+  const search = operation.parameters.find((parameter) => parameter.name === "search");
+  assert.equal(search.schema.maxLength, 200);
+  assert.match(search.description, /literal.*case-insensitive/);
+  assert.match(operation.description, /name.*id/);
+  assert.match(operation.description, /duplicate.*422/);
+  const status = operation.parameters.find((parameter) => parameter.name === "status");
+  assert.deepEqual(status.schema.enum, ["active", "archived", "all"]);
+  assert.equal(status.schema.default, "active");
+  const schema = operation.responses[200].content["application/json"].schema;
+  assert.equal(schema.properties.items.items.$ref, "#/components/schemas/Supplier");
+  assert.equal(schema.properties.next_offset, undefined);
+});
+
 test("receipt list preserves authoritative paging, filters and branch-denial contract", () => {
   const operation = generated.components["x-list"].Receipts;
   assert.equal(operation.operationId, "listReceipts");

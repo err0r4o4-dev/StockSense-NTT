@@ -8,9 +8,10 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Field, fieldClass } from "../../app";
 import { apiRequest } from "../../lib/api";
-import { CatalogEditAccessNotice, CatalogEditRetry, editAttemptKey, savedCatalogRecord, useCatalogEditAccess, useCatalogEditRecovery } from "./catalog-edit-recovery";
+import { CatalogEditAccessNotice, CatalogEditRetry, editAttemptKey, useCatalogEditAccess, useCatalogEditRecovery, type EditAttempt } from "./catalog-edit-recovery";
+import { currentCatalogDetailReady, readCatalogDetail, supplierDetailSchema } from "./catalog-detail-contract";
 
-type Supplier = { id: string; name: string; lead_time_days: number };
+type Supplier = { id: string; name: string; lead_time_days: number; archived_at?: string | null; lifecycle_version?: number };
 const schema = z.object({
   name: z.string().trim().min(1, "Enter a supplier name.").refine((value) => [...value].length <= 200, "Use at most 200 characters."),
   lead: z.string().max(32, "Use at most 32 digits.").regex(/^\d+$/, "Enter a whole number of days.").refine((value) => Number(value) <= 365, "Use 0 through 365 days."),
@@ -24,45 +25,56 @@ export function SupplierDetails({ organizationId, supplierID, canWrite }: { orga
 function SupplierWorkspace({ organizationId, supplierID, canWrite }: { organizationId: string; supplierID: string; canWrite: boolean }) {
   const { t: tr } = useI18n();
   const client = useQueryClient();
-  const [editing, setEditing] = useState(() => Boolean(client.getQueryData(editAttemptKey(organizationId, "suppliers", supplierID))));
+  const [editorRecord, setEditorRecord] = useState<Supplier | null>(() => client.getQueryData<EditAttempt<Input, Supplier>>(editAttemptKey(organizationId, "suppliers", supplierID))?.original ?? null);
   const access = useCatalogEditAccess(organizationId, "suppliers", supplierID, canWrite);
   const [notice, setNotice] = useState("");
-  const supplier = useQuery({ queryKey: ["supplier", organizationId, supplierID], queryFn: ({ signal }) => apiRequest<Supplier>(`/suppliers/${encodeURIComponent(supplierID)}`, { organizationId, signal }), refetchOnWindowFocus: false });
+  const supplier = useQuery({
+    queryKey: ["supplier", organizationId, supplierID],
+    queryFn: ({ signal }) => apiRequest<unknown>(`/suppliers/${encodeURIComponent(supplierID)}`, { organizationId, signal }),
+    select: (value) => readCatalogDetail(value, supplierDetailSchema, organizationId, supplierID),
+    retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false,
+  });
+  const busy = supplier.isPending || supplier.fetchStatus !== "idle";
+  const readable = supplier.isSuccess && !busy;
+  const ready = (activeOnly = false) => currentCatalogDetailReady(client.getQueryState(["supplier", organizationId, supplierID]), supplierDetailSchema, organizationId, supplierID, { activeOnly });
+  const writeAccess = { ...access, canSubmit: () => readable && ready() && access.canSubmit(), canStart: () => readable && ready(true) && access.canSubmit() };
   return <section aria-label={tr("Supplier details")}>
     <h3><Text value="Supplier details" /></h3>
-    {supplier.isPending && <p><Text value="Loading supplier details…" /></p>}
-    {supplier.isError && <div role="alert"><p>{<ErrorText error={supplier.error} />}</p><button onClick={() => void supplier.refetch()}><Text value="Retry supplier details" /></button></div>}
-    {supplier.data && <>
+    {busy ? <p role="status"><Text value="Loading supplier details…" /></p> : supplier.isError && <div role="alert"><p>{<ErrorText error={supplier.error} />}</p><button type="button" onClick={() => void supplier.refetch()}><Text value="Retry supplier details" /></button></div>}
+    {readable && supplier.data && <>
       <p>{supplier.data.name} {" "}<Text value="· lead time" />{" "}{supplier.data.lead_time_days} {" "}<Text value="days" /></p>
       <p><Text value="Changes apply to future planning and new purchase drafts. Existing order snapshots remain unchanged." /></p>
-      {access.allowed ? (editing ? <SupplierDetailsEditor organizationId={organizationId} supplier={supplier.data} access={access} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); setNotice("Supplier details saved."); }} onReload={async () => { setEditing(false); setNotice(""); await supplier.refetch(); }} /> : <button type="button" disabled={supplier.isFetching} onClick={() => { setEditing(true); setNotice(""); }}><Text value="Edit supplier details" /></button>) : <CatalogEditAccessNotice access={access} />}
+      {supplier.data.archived_at ? <p role="status"><Text value="This catalog record is archived. Restore it before editing." /></p> : access.allowed ? (!editorRecord && <button type="button" onClick={() => { if (writeAccess.canStart()) { setEditorRecord(supplier.data); setNotice(""); } }}><Text value="Edit supplier details" /></button>) : <CatalogEditAccessNotice access={access} />}
     </>}
-    {notice && <p role="status">{tr(notice)}</p>}
+    {editorRecord && access.allowed && <SupplierDetailsEditor organizationId={organizationId} supplier={editorRecord} access={writeAccess} concealed={!readable} onClose={() => setEditorRecord(null)} onSaved={() => { setEditorRecord(null); setNotice("Supplier details saved."); }} onReload={async () => { setEditorRecord(null); setNotice(""); await supplier.refetch(); }} />}
+    {readable && notice && <p role="status">{tr(notice)}</p>}
   </section>;
 }
 
-const resultSchema = savedCatalogRecord.extend({ lead_time_days: z.number().int().safe().min(0).max(365) });
-
-function SupplierDetailsEditor({ organizationId, supplier, access, onClose, onSaved, onReload }: { organizationId: string; supplier: Supplier; access: ReturnType<typeof useCatalogEditAccess>; onClose: () => void; onSaved: () => void; onReload: () => Promise<void> }) {
+function SupplierDetailsEditor({ organizationId, supplier, access, concealed, onClose, onSaved, onReload }: { organizationId: string; supplier: Supplier; access: ReturnType<typeof useCatalogEditAccess> & { canStart: () => boolean }; concealed: boolean; onClose: () => void; onSaved: () => void; onReload: () => Promise<void> }) {
   const { t: tr } = useI18n();
   const save = useCatalogEditRecovery<Input, Supplier>({
-    organizationId, resource: "suppliers", id: supplier.id, record: supplier, canSubmit: access.canSubmit, onDenied: access.onDenied,
+    organizationId, resource: "suppliers", id: supplier.id, record: supplier, canSubmit: access.canSubmit, canStart: access.canStart, onDenied: access.onDenied,
     body: (values, original) => ({ name: values.name, lead_time_days: Number(values.lead), expected_name: original.name, expected_lead_time_days: original.lead_time_days }),
     parse: (value, current) => {
-      const parsed = resultSchema.safeParse(value);
+      const parsed = supplierDetailSchema.safeParse(value);
       return parsed.success && parsed.data.id === supplier.id && parsed.data.organization_id === organizationId && parsed.data.name === current.body.name && parsed.data.lead_time_days === current.body.lead_time_days ? parsed.data : null;
     },
     onConfirmed: onSaved, invalidate: ["suppliers", "supplier-products", "recommendations"],
   });
   const form = useForm<Input>({ resolver: zodResolver(schema), defaultValues: save.attempt?.input ?? { name: save.original.name, lead: String(save.original.lead_time_days) } });
-  return <form className="metadata-inline-form" aria-label={tr("Edit supplier details")} noValidate onSubmit={form.handleSubmit(save.submit)}>
-    <fieldset className="supplier-terms-fields" disabled={save.locked}>
+  if (concealed) return null;
+  return <form className="metadata-inline-form" aria-label={tr("Edit supplier details")} noValidate onSubmit={(event) => {
+    if (!access.canStart()) { event.preventDefault(); return; }
+    void form.handleSubmit(save.submit)(event);
+  }}>
+    <fieldset className="supplier-terms-fields" disabled={save.locked || !access.canStart()}>
       <legend><Text value="Supplier identity and lead time" /></legend>
       <Field label={tr("Supplier display name")} error={form.formState.errors.name?.message}><input className={fieldClass} {...form.register("name")} /></Field>
       <Field label={tr("Supplier lead time (days)")} error={form.formState.errors.lead?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("lead")} /></Field>
       <button className="button" disabled={save.locked}>{save.working ? tr("Saving supplier details…") : tr("Save supplier details")}</button>
-      <button type="button" onClick={onClose}><Text value="Discard supplier detail edits" /></button>
     </fieldset>
+    <button type="button" disabled={save.locked} onClick={onClose}><Text value="Discard supplier detail edits" /></button>
     <CatalogEditRetry uncertain={save.uncertain} retry={save.retry} />
     {save.error && !save.attempt && <div role="alert"><p><ErrorText error={save.error} /></p>{save.canReload && <button type="button" onClick={() => void onReload()}><Text value="Reload latest supplier details" /></button>}</div>}
   </form>;

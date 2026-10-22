@@ -275,8 +275,8 @@ def run_command(*, name: str, command: list[str], run_dir: Path, timeout_seconds
 
 
 def local_database_url(value: str) -> str:
-    parsed = urlsplit(value)
     try:
+        parsed = urlsplit(value)
         port = parsed.port
     except ValueError as error:
         raise VerificationError("--database-url must use a valid PostgreSQL port") from error
@@ -303,6 +303,39 @@ def local_database_url(value: str) -> str:
     if any(word in database_name.lower() for word in ("prod", "production", "primary", "live")):
         raise VerificationError("--database-url must not target a production-like database")
     return value
+
+
+def runtime_database_url(value: str, owner_url: str) -> str:
+    if not value:
+        raise VerificationError("STOCKSENSE_E2E_RUNTIME_DATABASE_URL is required; owner fallback is forbidden")
+    try:
+        runtime = urlsplit(local_database_url(value))
+        owner = urlsplit(local_database_url(owner_url))
+        if (runtime.hostname, runtime.port or 5432, unquote(runtime.path)) != (owner.hostname, owner.port or 5432, unquote(owner.path)):
+            raise VerificationError("runtime and owner URLs must target the same isolated host, port and database")
+        if not all((runtime.username, runtime.password, owner.username, owner.password)):
+            raise VerificationError("runtime and owner URLs require explicit usernames and passwords")
+        if unquote(runtime.username) == unquote(owner.username) or unquote(runtime.password) == unquote(owner.password):
+            raise VerificationError("runtime and owner must use different login roles and passwords")
+    except ValueError as error:
+        raise VerificationError("invalid isolated database connection URL") from error
+    return value
+
+
+def database_secrets(*urls: str) -> tuple[str, ...]:
+    values = list(urls)
+    for url in urls:
+        password = urlsplit(url).password
+        if password:
+            values.extend((password, unquote(password)))
+    return tuple(values)
+
+
+def verification_environment(base_env: Mapping[str, str]) -> dict[str, str]:
+    # Never inherit an unrelated/shared database, libpq override or fixture secret.
+    return {name: value for name, value in base_env.items()
+            if not name.upper().startswith("PG") and not name.upper().endswith("DATABASE_URL")
+            and name.upper() not in {"STOCKSENSE_E2E", "STOCKSENSE_TEST_WORKER_URL", "AI_WORKER_TOKEN", "REAL_E2E"}}
 
 
 def live_worker_check_command() -> list[str]:
@@ -332,10 +365,7 @@ def make_run_dir(repo_root: Path) -> Path:
 
 
 def web_ui_environment(base_env: Mapping[str, str]) -> dict[str, str]:
-    environment = playwright_environment(base_env) | {"REAL_E2E": "0", "API_PROXY_TARGET": "http://127.0.0.1:0"}
-    for name in ("STOCKSENSE_E2E", "STOCKSENSE_TEST_DATABASE_URL", "STOCKSENSE_TEST_WORKER_URL", "AI_WORKER_TOKEN", "DATABASE_URL", "MIGRATION_DATABASE_URL"):
-        environment.pop(name, None)
-    return environment
+    return playwright_environment(verification_environment(base_env)) | {"REAL_E2E": "0", "API_PROXY_TARGET": "http://127.0.0.1:0"}
 
 def web_ui(args: argparse.Namespace) -> int:
     repo_root = generic_command_cwd()
@@ -344,8 +374,8 @@ def web_ui(args: argparse.Namespace) -> int:
         if any(not math.isfinite(timeout) or timeout <= 0 or timeout > 3600 for timeout in (args.timeout, args.build_timeout, args.ready_timeout)):
             raise VerificationError("Web UI timeouts must be finite values greater than zero and at most 3600 seconds")
         for spec in args.spec:
-            if spec not in {"login.spec.ts", "sales-import.spec.ts", "dashboard-bundle.spec.ts", "account-settings.spec.ts", "audit-trail.spec.ts", "inventory-ledger.spec.ts", "workflow-quantities.spec.ts"} or not (repo_root / "apps" / "web" / "e2e" / spec).is_file():
-                raise VerificationError("--spec must name a reviewed presentation spec: login.spec.ts, sales-import.spec.ts, dashboard-bundle.spec.ts, account-settings.spec.ts, audit-trail.spec.ts, inventory-ledger.spec.ts or workflow-quantities.spec.ts")
+            if spec not in {"login.spec.ts", "sales-import.spec.ts", "dashboard-bundle.spec.ts", "account-settings.spec.ts", "audit-trail.spec.ts", "inventory-ledger.spec.ts", "workflow-quantities.spec.ts", "catalog-create.spec.ts", "catalog-edit.spec.ts", "catalog-directory.spec.ts"} or not (repo_root / "apps" / "web" / "e2e" / spec).is_file():
+                raise VerificationError("--spec must name a reviewed presentation spec: login.spec.ts, sales-import.spec.ts, dashboard-bundle.spec.ts, account-settings.spec.ts, audit-trail.spec.ts, inventory-ledger.spec.ts, workflow-quantities.spec.ts, catalog-create.spec.ts, catalog-edit.spec.ts or catalog-directory.spec.ts")
         require_ports_available([4175])
     except VerificationError as error:
         write_evidence(run_dir, mode="web-ui", scope="presentation_only_no_backend_acceptance", status="configuration_failed", exit_code=EXIT_CONFIGURATION, error=str(error), finished_at=utc_now())
@@ -380,54 +410,58 @@ def browser(args: argparse.Namespace) -> int:
     repo_root = Path(__file__).resolve().parent.parent
     run_dir = make_run_dir(repo_root)
     try:
-        database_url = local_database_url(args.database_url)
+        database_url = local_database_url(args.database_url or "")
+        runtime_url = runtime_database_url(os.environ.get("STOCKSENSE_E2E_RUNTIME_DATABASE_URL", ""), database_url)
         require_ports_available([8092, 8080, 9091, 4175])
     except VerificationError as error:
         write_evidence(run_dir, mode="browser", status="configuration_failed", exit_code=EXIT_CONFIGURATION, error=str(error), finished_at=utc_now())
         print(f"verification evidence: {run_dir}")
         return EXIT_CONFIGURATION
     token = secrets.token_urlsafe(32)
-    base_env = os.environ.copy()
-    base_env.update({"STOCKSENSE_E2E": "1", "STOCKSENSE_TEST_DATABASE_URL": database_url, "STOCKSENSE_TEST_WORKER_URL": "http://127.0.0.1:8092", "AI_WORKER_TOKEN": token, "GOCACHE": str(repo_root / ".local" / "go-build")})
-    worker_env = base_env | {"HOST": "127.0.0.1", "PORT": "8092", "PYTHONPATH": str(repo_root / "services" / "ai-worker" / "src")}
-    worker = ManagedProcess("worker", [str(repo_root / "services" / "ai-worker" / ".venv" / "Scripts" / "python.exe"), "-m", "ai_worker.server"], run_dir, worker_env, None, (token, database_url))
-    harness = ManagedProcess("harness", [str(run_dir / "harness.exe"), "-test.run=^TestBrowserFixture$", f"-test.timeout={args.harness_timeout}"], run_dir, base_env, None, (token, database_url))
-    vite = ManagedProcess("vite", vite_command(repo_root, 4175), run_dir, base_env, repo_root / "apps" / "web", (token, database_url))
+    redactions = (token, *database_secrets(database_url, runtime_url))
+    base_env = verification_environment(os.environ) | {"GOCACHE": str(repo_root / ".local" / "go-build"), "API_PROXY_TARGET": "http://127.0.0.1:8080"}
+    worker_access = {"STOCKSENSE_TEST_WORKER_URL": "http://127.0.0.1:8092", "AI_WORKER_TOKEN": token}
+    owner_env = base_env | worker_access | {"STOCKSENSE_TEST_DATABASE_URL": database_url}
+    harness_env = base_env | worker_access | {"STOCKSENSE_E2E": "1", "STOCKSENSE_E2E_RUNTIME_DATABASE_URL": runtime_url}
+    worker_env = base_env | {"AI_WORKER_TOKEN": token, "HOST": "127.0.0.1", "PORT": "8092", "PYTHONPATH": str(repo_root / "services" / "ai-worker" / "src")}
+    worker = ManagedProcess("worker", [str(repo_root / "services" / "ai-worker" / ".venv" / "Scripts" / "python.exe"), "-m", "ai_worker.server"], run_dir, worker_env, None, redactions)
+    harness = ManagedProcess("harness", [str(run_dir / "harness.exe"), "-test.run=^TestBrowserFixture$", f"-test.timeout={args.harness_timeout}"], run_dir, harness_env, None, redactions)
+    vite = ManagedProcess("vite", vite_command(repo_root, 4175), run_dir, base_env, repo_root / "apps" / "web", redactions)
     result_code = EXIT_FAILED
     failure_detail: str | None = None
     try:
-        compile_result = run_command(name="build-harness", command=["go", "test", "-c", "./tests/e2e", "-o", str(run_dir / "harness.exe")], run_dir=run_dir, timeout_seconds=args.build_timeout, env=base_env, cwd=repo_root / "services" / "api", secrets_to_redact=(token, database_url), evidence_filename="build-harness.evidence.json")
+        compile_result = run_command(name="build-harness", command=["go", "test", "-c", "./tests/e2e", "-o", str(run_dir / "harness.exe")], run_dir=run_dir, timeout_seconds=args.build_timeout, env=base_env, cwd=repo_root / "services" / "api", secrets_to_redact=redactions, evidence_filename="build-harness.evidence.json")
         if compile_result.returncode:
             result_code = compile_result.returncode
         else:
             worker.start()
             worker.wait_ready("http://127.0.0.1:8092/healthz", args.ready_timeout)
-            worker_check = run_command(name="live-worker", command=live_worker_check_command(), run_dir=run_dir, timeout_seconds=95, env=base_env, cwd=repo_root / "services" / "api", secrets_to_redact=(token, database_url), evidence_filename="live-worker.evidence.json")
+            worker_check = run_command(name="live-worker", command=live_worker_check_command(), run_dir=run_dir, timeout_seconds=95, env=owner_env, cwd=repo_root / "services" / "api", secrets_to_redact=redactions, evidence_filename="live-worker.evidence.json")
             if worker_check.returncode:
                 result_code = worker_check.returncode
             else:
                 harness.start()
                 harness.wait_ready("http://127.0.0.1:8080/healthz", args.ready_timeout)
-                build_result = run_command(name="build-web", command=["npm.cmd", "run", "build", "--workspace", "@stocksense/web"], run_dir=run_dir, timeout_seconds=args.build_timeout, env=base_env, cwd=repo_root, secrets_to_redact=(token, database_url), evidence_filename="build-web.evidence.json")
+                build_result = run_command(name="build-web", command=["npm.cmd", "run", "build", "--workspace", "@stocksense/web"], run_dir=run_dir, timeout_seconds=args.build_timeout, env=base_env, cwd=repo_root, secrets_to_redact=redactions, evidence_filename="build-web.evidence.json")
                 if build_result.returncode:
                     result_code = build_result.returncode
                 else:
                     vite.start()
                     vite.wait_ready("http://127.0.0.1:4175", args.ready_timeout)
                     play_env = playwright_environment(base_env)
-                    result = run_command(name="playwright", command=playwright_command(run_dir, args.playwright_global_timeout_ms), run_dir=run_dir, timeout_seconds=args.timeout, env=play_env, cwd=repo_root, secrets_to_redact=(token, database_url), evidence_filename="playwright.evidence.json")
+                    result = run_command(name="playwright", command=playwright_command(run_dir, args.playwright_global_timeout_ms), run_dir=run_dir, timeout_seconds=args.timeout, env=play_env, cwd=repo_root, secrets_to_redact=redactions, evidence_filename="playwright.evidence.json")
                     result_code = result.returncode
     except VerificationError as error:
         result_code = EXIT_READINESS
-        failure_detail = redact_text(str(error), (token, database_url))
+        failure_detail = redact_text(str(error), redactions)
     except Exception as error:
         result_code = EXIT_FAILED
-        failure_detail = redact_text(str(error), (token, database_url))
+        failure_detail = redact_text(str(error), redactions)
     finally:
         cleanup_errors = close_processes((vite, harness, worker))
         result_code = result_after_cleanup(result_code, cleanup_errors)
         if cleanup_errors:
-            cleanup_detail = redact_text("; ".join(cleanup_errors), (token, database_url))
+            cleanup_detail = redact_text("; ".join(cleanup_errors), redactions)
             failure_detail = "; ".join(part for part in (failure_detail, cleanup_detail) if part)
         evidence_values: dict[str, object] = {
             "mode": "browser",
@@ -463,7 +497,7 @@ def main(argv: list[str] | None = None) -> int:
     web_parser.add_argument("--build-timeout", type=float, default=120)
     web_parser.add_argument("--ready-timeout", type=float, default=30)
     browser_parser = subparsers.add_parser("browser", help="run the local worker, Go fixture, and Playwright")
-    browser_parser.add_argument("--database-url", required=True)
+    browser_parser.add_argument("--database-url", default=os.environ.get("STOCKSENSE_TEST_DATABASE_URL"), help="isolated owner URL; prefer private STOCKSENSE_TEST_DATABASE_URL environment input")
     browser_parser.add_argument("--timeout", type=float, default=900)
     browser_parser.add_argument("--ready-timeout", type=float, default=30)
     browser_parser.add_argument("--build-timeout", type=float, default=120)

@@ -11,7 +11,7 @@ const supplier = { id: "10000000-0000-4000-8000-000000000001", organization_id: 
 function mount(canWrite = true, conflict = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   client.setQueryData(["organizations"], { items: [{ id: organizationOne, role: canWrite ? "organization_admin" : "viewer" }, { id: organizationTwo, role: canWrite ? "organization_admin" : "viewer" }] });
-  const fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => new Response(JSON.stringify(init?.method === "PATCH" ? conflict ? { error: { code: "conflict", message: "Supplier details changed. Reload the current details before saving again." } } : { ...supplier, name: "Revised farm", lead_time_days: 4 } : supplier), { status: init?.method === "PATCH" && conflict ? 409 : 200, headers: { "Content-Type": "application/json" } }));
+  const fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => new Response(JSON.stringify(init?.method === "PATCH" ? conflict ? { error: { code: "conflict", message: "Supplier details changed. Reload the current details before saving again." } } : { ...supplier, name: "Revised farm", lead_time_days: 4 } : { ...supplier, organization_id: new Headers(init?.headers).get("X-Organization-ID") }), { status: init?.method === "PATCH" && conflict ? 409 : 200, headers: { "Content-Type": "application/json" } }));
   vi.stubGlobal("fetch", fetch);
   const component = (organizationId: string) => <QueryClientProvider client={client}><SupplierDetails key={organizationId} organizationId={organizationId} supplierID={supplier.id} canWrite={canWrite} /></QueryClientProvider>;
   const view = render(component(organizationOne));

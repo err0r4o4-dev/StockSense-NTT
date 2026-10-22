@@ -67,6 +67,13 @@ func (session *session) recommendations(branch, product string) (any, error) {
 	}
 	items := []any{}
 	for _, target := range risks {
+		active, err := session.catalogProductActive(target.Product)
+		if err != nil {
+			return nil, err
+		}
+		if !active {
+			continue
+		}
 		need := max(target.Projection.ShortageMilli, target.Safety-target.Projection.EndingMilli)
 		if need <= 0 {
 			continue
@@ -148,8 +155,14 @@ func (session *session) recommendations(branch, product string) (any, error) {
 	return map[string]any{"items": items}, nil
 }
 
+func (session *session) catalogProductActive(product string) (bool, error) {
+	var active bool
+	err := session.tx.QueryRow(session.ctx, "SELECT EXISTS(SELECT 1 FROM products WHERE organization_id=$1 AND id=$2 AND archived_at IS NULL)", session.org, product).Scan(&active)
+	return active, err
+}
+
 func (session *session) planningQuotes(product string) ([]planningQuote, error) {
-	rows, err := session.tx.Query(session.ctx, "SELECT sp.supplier_id,s.name,s.lead_time_days,sp.unit_cost_minor,sp.moq_milli,sp.pack_milli FROM supplier_products sp JOIN suppliers s ON s.organization_id=sp.organization_id AND s.id=sp.supplier_id WHERE sp.organization_id=$1 AND sp.product_id=$2 ORDER BY sp.unit_cost_minor,s.lead_time_days,sp.supplier_id LIMIT 50", session.org, product)
+	rows, err := session.tx.Query(session.ctx, "SELECT sp.supplier_id,s.name,s.lead_time_days,sp.unit_cost_minor,sp.moq_milli,sp.pack_milli FROM supplier_products sp JOIN suppliers s ON s.organization_id=sp.organization_id AND s.id=sp.supplier_id AND s.archived_at IS NULL JOIN products p ON p.organization_id=sp.organization_id AND p.id=sp.product_id AND p.archived_at IS NULL WHERE sp.organization_id=$1 AND sp.product_id=$2 ORDER BY sp.unit_cost_minor,s.lead_time_days,sp.supplier_id LIMIT 50", session.org, product)
 	if err != nil {
 		return nil, err
 	}

@@ -10,6 +10,14 @@ func (session *session) supplierReference(supplier string) error {
 	return session.tx.QueryRow(session.ctx, "SELECT id FROM suppliers WHERE organization_id=$1 AND id=$2 FOR KEY SHARE", session.org, supplier).Scan(&id)
 }
 
+func (session *session) activeSupplierReference(supplier string) error {
+	if err := ids(supplier); err != nil {
+		return err
+	}
+	var id string
+	return session.tx.QueryRow(session.ctx, "SELECT id FROM suppliers WHERE organization_id=$1 AND id=$2 AND archived_at IS NULL FOR UPDATE", session.org, supplier).Scan(&id)
+}
+
 func (session *session) supplierCatalog(request *http.Request) (any, error) {
 	product, err := metadataProductFilter(session, request)
 	if err != nil {
@@ -46,10 +54,10 @@ func (session *session) saveSupplierTerms(data []byte) (any, error) {
 	if *input.Cost < 0 || *input.Cost > 1000000000 || *input.MOQ < 1 || *input.MOQ > 1000000000000 || *input.Pack < 1 || *input.Pack > 1000000000000 {
 		return nil, invalid("Unit cost must be 0 to 1000000000 minor units; MOQ and pack must be 1 to 1000000000000 thousandths.")
 	}
-	if err := session.supplierReference(input.Supplier); err != nil {
+	if err := session.activeSupplierReference(input.Supplier); err != nil {
 		return nil, err
 	}
-	if err := metadataProduct(session, input.Product); err != nil {
+	if err := metadataActiveProduct(session, input.Product); err != nil {
 		return nil, err
 	}
 	return session.object("INSERT INTO supplier_products(organization_id,supplier_id,product_id,unit_cost_minor,moq_milli,pack_milli) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(organization_id,supplier_id,product_id) DO UPDATE SET unit_cost_minor=excluded.unit_cost_minor,moq_milli=excluded.moq_milli,pack_milli=excluded.pack_milli RETURNING *,product_id AS id", session.org, input.Supplier, input.Product, *input.Cost, *input.MOQ, *input.Pack)

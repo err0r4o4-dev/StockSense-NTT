@@ -27,8 +27,12 @@ func (session *session) updateSupplier(id string, data []byte) (any, error) {
 	}
 	var currentName string
 	var currentLead int
-	if err := session.tx.QueryRow(session.ctx, "SELECT name,lead_time_days FROM suppliers WHERE organization_id=$1 AND id=$2 FOR UPDATE", session.org, id).Scan(&currentName, &currentLead); err != nil {
+	var archivedAt any
+	if err := session.tx.QueryRow(session.ctx, "SELECT name,lead_time_days,archived_at FROM suppliers WHERE organization_id=$1 AND id=$2 FOR UPDATE", session.org, id).Scan(&currentName, &currentLead, &archivedAt); err != nil {
 		return nil, err
+	}
+	if archivedAt != nil {
+		return nil, conflict("Archived suppliers must be restored before editing.")
 	}
 	if currentName != input.ExpectedName || currentLead != *input.ExpectedLead {
 		return nil, conflict("Supplier details changed. Reload the current details before saving again.")

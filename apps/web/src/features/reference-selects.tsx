@@ -1,16 +1,25 @@
 import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { FieldPath, FieldValues, UseFormRegister, UseFormRegisterReturn } from "react-hook-form";
-import { apiRequest, list } from "../lib/api";
+import { z } from "zod";
+import { ApiError, apiRequest } from "../lib/api";
 import { Field, fieldClass, useOrganization } from "../app";
+import { ValidatedReferenceSelect } from "./validated-reference-select";
 
 type Resource = Record<string, unknown> & { id?: string; name?: string; sku?: string; code?: string };
 type ResourceName = "branches" | "locations" | "products" | "suppliers" | "product-categories";
 
 const PAGE_SIZE = 20;
 const SENTINEL_LIMIT = 21;
+const choiceSchema = z.object({ id: z.string().min(1), name: z.string().optional(), sku: z.string().optional(), code: z.string().optional() }).passthrough();
+function choicePage(value: unknown, maximum: number): { items: Resource[] } {
+  const result = z.object({ items: z.array(choiceSchema).max(maximum) }).safeParse(value);
+  if (!result.success) throw new Error("Invalid reference choices.");
+  return result.data;
+}
+function accessDenied(error: unknown) { return error instanceof ApiError && (error.status === 401 || error.status === 403); }
 
 function resourceLabel(resource: Resource) {
   const primary = resource.name ?? resource.sku ?? resource.code ?? resource.id;
@@ -27,6 +36,9 @@ export interface ReferenceSelectProps<T extends FieldValues> {
   exclude?: string;
   current?: Resource & { id: string };
   paginated?: boolean;
+  search?: string;
+  disabled?: boolean;
+  validatePage?: (value: unknown, organizationId: string) => { items: Resource[] };
 }
 
 export function ReferenceSelect<T extends FieldValues>(props: ReferenceSelectProps<T>) {
@@ -44,24 +56,38 @@ function DefaultReferenceSelect<T extends FieldValues>({
   error,
   exclude,
   current,
+  validatePage,
+  disabled,
 }: ReferenceSelectProps<T>) {
   const { t: tr } = useI18n();
   const { organizationId } = useOrganization();
+  const registration = register(name);
+  const selectedValueRef = useRef(current?.id ?? "");
+  const selectRef = useRef<HTMLSelectElement | null>(null);
   const query = useQuery({
     queryKey: [resource, organizationId],
     enabled: Boolean(organizationId),
-    queryFn: () => list<Resource>(`/${resource}`, organizationId),
+    queryFn: ({ signal }) => apiRequest<unknown>(`/${resource}`, { organizationId, signal }),
+    // Shared reference caches may already contain an unvalidated list response.
+    select: (value) => validatePage ? validatePage(value, organizationId) : choicePage(value, 500),
   });
-  const options = query.data?.items.filter((item) => item.id !== exclude) ?? [];
-  const currentMissing = current && !options.some((item) => item.id === current.id);
-  const help = query.isPending ? "Loading choices…" : query.isError ? "Choices could not be loaded. Retry the page." : undefined;
+  const denied = accessDenied(query.error);
+  const options = useMemo(() => denied ? [] : query.data?.items.filter((item) => item.id !== exclude) ?? [], [denied, query.data, exclude]);
+  const currentMissing = !denied && current && !options.some((item) => item.id === current.id);
+  const help = query.isPending ? "Loading choices…" : denied ? "Permission required" : query.isError ? "Choices could not be loaded. Retry the page." : undefined;
+  useLayoutEffect(() => {
+    const select = selectRef.current;
+    if (select && selectedValueRef.current && Array.from(select.options).some((option) => option.value === selectedValueRef.current)) select.value = selectedValueRef.current;
+  }, [options, currentMissing]);
 
   return (
-    <Field label={label} error={error ?? help}>
+    <><Field label={label} error={error ?? help}>
       <select
         className={fieldClass}
-        disabled={query.isPending || query.isError || (!options.length && !current)}
-        {...register(name)}
+        disabled={disabled || query.isPending || query.isError || (!options.length && !current)}
+        {...registration}
+        ref={(element) => { registration.ref(element); selectRef.current = element; }}
+        onChange={(event) => { if (!disabled) { selectedValueRef.current = event.target.value; void registration.onChange(event); } }}
       >
         <option value="">{options.length ? tr("Choose {p0}", { p0: tr(label.toLowerCase()) }) : tr("No {p0} available", { p0: tr(resource) })}</option>
         {currentMissing && <option value={current.id}>{resourceLabel(current)} {" "}<Text value="(saved)" /></option>}
@@ -72,6 +98,8 @@ function DefaultReferenceSelect<T extends FieldValues>({
         ))}
       </select>
     </Field>
+    {query.isError && <button type="button" className="button" onClick={() => void query.refetch()}><Text value="Retry loading" />{" "}{resource}</button>}
+    </>
   );
 }
 
@@ -89,6 +117,10 @@ function PaginatedReferenceSelectReset<T extends FieldValues>(props: ReferenceSe
     }
     prevOrgRef.current = organizationId;
   }, [organizationId, props.name, registration]);
+
+  if (props.validatePage) {
+    return <ValidatedReferenceSelect key={organizationId} {...props} organizationId={organizationId} registration={registration} validatePage={props.validatePage} />;
+  }
 
   return (
     <PaginatedReferenceSelect
@@ -113,29 +145,47 @@ function PaginatedReferenceSelect<T extends FieldValues>({
   current,
   organizationId,
   registration,
+  search,
+  disabled,
 }: PaginatedReferenceSelectProps<T>) {
   const { t: tr } = useI18n();
   const selectedValueRef = useRef<string>(current?.id ?? "");
   const selectRef = useRef<HTMLSelectElement | null>(null);
+  const [selectedChoice, setSelectedChoice] = useState<Resource & { id: string } | undefined>();
+  const [quarantined, setQuarantined] = useState(false);
 
   const query = useInfiniteQuery({
-    queryKey: [resource, organizationId, "paginated"],
-    enabled: Boolean(organizationId),
+    queryKey: search === undefined ? [resource, organizationId, "paginated"] : [resource, organizationId, "paginated", search],
+    enabled: Boolean(organizationId) && !quarantined,
+    // A changed search starts at page zero, including when returning to a prior
+    // term. Ordinary reference consumers retain their existing cache lifetime.
+    gcTime: search === undefined ? undefined : 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     initialPageParam: 0,
-    queryFn: ({ pageParam, signal }) =>
-      apiRequest<{ items: Resource[] }>(
-        `/${resource}?limit=${SENTINEL_LIMIT}&offset=${pageParam}`,
+    queryFn: async ({ pageParam, signal }) =>
+      choicePage(await apiRequest<unknown>(
+        `/${resource}?limit=${SENTINEL_LIMIT}&offset=${pageParam}${search ? `&search=${encodeURIComponent(search)}` : ""}`,
         { organizationId, signal }
-      ),
+      ), SENTINEL_LIMIT),
     getNextPageParam: (lastPage, allPages) => {
-      if (lastPage.items.length > PAGE_SIZE) {
+      if (Array.isArray(lastPage?.items) && lastPage.items.length > PAGE_SIZE) {
         return allPages.length * PAGE_SIZE;
       }
       return undefined;
     },
+    select: (value) => ({ ...value, pages: value.pages.map((page) => choicePage(page, SENTINEL_LIMIT)) }),
   });
 
-  const options = (query.data?.pages.flatMap((page) =>
+  const deniedResponse = accessDenied(query.error);
+  const denied = deniedResponse || quarantined;
+  useEffect(() => { if (deniedResponse) setQuarantined(true); }, [deniedResponse]);
+  const retryChoices = async () => {
+    const result = await query.refetch();
+    if (result.isSuccess) setQuarantined(false);
+  };
+  const options = (denied ? [] : query.data?.pages.flatMap((page) =>
     page.items.slice(0, PAGE_SIZE)
   ) ?? []).filter((item) => item.id !== exclude);
 
@@ -146,8 +196,9 @@ function PaginatedReferenceSelect<T extends FieldValues>({
     return true;
   });
 
+  const savedChoice = selectedChoice ?? current;
   const currentMissing = Boolean(
-    current && !uniqueOptions.some((item) => item.id === current.id)
+    !denied && savedChoice && savedChoice.id !== exclude && !uniqueOptions.some((item) => item.id === savedChoice.id)
   );
 
   useLayoutEffect(() => {
@@ -163,7 +214,7 @@ function PaginatedReferenceSelect<T extends FieldValues>({
     }
   }, [uniqueOptions, currentMissing]);
 
-  const help = query.isPending
+  const help = denied ? "Permission required" : query.isPending
     ? "Loading choices…"
     : query.isError && !query.data
       ? "Choices could not be loaded. Retry the page."
@@ -174,23 +225,26 @@ function PaginatedReferenceSelect<T extends FieldValues>({
       <Field label={label} error={error ?? help}>
         <select
           className={fieldClass}
-          disabled={query.isPending || (query.isError && !query.data) || (!uniqueOptions.length && !current)}
+          disabled={disabled || denied || query.isPending || (query.isError && !query.data) || (!uniqueOptions.length && !currentMissing)}
           {...registration}
           ref={(el) => {
             registration.ref(el);
             selectRef.current = el;
           }}
           onChange={(event) => {
+            if (disabled) return;
             selectedValueRef.current = event.target.value;
+            const selected = uniqueOptions.find((item) => item.id === event.target.value) ?? (savedChoice?.id === event.target.value ? savedChoice : undefined);
+            setSelectedChoice(selected?.id ? { ...selected, id: selected.id } : undefined);
             void registration.onChange(event);
           }}
         >
           <option value="">
             {uniqueOptions.length ? tr("Choose {p0}", { p0: tr(label.toLowerCase()) }) : tr("No {p0} available", { p0: tr(resource) })}
           </option>
-          {currentMissing && current && (
-            <option key={current.id} value={current.id}>
-              {resourceLabel(current)} {" "}<Text value="(saved)" />{" "}</option>
+          {currentMissing && savedChoice && (
+            <option key={savedChoice.id} value={savedChoice.id}>
+              {resourceLabel(savedChoice)} {" "}<Text value="(saved)" />{" "}</option>
           )}
           {uniqueOptions.map((item) => (
             <option key={String(item.id)} value={String(item.id)}>
@@ -200,17 +254,18 @@ function PaginatedReferenceSelect<T extends FieldValues>({
         </select>
       </Field>
 
-      {query.isError && !query.data && (
+      {(denied || (query.isError && !query.data)) && (
         <button
           type="button"
           className="button"
-          onClick={() => void query.refetch()}
+          disabled={query.isFetching}
+          onClick={() => void retryChoices()}
         >
           <Text value="Retry loading" />{" "}{resource}
         </button>
       )}
 
-      {query.hasNextPage && (
+      {!denied && query.hasNextPage && (
         <div className="reference-select-actions" style={{ display: "grid", gap: "0.35rem" }}>
           <button
             type="button"

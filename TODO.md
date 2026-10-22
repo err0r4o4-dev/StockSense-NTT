@@ -6,6 +6,12 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 
 ## Open delivery work
 
+### Session B — Phase 3 edit lifecycle recovery
+- [x] Preserve product/supplier edit payloads, expected snapshots and idempotency keys through uncertain outcomes/remounts; lock replacement/discard/reload, recheck current catalog access, validate confirmations and preserve definitive conflict reload. Local evidence: 42 new regressions, 744 web tests, typecheck/lint/build, Go build/vet, 16 contract/bundle checks and 6 isolated intercepted browser checks pass.
+- [x] Record lifecycle operation coverage and milestone evidence; keep Phase 3 IN_PROGRESS. See docs/workflows/catalog-lifecycle.md and docs/deployment/session-b-catalog-edit-2026-10-22.md. Archive/restore remain absent; do not implement browser-only archive flags.
+- [?] Accept edit recovery against real signed identities and isolated PostgreSQL/race, including original same-key replay, one audit/outbox event, later remote changes, changed authority and existing stock/order snapshots. Requires approved Go execution, Session B-owned database and designated identities; preserve Session A environment/evidence/fixtures.
+- [ ] Complete independent catalog-directory pagination using existing stable list API; supplier server search/category/status filtering and archive/restore require backend contracts and their relevant acceptance gates.
+
 ### Session B — catalog creation recovery
 - [x] Replace generic product/supplier creation with current-role-gated, tenant-scoped immutable same-key retry; prevent duplicate submits, retain uncertain outcomes across route remounts, validate saved responses and preserve exact integer inputs. Local evidence: 23 new regressions, 702 web tests, typecheck/lint/build, Go build/vet, 16 contract/bundle checks and 2 intercepted desktop/mobile browser checks pass; existing API owns persistence, authorization and atomic audit/outbox.
 - [x] Review the diff and record Session B evidence and roadmap classifications without changing Session A evidence/runtime/fixtures. Evidence: docs/deployment/session-b-catalog-creation-2026-10-22.md. Phase 3 remains IN_PROGRESS; recovery is session-memory only.

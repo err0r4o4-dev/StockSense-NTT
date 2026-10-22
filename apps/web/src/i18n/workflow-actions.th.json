@@ -25,5 +25,10 @@
   "The creation outcome is unconfirmed. Retry the same creation to reconcile it. Recovery remains in this session only; after a reload, inspect saved catalog records before creating another.": "ยังยืนยันผลการสร้างไม่ได้ ลองสร้างรายการเดิมอีกครั้งเพื่อตรวจสอบผล ข้อมูลกู้คืนอยู่ในเซสชันนี้เท่านั้น หลังโหลดหน้าใหม่ ให้ตรวจสอบข้อมูลแค็ตตาล็อกที่บันทึกไว้ก่อนสร้างรายการถัดไป",
   "The server rejected this creation. Correct the draft before trying again.": "เซิร์ฟเวอร์ปฏิเสธการสร้างรายการนี้ แก้ไขร่างก่อนลองอีกครั้ง",
   "Retry same creation": "ลองสร้างรายการเดิมอีกครั้ง",
-  "Creation confirmed by the server.": "เซิร์ฟเวอร์ยืนยันการสร้างแล้ว"
+  "Creation confirmed by the server.": "เซิร์ฟเวอร์ยืนยันการสร้างแล้ว",
+  "Current catalog permission is required to edit these details.": "ต้องมีสิทธิ์แค็ตตาล็อกปัจจุบันเพื่อแก้ไขรายละเอียดนี้",
+  "The server denied this detail update. Refresh access before retrying.": "เซิร์ฟเวอร์ปฏิเสธการแก้ไขรายละเอียดนี้ โปรดรีเฟรชสิทธิ์ก่อนลองอีกครั้ง",
+  "Refresh detail update access": "รีเฟรชสิทธิ์แก้ไขรายละเอียด",
+  "The detail update is unconfirmed. Retry the same update before discarding or reloading. Recovery remains in this session only; after a reload, inspect saved details before editing again.": "ยังยืนยันผลการแก้ไขรายละเอียดไม่ได้ ลองบันทึกการแก้ไขเดิมอีกครั้งก่อนทิ้งร่างหรือโหลดข้อมูลใหม่ ข้อมูลกู้คืนอยู่ในเซสชันนี้เท่านั้น หลังโหลดหน้าใหม่ ให้ตรวจสอบรายละเอียดที่บันทึกไว้ก่อนแก้ไขอีกครั้ง",
+  "Retry same detail update": "ลองบันทึกการแก้ไขเดิมอีกครั้ง"
 }

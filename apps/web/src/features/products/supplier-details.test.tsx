@@ -4,15 +4,18 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { SupplierDetails } from "./supplier-details";
 
-const supplier = { id: "supplier", name: "Farm", lead_time_days: 2 };
+const organizationOne = "00000000-0000-4000-8000-000000000001";
+const organizationTwo = "00000000-0000-4000-8000-000000000002";
+const supplier = { id: "10000000-0000-4000-8000-000000000001", organization_id: organizationOne, created_at: "2026-10-22T08:00:00Z", name: "Farm", lead_time_days: 2 };
 
 function mount(canWrite = true, conflict = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  client.setQueryData(["organizations"], { items: [{ id: organizationOne, role: canWrite ? "organization_admin" : "viewer" }, { id: organizationTwo, role: canWrite ? "organization_admin" : "viewer" }] });
   const fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => new Response(JSON.stringify(init?.method === "PATCH" ? conflict ? { error: { code: "conflict", message: "Supplier details changed. Reload the current details before saving again." } } : { ...supplier, name: "Revised farm", lead_time_days: 4 } : supplier), { status: init?.method === "PATCH" && conflict ? 409 : 200, headers: { "Content-Type": "application/json" } }));
   vi.stubGlobal("fetch", fetch);
   const component = (organizationId: string) => <QueryClientProvider client={client}><SupplierDetails key={organizationId} organizationId={organizationId} supplierID={supplier.id} canWrite={canWrite} /></QueryClientProvider>;
-  const view = render(component("tenant-one"));
-  return { fetch, switchTenant: () => view.rerender(component("tenant-two")) };
+  const view = render(component(organizationOne));
+  return { fetch, switchTenant: () => view.rerender(component(organizationTwo)) };
 }
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -28,7 +31,7 @@ it("saves supplier changes with the exact original snapshot and tenant", async (
   await screen.findByText("Supplier details saved.");
   const request = fetch.mock.calls.find(([, init]) => init?.method === "PATCH");
   expect(JSON.parse(request![1]!.body as string)).toEqual({ name: "Revised farm", lead_time_days: 4, expected_name: "Farm", expected_lead_time_days: 2 });
-  expect((request![1]!.headers as Headers).get("X-Organization-ID")).toBe("tenant-one");
+  expect((request![1]!.headers as Headers).get("X-Organization-ID")).toBe(organizationOne);
 });
 
 it("retains stale drafts on conflict until an explicit reload", async () => {

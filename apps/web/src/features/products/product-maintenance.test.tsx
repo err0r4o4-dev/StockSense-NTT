@@ -4,10 +4,13 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProductMaintenance } from "./product-maintenance";
 
-const original = { id: "product-one", sku: "OLD", name: "Apples", unit: "each", safety_stock_milli: 1000, category_id: null };
+const organizationOne = "00000000-0000-4000-8000-000000000001";
+const organizationTwo = "00000000-0000-4000-8000-000000000002";
+const original = { id: "10000000-0000-4000-8000-000000000001", organization_id: organizationOne, created_at: "2026-10-22T08:00:00Z", sku: "OLD", name: "Apples", unit: "each", safety_stock_milli: 1000, category_id: null };
 
 function mount(canWrite = true, conflict = false, pending?: Promise<Response>) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } });
+  client.setQueryData(["organizations"], { items: [{ id: organizationOne, role: canWrite ? "organization_admin" : "viewer" }, { id: organizationTwo, role: canWrite ? "organization_admin" : "viewer" }] });
   const saved = vi.fn();
   const fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === "PATCH" && pending) return pending;
@@ -15,8 +18,8 @@ function mount(canWrite = true, conflict = false, pending?: Promise<Response>) {
   });
   vi.stubGlobal("fetch", fetch);
   const component = (organizationId: string) => <QueryClientProvider client={client}><ProductMaintenance key={organizationId} organizationId={organizationId} productID={original.id} canWrite={canWrite} onSaved={saved} /></QueryClientProvider>;
-  const view = render(component("tenant-one"));
-  return { fetch, saved, switchTenant: () => view.rerender(component("tenant-two")) };
+  const view = render(component(organizationOne));
+  return { fetch, saved, switchTenant: () => view.rerender(component(organizationTwo)) };
 }
 
 async function edit() {
@@ -37,7 +40,7 @@ it("saves exact product values and original snapshot without changing the base u
   await waitFor(() => expect(saved).toHaveBeenCalledWith(expect.objectContaining({ sku: "NEW", safety_stock_milli: 2500 })));
   const request = fetch.mock.calls.find(([, init]) => init?.method === "PATCH");
   expect(JSON.parse(request![1]!.body as string)).toEqual({ sku: "NEW", name: "Fresh apples", safety_stock_milli: 2500, expected_sku: "OLD", expected_name: "Apples", expected_safety_stock_milli: 1000 });
-  expect((request![1]!.headers as Headers).get("X-Organization-ID")).toBe("tenant-one");
+  expect((request![1]!.headers as Headers).get("X-Organization-ID")).toBe(organizationOne);
 });
 
 it("retains conflicting edits until explicitly reloading current details", async () => {

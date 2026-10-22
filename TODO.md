@@ -6,9 +6,19 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 
 ## Open delivery work
 
+### Session B — approved Docker Linux P0 verification (2026-10-23)
+- [x] Use explicitly approved desktop-linux with an owned internal Compose network, tmpfs PostgreSQL16 and separate random migration/runtime credentials; verify actual runner/startup and actual-LOGIN handler/RLS/RBAC/receiving/replay/rollback/ledger.
+- [x] Verify Go build/vet/full race:126 top-level+95 subtests PASS,0 FAIL,2 opt-in SKIP (browser fixture/live worker); missing-grant negative control FAIL then migration15 repair PASS. Source/image manifests and owned-only cleanup recorded. Handoff: docs/deployment/session-b-approved-docker-p0-2026-10-23.md.
+- [?] Real Cognito-provider/browser acceptance still requires designated identities. P0 cannot close until Session A independently accepts the evidence.
+
+### Session B — P0 restricted runtime acceptance (2026-10-23)
+- [x] Recheck Docker/Compose: Engine29.8.2/Compose5.5.1 now available. Smart App Control state1 and migrate/purchasing denials remain; preserve shared services, credentials and Session A evidence.
+- [x] Verify new disposable Docker fresh/upgrade SQL checks 146/146, Python58, contract/source-wiring15 and generated-contract drift; record 140-file source manifest and cleanup. Handoff: docs/deployment/session-b-p0-runtime-acceptance-2026-10-23.md.
+- [?] Historical checkpoint: Docker Go execution was subsequently explicitly approved and isolated runtime/handler/race checks passed above. Real Cognito-provider acceptance still requires designated identities; shared configs remain untouched and P0 awaits Session A independent acceptance. Do not retry blocked Windows executables.
+
 ### Session B — reproducible native SQL verifier
 - [x] Promote the owned native PostgreSQL adapter into repository tooling; verify environment/credential isolation, ownership checks and failure cleanup with 10 Python regressions.
-- [x] Run the existing fresh/upgrade security and extracted supplier-search/product-category SQL checks on separate disposable clusters; 214/214 SQL checks passed and every cluster reported graceful stop/process closure. Evidence: docs/deployment/session-b-native-verifier-2026-10-22.md.
+- [x] Run the existing fresh/upgrade security and extracted supplier-search/product-category SQL checks on separate disposable clusters; 218/218 SQL checks passed and every cluster reported graceful stop/process closure. Evidence: docs/deployment/session-b-native-verifier-2026-10-22.md.
 - [?] Go API/migration-runner and signed-session acceptance remain blocked by Application Control/identity gates; SQL evidence does not resolve P0.
 
 ### Session B — native isolated P0 SQL recheck

@@ -39,8 +39,8 @@ test.describe("optional dashboard chart presentation (intercepted API)", () => {
     const disclosure = page.getByText("View sales observations", { exact: true });
     await disclosure.focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("table", { name: "Sales trend observations" })).toContainText("1200");
-    await expect(page.getByRole("table", { name: "Sales trend observations" })).toContainText("2026-10-20");
+    await expect(page.getByRole("table", { name: "Sales trend observations" })).toContainText("1,200");
+    await expect(page.getByRole("table", { name: "Sales trend observations" })).toContainText("Oct 20, 2026");
     await page.keyboard.press("Space");
     await expect(page.getByRole("table", { name: "Sales trend observations" })).toBeHidden();
   });
@@ -51,7 +51,7 @@ test.describe("optional dashboard chart presentation (intercepted API)", () => {
     await page.goto("/dashboard");
     await expect(page.getByRole("alert")).toContainText("Sales chart could not load");
     await page.getByText("View sales observations", { exact: true }).click();
-    await expect(page.getByRole("table", { name: "Sales trend observations" })).toContainText("1200");
+    await expect(page.getByRole("table", { name: "Sales trend observations" })).toContainText("1,200");
     await expect(page.getByText("product count", { exact: true })).toBeVisible();
   });
 

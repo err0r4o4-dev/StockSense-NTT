@@ -1,3 +1,4 @@
+import { Text } from "./i18n/text";
 import { Component, lazy, Suspense, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Catalog, Dashboard, useOrganization } from "./app";
@@ -18,14 +19,14 @@ class RouteBoundary extends Component<{ children: ReactNode }, { failed: boolean
   static getDerivedStateFromError() { return { failed: true }; }
   render() {
     if (!this.state.failed) return this.props.children;
-    return <section className="panel" role="alert"><h1>This page could not load</h1><p>Reload to retry, or choose another page from navigation. Your saved records remain on the server; check their latest state before retrying an action.</p><button className="button" onClick={() => window.location.reload()}>Reload page</button></section>;
+    return <section className="panel" role="alert"><h1><Text value="This page could not load" /></h1><p><Text value="Reload to retry, or choose another page from navigation. Your saved records remain on the server; check their latest state before retrying an action." /></p><button className="button" onClick={() => window.location.reload()}><Text value="Reload page" /></button></section>;
   }
 }
 
 export function OperationalRoutes() {
   const location = useLocation();
   const { organizationId } = useOrganization();
-  return <RouteBoundary key={`${organizationId}:${location.pathname}`}><Suspense fallback={<div className="state" role="status">Loading page…</div>}><Routes>
+  return <RouteBoundary key={`${organizationId}:${location.pathname}`}><Suspense fallback={<div className="state" role="status"><Text value="Loading page…" /></div>}><Routes>
     <Route path="/dashboard" element={<Dashboard />} />
     <Route path="/catalog" element={<Catalog />} />
     <Route path="/locations" element={<Locations />} />

@@ -1,3 +1,6 @@
+import { useI18n } from "../../i18n/provider";
+import { formatDate, formatNumber } from "../../i18n/core";
+import { Text } from "../../i18n/text";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -17,6 +20,7 @@ const decisionSchema = z.object({
 });
 
 function DecisionForm({ order, onSuccess }: { order: PurchaseOrder; onSuccess: () => void }) {
+  const { t: tr } = useI18n();
   const { organizationId } = useOrganization();
   const refresh = useRefreshApprovals();
   const form = useForm<z.infer<typeof decisionSchema>>({ resolver: zodResolver(decisionSchema), defaultValues: { action: "approve", reason: "" } });
@@ -25,35 +29,36 @@ function DecisionForm({ order, onSuccess }: { order: PurchaseOrder; onSuccess: (
     onSuccess: async () => { onSuccess(); await refresh(); },
   });
   return <form className="form-panel" onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
-    <Field label="Decision"><select className={fieldClass} {...form.register("action")}><option value="approve">Approve current step</option><option value="reject">Reject order</option><option value="request-changes">Request changes</option></select></Field>
-    <Field label="Decision reason" error={form.formState.errors.reason?.message}><textarea className={fieldClass} rows={3} maxLength={2000} {...form.register("reason")} /></Field>
-    <p className="field-help">A reason is required when requesting changes. The server revalidates role, branch, creator restrictions, expiry, document version and step.</p>
+    <Field label={tr("Decision")}><select className={fieldClass} {...form.register("action")}><option value="approve"><Text value="Approve current step" /></option><option value="reject"><Text value="Reject order" /></option><option value="request-changes"><Text value="Request changes" /></option></select></Field>
+    <Field label={tr("Decision reason")} error={form.formState.errors.reason?.message}><textarea className={fieldClass} rows={3} maxLength={2000} {...form.register("reason")} /></Field>
+    <p className="field-help"><Text value="A reason is required when requesting changes. The server revalidates role, branch, creator restrictions, expiry, document version and step." /></p>
     <MutationError error={mutation.error} />
-    <button className="button" disabled={mutation.isPending}>{mutation.isPending ? "Recording…" : "Record decision"}</button>
+    <button className="button" disabled={mutation.isPending}>{mutation.isPending ? tr("Recording…") : tr("Record decision")}</button>
   </form>;
 }
 
 function PurchaseOrderApprovalInbox({ canDecide }: { canDecide: boolean }) {
+  const { t: tr, locale } = useI18n();
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<PurchaseOrder | null>(null);
   const [saved, setSaved] = useState(false);
   const orders = useCollection<PurchaseOrder>("purchase-orders", offset, "status=pending_approval");
   return <>
     <section className="panel">
-      <div className="approval-heading"><div><h2>Pending purchase orders</h2><p>All pending orders in your authorized branches, not only requests assigned to your role.</p></div><button className="secondary-button" disabled={orders.isFetching} onClick={() => { setSelected(null); void orders.refetch(); }}>Refresh orders</button></div>
-      {saved && <p className="success" role="status">Decision recorded. Supplier release remains a separate action.</p>}
-      <CollectionState query={orders} empty="No pending purchase orders.">{(items) => <ul className="approval-order-list">{items.map((order) => <li key={order.id}>
-        <div><h3>{order.supplier_name}</h3><p>{order.location_name} · Version {order.version} · Step {order.approval_step_index + 1} of {order.approval_steps?.length ?? 0}</p><p>{order.total_minor.toLocaleString()} {order.currency} minor units</p></div>
-        <button className="secondary-button" aria-label={`Review ${order.supplier_name}`} aria-pressed={selected?.id === order.id} onClick={() => { setSelected(order); setSaved(false); }}>Review order</button>
+      <div className="approval-heading"><div><h2><Text value="Pending purchase orders" /></h2><p><Text value="All pending orders in your authorized branches, not only requests assigned to your role." /></p></div><button className="secondary-button" disabled={orders.isFetching} onClick={() => { setSelected(null); void orders.refetch(); }}><Text value="Refresh orders" /></button></div>
+      {saved && <p className="success" role="status"><Text value="Decision recorded. Supplier release remains a separate action." /></p>}
+      <CollectionState query={orders} empty={tr("No pending purchase orders.")}>{(items) => <ul className="approval-order-list">{items.map((order) => <li key={order.id}>
+        <div><h3>{order.supplier_name}</h3><p>{order.location_name} {" "}<Text value="· Version" />{" "}{order.version} {" "}<Text value="· Step" />{" "}{order.approval_step_index + 1} {" "}<Text value="of" />{" "}{order.approval_steps?.length ?? 0}</p><p>{formatNumber(order.total_minor, locale)} {order.currency} {" "}<Text value="minor units" /></p></div>
+        <button className="secondary-button" aria-label={tr("Review {p0}", { p0: order.supplier_name })} aria-pressed={selected?.id === order.id} onClick={() => { setSelected(order); setSaved(false); }}><Text value="Review order" /></button>
       </li>)}</ul>}</CollectionState>
-      {orders.isSuccess && <Pagination label="Pending order pages" offset={offset} next={orders.data.next_offset} busy={orders.isFetching} onChange={(value) => { setSelected(null); setOffset(value); }} />}
+      {orders.isSuccess && <Pagination label={tr("Pending order pages")} offset={offset} next={orders.data.next_offset} busy={orders.isFetching} onChange={(value) => { setSelected(null); setOffset(value); }} />}
     </section>
-    {selected && <section className="panel approval-review" aria-label="Order review">
-      <h2>Review {selected.supplier_name}</h2><p className="resource-id">Order {selected.id}</p><OrderFacts order={selected} />
-      <h3>Ordered items</h3><ul>{selected.items.map((item) => <li className="resource-id" key={item.product_id}>{item.product_id} · {item.quantity_milli.toLocaleString()} thousandths · {item.unit_cost_minor.toLocaleString()} minor units per unit</li>)}</ul>
-      <p>Current role: <strong>{selected.approval_steps?.[selected.approval_step_index]?.approver_role.replaceAll("_", " ") ?? "Not set"}</strong></p>
-      <p>Approval expires: <time dateTime={selected.approval_expires_at ?? undefined}>{dateTime(selected.approval_expires_at)}</time></p>
-      {canDecide ? <DecisionForm key={`${selected.id}:${selected.version}:${selected.approval_step_index}`} order={selected} onSuccess={() => { setSelected(null); setSaved(true); }} /> : <p>Your organization role cannot record approval decisions.</p>}
+    {selected && <section className="panel approval-review" aria-label={tr("Order review")}>
+      <h2><Text value="Review" />{" "}{selected.supplier_name}</h2><p className="resource-id"><Text value="Order" />{" "}{selected.id}</p><OrderFacts order={selected} />
+      <h3><Text value="Ordered items" /></h3><ul>{selected.items.map((item) => <li className="resource-id" key={item.product_id}>{item.product_id} · {formatNumber(item.quantity_milli, locale)} {" "}<Text value="thousandths ·" />{" "}{formatNumber(item.unit_cost_minor, locale)} {" "}<Text value="minor units per unit" /></li>)}</ul>
+      <p><Text value="Current role:" />{" "}<strong>{selected.approval_steps?.[selected.approval_step_index]?.approver_role ? tr(selected.approval_steps[selected.approval_step_index].approver_role) : tr("Not set")}</strong></p>
+      <p><Text value="Approval expires:" />{" "}{selected.approval_expires_at ? <time dateTime={selected.approval_expires_at}>{dateTime(selected.approval_expires_at, locale)}</time> : <Text value="Not set" />}</p>
+      {canDecide ? <DecisionForm key={`${selected.id}:${selected.version}:${selected.approval_step_index}`} order={selected} onSuccess={() => { setSelected(null); setSaved(true); }} /> : <p><Text value="Your organization role cannot record approval decisions." /></p>}
       <ApprovalHistory key={selected.id} orderId={selected.id} />
     </section>}
   </>;
@@ -61,6 +66,7 @@ function PurchaseOrderApprovalInbox({ canDecide }: { canDecide: boolean }) {
 
 
 function TransferDecisionForm({ transfer, onSuccess }: { transfer: TransferOrder; onSuccess: () => void }) {
+  const { t: tr } = useI18n();
   const { organizationId } = useOrganization();
   const refresh = useRefreshApprovals();
   const form = useForm<z.infer<typeof decisionSchema>>({ resolver: zodResolver(decisionSchema), defaultValues: { action: "approve", reason: "" } });
@@ -69,41 +75,42 @@ function TransferDecisionForm({ transfer, onSuccess }: { transfer: TransferOrder
     onSuccess: async () => { onSuccess(); await refresh(); },
   });
   return <form className="form-panel" onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
-    <Field label="Decision"><select className={fieldClass} {...form.register("action")}><option value="approve">Approve current step</option><option value="reject">Reject transfer</option></select></Field>
-    <Field label="Decision reason" error={form.formState.errors.reason?.message}><textarea className={fieldClass} rows={3} maxLength={2000} {...form.register("reason")} /></Field>
-    <p className="field-help">The server revalidates role, branch, creator restrictions, expiry, document version and step.</p>
+    <Field label={tr("Decision")}><select className={fieldClass} {...form.register("action")}><option value="approve"><Text value="Approve current step" /></option><option value="reject"><Text value="Reject transfer" /></option></select></Field>
+    <Field label={tr("Decision reason")} error={form.formState.errors.reason?.message}><textarea className={fieldClass} rows={3} maxLength={2000} {...form.register("reason")} /></Field>
+    <p className="field-help"><Text value="The server revalidates role, branch, creator restrictions, expiry, document version and step." /></p>
     <MutationError error={mutation.error} />
-    <button className="button" disabled={mutation.isPending}>{mutation.isPending ? "Recording…" : "Record decision"}</button>
+    <button className="button" disabled={mutation.isPending}>{mutation.isPending ? tr("Recording…") : tr("Record decision")}</button>
   </form>;
 }
 
 function TransferApprovalInbox({ canDecide }: { canDecide: boolean }) {
+  const { t: tr, locale } = useI18n();
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<TransferOrder | null>(null);
   const [saved, setSaved] = useState(false);
   const transfers = useCollection<TransferOrder>("transfers", offset, "status=pending_approval");
   return <>
     <section className="panel">
-      <div className="approval-heading"><div><h2>Pending transfers</h2><p>All pending transfers in your authorized branches awaiting supervisor or manager approval.</p></div><button className="secondary-button" disabled={transfers.isFetching} onClick={() => { setSelected(null); void transfers.refetch(); }}>Refresh transfers</button></div>
-      {saved && <p className="success" role="status">Transfer decision recorded.</p>}
-      <CollectionState query={transfers} empty="No pending transfers.">{(items) => <ul className="approval-order-list">{items.map((transfer) => <li key={transfer.id}>
-        <div><h3>{transfer.source_name ?? transfer.source_location_id} → {transfer.destination_name ?? transfer.destination_location_id}</h3><p>Version {transfer.version} · Step {transfer.approval_step_index + 1} of {transfer.approval_steps?.length ?? 1} · {transfer.items?.length ?? 0} items</p>{transfer.expected_date && <p>Expected: {transfer.expected_date}</p>}</div>
-        <button className="secondary-button" aria-label={`Review transfer ${transfer.id}`} aria-pressed={selected?.id === transfer.id} onClick={() => { setSelected(transfer); setSaved(false); }}>Review transfer</button>
+      <div className="approval-heading"><div><h2><Text value="Pending transfers" /></h2><p><Text value="All pending transfers in your authorized branches awaiting supervisor or manager approval." /></p></div><button className="secondary-button" disabled={transfers.isFetching} onClick={() => { setSelected(null); void transfers.refetch(); }}><Text value="Refresh transfers" /></button></div>
+      {saved && <p className="success" role="status"><Text value="Transfer decision recorded." /></p>}
+      <CollectionState query={transfers} empty={tr("No pending transfers.")}>{(items) => <ul className="approval-order-list">{items.map((transfer) => <li key={transfer.id}>
+        <div><h3>{transfer.source_name ?? transfer.source_location_id} → {transfer.destination_name ?? transfer.destination_location_id}</h3><p><Text value="Version" />{" "}{transfer.version} {" "}<Text value="· Step" />{" "}{transfer.approval_step_index + 1} {" "}<Text value="of" />{" "}{transfer.approval_steps?.length ?? 1} · {transfer.items?.length ?? 0} {" "}<Text value="items" /></p>{transfer.expected_date && <p><Text value="Expected:" />{" "}{formatDate(transfer.expected_date, locale)}</p>}</div>
+        <button className="secondary-button" aria-label={tr("Review transfer {p0}", { p0: transfer.id })} aria-pressed={selected?.id === transfer.id} onClick={() => { setSelected(transfer); setSaved(false); }}><Text value="Review transfer" /></button>
       </li>)}</ul>}</CollectionState>
-      {transfers.isSuccess && <Pagination label="Pending transfer pages" offset={offset} next={transfers.data.next_offset} busy={transfers.isFetching} onChange={(value) => { setSelected(null); setOffset(value); }} />}
+      {transfers.isSuccess && <Pagination label={tr("Pending transfer pages")} offset={offset} next={transfers.data.next_offset} busy={transfers.isFetching} onChange={(value) => { setSelected(null); setOffset(value); }} />}
     </section>
-    {selected && <section className="panel approval-review" aria-label="Transfer review">
-      <h2>Review transfer</h2><p className="resource-id">Transfer {selected.id}</p>
+    {selected && <section className="panel approval-review" aria-label={tr("Transfer review")}>
+      <h2><Text value="Review transfer" /></h2><p className="resource-id"><Text value="Transfer" />{" "}{selected.id}</p>
       <div className="approval-facts">
-        <div><span>Source</span><strong>{selected.source_name ?? selected.source_location_id}</strong></div>
-        <div><span>Destination</span><strong>{selected.destination_name ?? selected.destination_location_id}</strong></div>
-        <div><span>Status</span><span className={`status-pill status-${selected.status}`}>{selected.status}</span></div>
-        <div><span>Version</span><strong>{selected.version}</strong></div>
+        <div><span><Text value="Source" /></span><strong>{selected.source_name ?? selected.source_location_id}</strong></div>
+        <div><span><Text value="Destination" /></span><strong>{selected.destination_name ?? selected.destination_location_id}</strong></div>
+        <div><span><Text value="Status" /></span><span className={`status-pill status-${selected.status}`}>{tr(selected.status === "pending_approval" ? "pending" : selected.status)}</span></div>
+        <div><span><Text value="Version" /></span><strong>{selected.version}</strong></div>
       </div>
-      <h3>Transfer items</h3><ul>{selected.items.map((item) => <li className="resource-id" key={item.product_id}>{item.product_id} · {item.quantity_milli.toLocaleString()} thousandths</li>)}</ul>
-      <p>Current role: <strong>{selected.approval_steps?.[selected.approval_step_index]?.approver_role.replaceAll("_", " ") ?? "Not set"}</strong></p>
-      <p>Approval expires: <time dateTime={selected.approval_expires_at ?? undefined}>{dateTime(selected.approval_expires_at)}</time></p>
-      {canDecide ? <TransferDecisionForm key={`${selected.id}:${selected.version}:${selected.approval_step_index}`} transfer={selected} onSuccess={() => { setSelected(null); setSaved(true); }} /> : <p>Your organization role cannot record approval decisions.</p>}
+      <h3><Text value="Transfer items" /></h3><ul>{selected.items.map((item) => <li className="resource-id" key={item.product_id}>{item.product_id} · {formatNumber(item.quantity_milli, locale)} {" "}<Text value="thousandths" /></li>)}</ul>
+      <p><Text value="Current role:" />{" "}<strong>{selected.approval_steps?.[selected.approval_step_index]?.approver_role ? tr(selected.approval_steps[selected.approval_step_index].approver_role) : tr("Not set")}</strong></p>
+      <p><Text value="Approval expires:" />{" "}{selected.approval_expires_at ? <time dateTime={selected.approval_expires_at}>{dateTime(selected.approval_expires_at, locale)}</time> : <Text value="Not set" />}</p>
+      {canDecide ? <TransferDecisionForm key={`${selected.id}:${selected.version}:${selected.approval_step_index}`} transfer={selected} onSuccess={() => { setSelected(null); setSaved(true); }} /> : <p><Text value="Your organization role cannot record approval decisions." /></p>}
       <ApprovalHistory key={selected.id} transferId={selected.id} />
     </section>}
   </>;
@@ -113,20 +120,21 @@ function ApprovalInbox({ canDecide }: { canDecide: boolean }) {
   const [inboxKind, setInboxKind] = useState<"purchase" | "transfer">("purchase");
   return <>
     <div className="approval-inbox-selector" style={{ display: "flex", gap: "0.5rem", marginBottom: "1rem" }}>
-      <button type="button" className={inboxKind === "purchase" ? "button" : "secondary-button"} aria-pressed={inboxKind === "purchase"} onClick={() => setInboxKind("purchase")}>Purchase orders</button>
-      <button type="button" className={inboxKind === "transfer" ? "button" : "secondary-button"} aria-pressed={inboxKind === "transfer"} onClick={() => setInboxKind("transfer")}>Transfers</button>
+      <button type="button" className={inboxKind === "purchase" ? "button" : "secondary-button"} aria-pressed={inboxKind === "purchase"} onClick={() => setInboxKind("purchase")}><Text value="Purchase orders" /></button>
+      <button type="button" className={inboxKind === "transfer" ? "button" : "secondary-button"} aria-pressed={inboxKind === "transfer"} onClick={() => setInboxKind("transfer")}><Text value="Transfers" /></button>
     </div>
     {inboxKind === "purchase" ? <PurchaseOrderApprovalInbox canDecide={canDecide} /> : <TransferApprovalInbox canDecide={canDecide} />}
   </>;
 }
 
 function OrganizationApprovals() {
+  const { t: tr } = useI18n();
   const { organizationId } = useOrganization();
   const [section, setSection] = useState("inbox");
   const organizations = useQuery({ queryKey: ["organizations"], queryFn: () => list<{ id: string; role: string }>("/organizations", "") });
   const role = organizations.data?.items.find((organization) => organization.id === organizationId)?.role;
-  return <Page title="Approvals" description="Review purchase requests, preserve decision history, and configure ordered approval policies.">
-    <nav className="approval-sections" aria-label="Approval sections">{[["inbox", "Inbox"], ["history", "History"], ["policies", "Policies"]].map(([value, label]) => <button key={value} type="button" aria-pressed={section === value} onClick={() => setSection(value)}>{label}</button>)}</nav>
+  return <Page title={tr("Approvals")} description={tr("Review purchase requests, preserve decision history, and configure ordered approval policies.")}>
+    <nav className="approval-sections" aria-label={tr("Approval sections")}>{[["inbox", "Inbox"], ["history", "History"], ["policies", "Policies"]].map(([value, label]) => <button key={value} type="button" aria-pressed={section === value} onClick={() => setSection(value)}>{tr(label)}</button>)}</nav>
     {section === "inbox" && <ApprovalInbox canDecide={Boolean(role && ["organization_admin", "purchasing_manager", "branch_manager"].includes(role))} />}
     {section === "history" && <section className="panel"><ApprovalHistory /></section>}
     {section === "policies" && <ApprovalPolicies canManage={role === "organization_admin"} />}
@@ -134,6 +142,7 @@ function OrganizationApprovals() {
 }
 
 export function Approvals() {
+  const { t: tr } = useI18n();
   const { organizationId } = useOrganization();
-  return organizationId ? <OrganizationApprovals key={organizationId} /> : <Page title="Approvals" description="Choose an organization to review its approval requests.">{null}</Page>;
+  return organizationId ? <OrganizationApprovals key={organizationId} /> : <Page title={tr("Approvals")} description={tr("Choose an organization to review its approval requests.")}>{null}</Page>;
 }

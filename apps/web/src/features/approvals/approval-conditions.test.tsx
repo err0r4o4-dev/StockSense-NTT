@@ -91,7 +91,7 @@ it("displays category and risk conditions in policy card and creates policy with
   await screen.findByRole("heading", { name: "Critical Produce Review" });
 
   // Policy card shows conditions
-  expect(screen.getByText(/Organization-wide · Category 00000000-0000-4000-8000-000000000010 · critical risk/)).toBeInTheDocument();
+  expect(screen.getByText(/Organization-wide · Category 00000000-0000-4000-8000-000000000010 · Critical \(projected stockout\)/)).toBeInTheDocument();
 
   // Create a new conditioned policy
   await userEvent.type(screen.getByLabelText("Policy name"), "Bakery Warning Policy");

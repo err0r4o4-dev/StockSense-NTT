@@ -1,3 +1,6 @@
+import { ErrorText } from "../../i18n/error-text";
+import { useI18n } from "../../i18n/provider";
+import { Text } from "../../i18n/text";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -14,23 +17,25 @@ const schema = z.object({
 type Input = z.infer<typeof schema>;
 
 export function SupplierDetails({ organizationId, supplierID, canWrite }: { organizationId: string; supplierID: string; canWrite: boolean }) {
+  const { t: tr } = useI18n();
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState("");
   const supplier = useQuery({ queryKey: ["supplier", organizationId, supplierID], queryFn: ({ signal }) => apiRequest<Supplier>(`/suppliers/${encodeURIComponent(supplierID)}`, { organizationId, signal }), refetchOnWindowFocus: false });
-  return <section aria-label="Supplier details">
-    <h3>Supplier details</h3>
-    {supplier.isPending && <p>Loading supplier details…</p>}
-    {supplier.isError && <div role="alert"><p>{supplier.error.message}</p><button onClick={() => void supplier.refetch()}>Retry supplier details</button></div>}
+  return <section aria-label={tr("Supplier details")}>
+    <h3><Text value="Supplier details" /></h3>
+    {supplier.isPending && <p><Text value="Loading supplier details…" /></p>}
+    {supplier.isError && <div role="alert"><p>{<ErrorText error={supplier.error} />}</p><button onClick={() => void supplier.refetch()}><Text value="Retry supplier details" /></button></div>}
     {supplier.data && <>
-      <p>{supplier.data.name} · lead time {supplier.data.lead_time_days} days</p>
-      <p>Changes apply to future planning and new purchase drafts. Existing order snapshots remain unchanged.</p>
-      {canWrite && (editing ? <SupplierDetailsEditor organizationId={organizationId} supplier={supplier.data} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); setNotice("Supplier details saved."); }} onReload={async () => { setEditing(false); setNotice(""); await supplier.refetch(); }} /> : <button type="button" disabled={supplier.isFetching} onClick={() => { setEditing(true); setNotice(""); }}>Edit supplier details</button>)}
+      <p>{supplier.data.name} {" "}<Text value="· lead time" />{" "}{supplier.data.lead_time_days} {" "}<Text value="days" /></p>
+      <p><Text value="Changes apply to future planning and new purchase drafts. Existing order snapshots remain unchanged." /></p>
+      {canWrite && (editing ? <SupplierDetailsEditor organizationId={organizationId} supplier={supplier.data} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); setNotice("Supplier details saved."); }} onReload={async () => { setEditing(false); setNotice(""); await supplier.refetch(); }} /> : <button type="button" disabled={supplier.isFetching} onClick={() => { setEditing(true); setNotice(""); }}><Text value="Edit supplier details" /></button>)}
     </>}
-    {notice && <p role="status">{notice}</p>}
+    {notice && <p role="status">{tr(notice)}</p>}
   </section>;
 }
 
 function SupplierDetailsEditor({ organizationId, supplier, onClose, onSaved, onReload }: { organizationId: string; supplier: Supplier; onClose: () => void; onSaved: () => void; onReload: () => Promise<void> }) {
+  const { t: tr } = useI18n();
   const client = useQueryClient();
   const [original] = useState(supplier);
   const form = useForm<Input>({ resolver: zodResolver(schema), defaultValues: { name: original.name, lead: String(original.lead_time_days) } });
@@ -43,14 +48,14 @@ function SupplierDetailsEditor({ organizationId, supplier, onClose, onSaved, onR
     },
     onError: (error) => { if (error instanceof ApiError && error.status === 403) void client.invalidateQueries({ queryKey: ["organizations"] }); },
   });
-  return <form className="metadata-inline-form" aria-label="Edit supplier details" noValidate onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+  return <form className="metadata-inline-form" aria-label={tr("Edit supplier details")} noValidate onSubmit={form.handleSubmit((values) => save.mutate(values))}>
     <fieldset className="supplier-terms-fields" disabled={save.isPending}>
-      <legend>Supplier identity and lead time</legend>
-      <Field label="Supplier display name" error={form.formState.errors.name?.message}><input className={fieldClass} {...form.register("name")} /></Field>
-      <Field label="Supplier lead time (days)" error={form.formState.errors.lead?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("lead")} /></Field>
-      <button className="button" disabled={save.isPending}>{save.isPending ? "Saving supplier details…" : "Save supplier details"}</button>
-      <button type="button" onClick={onClose}>Discard supplier detail edits</button>
+      <legend><Text value="Supplier identity and lead time" /></legend>
+      <Field label={tr("Supplier display name")} error={form.formState.errors.name?.message}><input className={fieldClass} {...form.register("name")} /></Field>
+      <Field label={tr("Supplier lead time (days)")} error={form.formState.errors.lead?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("lead")} /></Field>
+      <button className="button" disabled={save.isPending}>{save.isPending ? tr("Saving supplier details…") : tr("Save supplier details")}</button>
+      <button type="button" onClick={onClose}><Text value="Discard supplier detail edits" /></button>
     </fieldset>
-    {save.isError && <div role="alert"><p>{save.error.message}</p>{save.error instanceof ApiError && save.error.status === 409 && <button type="button" onClick={() => void onReload()}>Reload latest supplier details</button>}</div>}
+    {save.isError && <div role="alert"><p>{<ErrorText error={save.error} />}</p>{save.error instanceof ApiError && save.error.status === 409 && <button type="button" onClick={() => void onReload()}><Text value="Reload latest supplier details" /></button>}</div>}
   </form>;
 }

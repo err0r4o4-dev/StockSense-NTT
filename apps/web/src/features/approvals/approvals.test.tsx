@@ -86,7 +86,7 @@ it("requires a changes reason and sends the reviewed version and step, retaining
   expect(fetcher.mock.calls.some(([url]) => String(url).endsWith("/request-changes"))).toBe(false);
   await userEvent.type(screen.getByLabelText("Decision reason"), "Reduce quantity before ordering.");
   await userEvent.click(screen.getByRole("button", { name: "Record decision" }));
-  expect(await screen.findByText("Approval request changed. Refresh orders.")).toBeVisible();
+  expect(await screen.findByText("This record has changed. Refresh its saved state before trying again.")).toBeVisible();
   expect(screen.getByLabelText("Decision reason")).toHaveValue("Reduce quantity before ordering.");
   const request = fetcher.mock.calls.find(([url]) => String(url).endsWith("/request-changes"))!;
   expect(JSON.parse(String(request[1]?.body))).toEqual({ reason: "Reduce quantity before ordering.", version: 3, step_index: 0 });
@@ -159,7 +159,7 @@ it.each([["0", "1"], ["9000000000000000", "720"], ["00012500", "00024"]])("sends
   fireEvent.change(screen.getByLabelText("Minimum amount (minor units)"), { target: { value: amount } });
   fireEvent.change(screen.getByLabelText("Expires after (hours)"), { target: { value: hours } });
   await userEvent.click(screen.getByRole("button", { name: "Create approval policy" }));
-  expect(await screen.findByText("No policy saved")).toBeVisible();
+  expect(await screen.findByText("Check the entered values and saved references before trying again.")).toBeVisible();
   const request = fetcher.mock.calls.find(([, options]) => options?.method === "POST")!;
   expect(JSON.parse(String(request[1]?.body))).toMatchObject({ min_amount_minor: Number(amount), expires_after_hours: Number(hours) });
   expect(new Headers(request[1]?.headers).get("X-Organization-ID")).toBe(organization);
@@ -169,7 +169,7 @@ it("does not expose policy creation to viewers and displays API permission failu
   apiMock((url) => url.includes("/approval-policies?") ? respond({ error: { code: "forbidden", message: "Policy access denied" } }, 403) : undefined);
   mount(<Approvals />, "viewer");
   await userEvent.click(screen.getByRole("button", { name: "Policies" }));
-  expect(await screen.findByText("Policy access denied")).toBeVisible();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Permission required");
   expect(screen.queryByRole("button", { name: "Create approval policy" })).not.toBeInTheDocument();
 });
 
@@ -186,7 +186,7 @@ it("prepopulates saved draft items and PATCHes the current version without clien
   await userEvent.clear(screen.getByLabelText("Quantity 1 (thousandths)"));
   await userEvent.type(screen.getByLabelText("Quantity 1 (thousandths)"), "3000");
   await userEvent.click(screen.getByRole("button", { name: "Save draft revision" }));
-  expect(await screen.findByText("Draft has a newer version. Reload orders.")).toBeVisible();
+  expect(await screen.findByText("This record has changed. Refresh its saved state before trying again.")).toBeVisible();
   const request = fetcher.mock.calls.find(([, options]) => options?.method === "PATCH")!;
   expect(request[0]).toBe(`/api/v1/purchase-orders/${orderId}`);
   expect(JSON.parse(String(request[1]?.body))).toEqual({
@@ -220,7 +220,7 @@ it.each(["1", "1000000000000", "0001250"])("preserves exact draft revision quant
   const input = screen.getByLabelText("Quantity 1 (thousandths)");
   fireEvent.change(input, { target: { value: quantity } });
   fireEvent.submit(input.closest("form")!);
-  await screen.findByText("Reload the changed draft.");
+  await screen.findByText("This record has changed. Refresh its saved state before trying again.");
   const request = fetcher.mock.calls.find(([, options]) => options?.method === "PATCH")!;
   expect(JSON.parse(String(request[1]?.body))).toEqual({ version: 4, supplier_id: supplierId, location_id: locationId, expected_date: "2026-11-20", items: [{ product_id: productId, quantity_milli: Number(quantity) }] });
   expect(new Headers(request[1]?.headers).get("X-Organization-ID")).toBe(organization);
@@ -247,7 +247,7 @@ it("validates added revision lines without truncating or renumbering their quant
   fireEvent.click(screen.getByRole("button", { name: "Remove item 1" }));
   expect(screen.getByLabelText("Quantity 1 (thousandths)")).toHaveValue("0001250");
   fireEvent.submit(screen.getByLabelText("Quantity 1 (thousandths)").closest("form")!);
-  await screen.findByText("Reload the changed draft.");
+  await screen.findByText("This record has changed. Refresh its saved state before trying again.");
   const request = fetcher.mock.calls.find(([, options]) => options?.method === "PATCH")!;
   expect(JSON.parse(String(request[1]?.body)).items).toEqual([{ product_id: supplierId, quantity_milli: 1250 }]);
 });

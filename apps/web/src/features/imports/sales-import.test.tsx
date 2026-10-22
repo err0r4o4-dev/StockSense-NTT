@@ -120,7 +120,7 @@ it("shows retryable reference-loading errors without allowing partial review", a
   const references = vi.fn(async () => new Response(JSON.stringify({ error: { code: "unavailable", message: "Catalog lookup unavailable" } }), { status: 503 }));
   mount("inventory_operator", undefined, undefined, references);
   await userEvent.selectOptions(screen.getByLabelText("Product reference type"), "sku");
-  expect(await screen.findByRole("alert")).toHaveTextContent("Catalog lookup unavailable");
+  expect(await screen.findByRole("alert")).toHaveTextContent("The request could not be completed.");
   expect(screen.queryByRole("button", { name: "Import reviewed rows" })).not.toBeInTheDocument();
   references.mockImplementation(async () => new Response(JSON.stringify({ items: [] })));
   await userEvent.click(screen.getByRole("button", { name: "Retry product references" }));
@@ -222,7 +222,7 @@ it("retains reviewed rows on server failure and rechecks revoked permission", as
   const { client } = mount("inventory_operator", 403);
   await review();
   await userEvent.click(screen.getByRole("button", { name: "Import reviewed rows" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Source row already exists");
+  expect(await screen.findByRole("alert")).toHaveTextContent("This record has changed. Refresh its saved state before trying again.");
   expect(screen.getByRole("table", { name: "Reviewed sales rows" })).toBeVisible();
   await act(async () => { client.setQueryData(["organizations"], { items: [{ id: organization, role: "viewer" }] }); });
   await waitFor(() => expect(screen.queryByLabelText("Sales CSV file")).not.toBeInTheDocument());

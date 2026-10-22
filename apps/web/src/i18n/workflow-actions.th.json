@@ -1,0 +1,20 @@
+{
+  "Submit {p0}": "ส่ง{p0}",
+  "Submit {p0} access": "สิทธิ์ส่ง{p0}",
+  "Cancel {p0}": "ยกเลิก{p0}",
+  "Cancel {p0} access": "สิทธิ์ยกเลิก{p0}",
+  "Current {p0} permission is required to submit {p1}s.": "ต้องมีสิทธิ์{p0}ปัจจุบันเพื่อส่ง{p1}",
+  "Current {p0} permission is required to cancel {p1}s.": "ต้องมีสิทธิ์{p0}ปัจจุบันเพื่อยกเลิก{p1}",
+  "Submit a saved {p0} for approval. Go rechecks current status, branch access and policy.": "ส่ง{p0}ที่บันทึกไว้เพื่อขออนุมัติ Go จะตรวจสอบสถานะปัจจุบัน สิทธิ์เข้าถึงสาขา และนโยบายอีกครั้ง",
+  "Submitting the {p0}. Do not submit a replacement while its outcome is unknown.": "กำลังส่ง{p0} อย่าส่งรายการทดแทนขณะที่ยังไม่ทราบผล",
+  "The submission outcome is unconfirmed. Retry the same {p0} to reconcile it; do not create a replacement. Recovery details remain in this session only; after a reload, inspect saved {p1} before submitting again.": "ยังยืนยันผลการส่งคำขอไม่ได้ ลองส่ง{p0}รายการเดิมอีกครั้งเพื่อกระทบยอด อย่าสร้างรายการทดแทน รายละเอียดการกู้คืนมีอยู่เฉพาะในเซสชันนี้ หลังโหลดหน้าใหม่ ให้ตรวจสอบ{p1}ที่บันทึกไว้ก่อนส่งอีกครั้ง",
+  "The server rejected this submission. Check the saved {p0} before trying again.": "เซิร์ฟเวอร์ปฏิเสธการส่งคำขอนี้ ตรวจสอบ{p0}ที่บันทึกไว้ก่อนลองอีกครั้ง",
+  "Submission confirmed by the server. Saved {p0}s and approvals are refreshing.": "เซิร์ฟเวอร์ยืนยันการส่งแล้ว กำลังโหลด{p0}และรายการอนุมัติที่บันทึกไว้ใหม่",
+  "Cancel a saved {p0}; Go rechecks current status, branch access and idempotency.": "ยกเลิก{p0}ที่บันทึกไว้ Go จะตรวจสอบสถานะปัจจุบัน สิทธิ์เข้าถึงสาขา และ idempotency อีกครั้ง",
+  "Cancelling the {p0}. Do not submit a replacement while its outcome is unknown.": "กำลังยกเลิก{p0} อย่าส่งรายการทดแทนขณะที่ยังไม่ทราบผล",
+  "The cancellation outcome is unconfirmed. Retry the same {p0} to reconcile it; do not create a replacement. Recovery details remain in this session only; after a reload, inspect saved {p1} before submitting again.": "ยังยืนยันผลการยกเลิกไม่ได้ ลองยกเลิก{p0}รายการเดิมอีกครั้งเพื่อกระทบยอด อย่าสร้างรายการทดแทน รายละเอียดการกู้คืนมีอยู่เฉพาะในเซสชันนี้ หลังโหลดหน้าใหม่ ให้ตรวจสอบ{p1}ที่บันทึกไว้ก่อนลองอีกครั้ง",
+  "The server rejected this cancellation. Check the saved {p0} before trying again.": "เซิร์ฟเวอร์ปฏิเสธคำขอยกเลิกนี้ ตรวจสอบ{p0}ที่บันทึกไว้ก่อนลองอีกครั้ง",
+  "Cancellation confirmed by the server. Saved {p0}s are refreshing.": "เซิร์ฟเวอร์ยืนยันการยกเลิกแล้ว กำลังโหลด{p0}ที่บันทึกไว้ใหม่",
+  "orders": "คำสั่งซื้อ",
+  "transfers": "รายการโอน"
+}

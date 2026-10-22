@@ -1,3 +1,4 @@
+import { Text } from "../../i18n/text";
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useOrganization } from "../../app";
@@ -22,8 +23,8 @@ export function SessionGate({ children }: { children: ReactNode }) {
     }
     setKnownSubject(subject || null);
   }, [client, signedOut, subjectChanged, subject, setOrganizationId]);
-  if (me.isPending) return <main className="login-page">Checking secure session…</main>;
+  if (me.isPending) return <main className="login-page"><Text value="Checking secure session…" /></main>;
   if (signedOut) return <LoginScreen />;
-  if (subjectChanged) return <main className="login-page" role="status">Refreshing account context…</main>;
+  if (subjectChanged) return <main className="login-page" role="status"><Text value="Refreshing account context…" /></main>;
   return children;
 }

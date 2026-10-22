@@ -1,3 +1,7 @@
+import { ErrorText } from "../../i18n/error-text";
+import { formatDate, formatNumber, type Locale } from "../../i18n/core";
+import { useI18n } from "../../i18n/provider";
+import { Text } from "../../i18n/text";
 import type { ReactNode } from "react";
 import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { ApiError, apiRequest } from "../../lib/api";
@@ -57,35 +61,36 @@ export function useRefreshApprovals() {
 }
 
 export function CollectionState<T>({ query, empty, children }: { query: UseQueryResult<Collection<T>, Error>; empty: string; children: (items: T[]) => ReactNode }) {
-  if (query.isPending) return <p className="state" role="status">Loading operational data…</p>;
-  if (query.isError) return <div className="state error" role="alert"><div><strong>{query.error instanceof ApiError && query.error.status === 403 ? "Permission required" : "Unable to load records"}</strong><p>{query.error.message}</p></div><button type="button" onClick={() => void query.refetch()}>Retry</button></div>;
-  if (!query.data.items.length) return <p className="state empty">{empty}</p>;
+  const { t: tr } = useI18n();
+  if (query.isPending) return <p className="state" role="status"><Text value="Loading operational data…" /></p>;
+  if (query.isError) return <div className="state error" role="alert"><div><strong>{query.error instanceof ApiError && query.error.status === 403 ? tr("Permission required") : tr("Unable to load records")}</strong><p>{<ErrorText error={query.error} />}</p></div><button type="button" onClick={() => void query.refetch()}><Text value="Retry" /></button></div>;
+  if (!query.data.items.length) return <p className="state empty">{tr(empty)}</p>;
   return <>{children(query.data.items)}</>;
 }
 
 export function Pagination({ offset, next, onChange, busy, label }: { offset: number; next: number | null; onChange: (value: number) => void; busy: boolean; label: string }) {
   return <nav className="approval-pagination" aria-label={label}>
-    <button type="button" disabled={busy || offset === 0} onClick={() => onChange(Math.max(0, offset - pageSize))}>Previous page</button>
-    <span>Page {Math.floor(offset / pageSize) + 1}</span>
-    <button type="button" disabled={busy || next === null} onClick={() => next !== null && onChange(next)}>Next page</button>
+    <button type="button" disabled={busy || offset === 0} onClick={() => onChange(Math.max(0, offset - pageSize))}><Text value="Previous page" /></button>
+    <span><Text value="Page" />{" "}{Math.floor(offset / pageSize) + 1}</span>
+    <button type="button" disabled={busy || next === null} onClick={() => next !== null && onChange(next)}><Text value="Next page" /></button>
   </nav>;
 }
 
 export function MutationError({ error }: { error: Error | null }) {
-  return error ? <p className="form-error" role="alert">{error.message}</p> : null;
+  return error ? <p className="form-error" role="alert">{<ErrorText error={error} />}</p> : null;
 }
 
-export function dateTime(value: string | null) {
-  if (!value) return "Not set";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+export function dateTime(value: string | null, locale: Locale) {
+  if (!value) return "";
+  return formatDate(value, locale);
 }
 
 export function OrderFacts({ order }: { order: PurchaseOrder }) {
+  const { t: tr, locale } = useI18n();
   return <dl className="approval-facts">
-    <div><dt>Receiving location</dt><dd>{order.location_name}</dd></div>
-    <div><dt>Server total</dt><dd>{order.total_minor.toLocaleString()} {order.currency} minor units</dd></div>
-    <div><dt>Document</dt><dd>Version {order.version} · {order.status.replaceAll("_", " ")}</dd></div>
-    <div><dt>Expected date</dt><dd>{order.expected_date?.slice(0, 10) ?? "Not set"}</dd></div>
+    <div><dt><Text value="Receiving location" /></dt><dd>{order.location_name}</dd></div>
+    <div><dt><Text value="Server total" /></dt><dd>{formatNumber(order.total_minor, locale)} {order.currency} {" "}<Text value="minor units" /></dd></div>
+    <div><dt><Text value="Document" /></dt><dd><Text value="Version" />{" "}{order.version} · {tr(order.status === "pending_approval" ? "pending" : order.status)}</dd></div>
+    <div><dt><Text value="Expected date" /></dt><dd>{order.expected_date ? formatDate(order.expected_date.slice(0, 10), locale) : tr("Not set")}</dd></div>
   </dl>;
 }

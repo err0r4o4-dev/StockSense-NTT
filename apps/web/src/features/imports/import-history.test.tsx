@@ -29,7 +29,7 @@ it("loads only the active tenant's persisted import records with honest capped l
   expect(within(table).getAllByRole("row")).toHaveLength(21);
   expect(table).toHaveTextContent("Saved export 1");
   expect(table).toHaveTextContent("saved-cognito-subject");
-  expect(table).toHaveTextContent("2026-10-20T15:00:00Z");
+  expect(table).toHaveTextContent("Oct 20, 2026");
   expect(table).not.toHaveTextContent("Saved export 21");
   expect(within(table).getByRole("columnheader", { name: "Inserted rows" })).toBeVisible();
   expect(screen.getByText(/latest 100/i)).toBeVisible();

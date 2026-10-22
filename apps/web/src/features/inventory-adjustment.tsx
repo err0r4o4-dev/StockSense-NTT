@@ -1,3 +1,5 @@
+import { useI18n } from "../i18n/provider";
+import { Text } from "../i18n/text";
 import { useEffect, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -29,6 +31,7 @@ export function InventoryAdjustment() {
 }
 
 function AdjustmentWorkspace({ organizationId }: { organizationId: string }) {
+  const { t: tr } = useI18n();
   const client = useQueryClient();
   const denialKey = ["inventory-adjustment-access-denied", organizationId];
   const denial = useQuery({ queryKey: denialKey, queryFn: () => false, initialData: false, enabled: false, gcTime: Infinity });
@@ -39,18 +42,19 @@ function AdjustmentWorkspace({ organizationId }: { organizationId: string }) {
     return Boolean(organizationId && !client.getQueryData(denialKey) && current?.status === "success" && current.fetchStatus === "idle" && stockAccess(current.data, organizationId));
   };
   const canManage = Boolean(organizationId && !denied && organizations.isSuccess && organizations.fetchStatus === "idle" && stockAccess(organizations.data, organizationId));
-  return <section className="panel" aria-label="Inventory adjustment">
-    <h2>Record inventory adjustment</h2>
-    <p className="field-help">A signed delta changes stock once; it is not an absolute count. Go rechecks membership, branch access and stock constraints when saving.</p>
+  return <section className="panel" aria-label={tr("Inventory adjustment")}>
+    <h2><Text value="Record inventory adjustment" /></h2>
+    <p className="field-help"><Text value="A signed delta changes stock once; it is not an absolute count. Go rechecks membership, branch access and stock constraints when saving." /></p>
     {canManage ? <AdjustmentForm organizationId={organizationId} canSubmit={canSubmit} onDenied={() => { client.setQueryData(denialKey, true); void client.invalidateQueries({ queryKey: ["organizations"] }); }} /> : <>
-      <p role={organizations.isFetching ? "status" : undefined}>{organizations.isFetching ? "Checking current adjustment access…" : "Current stock permission is required to record adjustments. Saved balances and movement history remain read-only."}</p>
-      {denied && <p className="form-error" role="alert">The server denied this adjustment. Refresh your access and check the selected branch before trying again.</p>}
-      <button className="secondary-button" disabled={organizations.isFetching} onClick={() => { client.setQueryData(denialKey, false); void client.invalidateQueries({ queryKey: ["organizations"] }); }}>Refresh adjustment access</button>
+      <p role={organizations.isFetching ? "status" : undefined}>{organizations.isFetching ? tr("Checking current adjustment access…") : tr("Current stock permission is required to record adjustments. Saved balances and movement history remain read-only.")}</p>
+      {denied && <p className="form-error" role="alert"><Text value="The server denied this adjustment. Refresh your access and check the selected branch before trying again." /></p>}
+      <button className="secondary-button" disabled={organizations.isFetching} onClick={() => { client.setQueryData(denialKey, false); void client.invalidateQueries({ queryKey: ["organizations"] }); }}><Text value="Refresh adjustment access" /></button>
     </>}
   </section>;
 }
 
 function AdjustmentForm({ organizationId, canSubmit, onDenied }: { organizationId: string; canSubmit: () => boolean; onDenied: () => void }) {
+  const { t: tr } = useI18n();
   const client = useQueryClient();
   const attemptKey = ["inventory-adjustment-attempt", organizationId];
   const [attempt, setAttempt] = useState<Attempt | null>(() => {
@@ -116,15 +120,15 @@ function AdjustmentForm({ organizationId, canSubmit, onDenied }: { organizationI
   const working = mutation.isPending || pendingWrites > 0;
   const uncertain = Boolean(attempt) && !working;
   return <form className="form-panel" noValidate onSubmit={form.handleSubmit((input) => { if (!attempt) send({ input, key: crypto.randomUUID() }); })}>
-    <fieldset className="inventory-adjustment-inputs" aria-label="Adjustment inputs" disabled={Boolean(attempt)}>
-      <ReferenceSelect resource="locations" label="Location" name="location_id" register={form.register} error={form.formState.errors.location_id?.message} />
-      <ReferenceSelect resource="products" label="Product" name="product_id" register={form.register} error={form.formState.errors.product_id?.message} />
-      <Field label="Signed quantity (thousandths)" error={form.formState.errors.quantity_milli?.message}><input className={fieldClass} type="text" inputMode="decimal" autoComplete="off" {...form.register("quantity_milli")} /></Field>
-      <Field label="Reason" error={form.formState.errors.reason?.message}><input className={fieldClass} maxLength={500} {...form.register("reason")} /></Field>
+    <fieldset className="inventory-adjustment-inputs" aria-label={tr("Adjustment inputs")} disabled={Boolean(attempt)}>
+      <ReferenceSelect resource="locations" label={tr("Location")} name="location_id" register={form.register} error={form.formState.errors.location_id?.message} />
+      <ReferenceSelect resource="products" label={tr("Product")} name="product_id" register={form.register} error={form.formState.errors.product_id?.message} />
+      <Field label={tr("Signed quantity (thousandths)")} error={form.formState.errors.quantity_milli?.message}><input className={fieldClass} type="text" inputMode="decimal" autoComplete="off" {...form.register("quantity_milli")} /></Field>
+      <Field label={tr("Reason")} error={form.formState.errors.reason?.message}><input className={fieldClass} maxLength={500} {...form.register("reason")} /></Field>
     </fieldset>
-    {working && <p role="status">Saving the adjustment. Do not submit a replacement or navigate away until its outcome is known.</p>}
-    {(mutation.isError || uncertain) && <p className="form-error" role="alert">{uncertain ? "The adjustment outcome is unconfirmed. Retry the same adjustment to reconcile it; do not create a replacement. Retry details remain in this session only; after a reload, inspect saved movements before submitting again." : "The server rejected this adjustment. Check saved balances, quantities and references before trying again."}</p>}
-    {uncertain ? <button className="button" type="button" onClick={() => attempt && send(attempt)}>Retry same adjustment</button> : <button className="button" disabled={working}>Record inventory adjustment</button>}
-    {mutation.isSuccess && <p role="status">Adjustment accepted by the server. Saved balances and movements are refreshing.</p>}
+    {working && <p role="status"><Text value="Saving the adjustment. Do not submit a replacement or navigate away until its outcome is known." /></p>}
+    {(mutation.isError || uncertain) && <p className="form-error" role="alert">{uncertain ? tr("The adjustment outcome is unconfirmed. Retry the same adjustment to reconcile it; do not create a replacement. Retry details remain in this session only; after a reload, inspect saved movements before submitting again.") : tr("The server rejected this adjustment. Check saved balances, quantities and references before trying again.")}</p>}
+    {uncertain ? <button className="button" type="button" onClick={() => attempt && send(attempt)}><Text value="Retry same adjustment" /></button> : <button className="button" disabled={working}><Text value="Record inventory adjustment" /></button>}
+    {mutation.isSuccess && <p role="status"><Text value="Adjustment accepted by the server. Saved balances and movements are refreshing." /></p>}
   </form>;
 }

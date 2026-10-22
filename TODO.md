@@ -6,6 +6,19 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 
 ## Open delivery work
 
+### Thai/English internationalization
+- [x] Implement locale detection/persistence, instant switching, dictionaries, validation and locale formatters without changing operational contracts.
+- [x] Verify translated screens, form preservation and safe errors with unit/regression and desktop/mobile browser checks; review diff and document limitations. Evidence: docs/workflows/i18n.md (679 unit tests, 20 browser checks; 5 real-session checks skipped).
+
+### Post-login runtime audit
+- [x] Repair dashboard loading without an organization; reproduce RED, verify GREEN and confirm the corrected source is served by the running web container.
+- [x] Repair worker image OpenMP runtime; rebuild worker/web, refresh gateway DNS, verify worker health and real API-to-worker forecasts.
+- [x] Verify existing encrypted Cognito access token against real AWS JWKS, API rejection controls, migration 14 clean state and PostgreSQL session persistence. Live browser cookie reload/refresh/logout remain separate gates.
+- [x] Exercise APIs supporting all 12 routes and core workflows in a separate tagged test organization using the existing real Cognito access token; reconcile balances, ledger, audit and outbox. Evidence: docs/deployment/post-login-runtime-2026-10-22.md.
+- [?] Verify logged-in browser navigation, console/network and BFF refresh/logout; Chrome has no CDP connection and Computer Use stopped because it could not validate the browser URL. Resume with an authorized browser connection. Non-admin RBAC/branch-denial testing also needs a suitable test identity.
+- [?] Run Go regression/race tests only after an administrator-approved execution path is available; preserve the documented Smart App Control restriction. Go build/vet passed; do not treat these as executed Go tests.
+- [?] Reaccept the full frontend suite after concurrent i18n work stabilizes: latest run 672 passed / 6 failed (workflow locale, approval conditions, audit, two sales-trend cases, receipt history); preserve the other work and resolve locale/text/format expectations with its owner. Dashboard regression, lint and production build passed.
+
 ### Environment setup (separate from roadmap implementation)
 - [x] Inspect actual environment consumers, templates, Compose/CDK/CI contracts and local execution restrictions.
 - [x] Prepare source-backed templates and ignored local configuration; preserve existing values and generate local secrets without output. Ten setup/security regressions pass; secret-bearing files have protected Windows ACLs.

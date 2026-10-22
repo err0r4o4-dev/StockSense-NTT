@@ -1,3 +1,5 @@
+import { useI18n } from "../i18n/provider";
+import { Text } from "../i18n/text";
 import { useEffect, useRef, useState } from "react";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -12,6 +14,7 @@ type Input = z.input<typeof inputSchema>;
 type Attempt = { input: Input; key: string; uncertain: boolean };
 
 function ReleaseAccess({ organizationId }: { organizationId: string }) {
+  const { t: tr } = useI18n();
   const client = useQueryClient();
   const denialKey = ["purchase-release-access-denied", organizationId];
   const denial = useQuery({ queryKey: denialKey, queryFn: () => false, initialData: false, enabled: false, gcTime: Infinity });
@@ -25,15 +28,16 @@ function ReleaseAccess({ organizationId }: { organizationId: string }) {
   const role = organizations.data?.items.find((item) => item.id === organizationId)?.role;
   const allowed = Boolean(organizationId && !denial.data && organizations.isSuccess && organizations.fetchStatus === "idle" && (role === "organization_admin" || role === "purchasing_manager"));
   if (allowed) return <ReleaseForm organizationId={organizationId} canRelease={canRelease} onDenied={() => { client.setQueryData(denialKey, true); void client.invalidateQueries({ queryKey: ["organizations"] }); }} />;
-  return <section className="panel" aria-label="Purchase release access">
-    <h2>Release order</h2>
-    <p role={organizations.fetchStatus !== "idle" ? "status" : undefined}>{organizations.fetchStatus !== "idle" ? "Checking current purchase access…" : "Current purchase permission is required to release orders. Saved approvals remain read-only."}</p>
-    {denial.data && <p className="form-error" role="alert">The server denied release. Refresh your access and check the document branch before retrying.</p>}
-    <button className="secondary-button" disabled={organizations.fetchStatus !== "idle"} onClick={() => { client.setQueryData(denialKey, false); void client.invalidateQueries({ queryKey: ["organizations"] }); }}>Refresh purchase access</button>
+  return <section className="panel" aria-label={tr("Purchase release access")}>
+    <h2><Text value="Release order" /></h2>
+    <p role={organizations.fetchStatus !== "idle" ? "status" : undefined}>{organizations.fetchStatus !== "idle" ? tr("Checking current purchase access…") : tr("Current purchase permission is required to release orders. Saved approvals remain read-only.")}</p>
+    {denial.data && <p className="form-error" role="alert"><Text value="The server denied release. Refresh your access and check the document branch before retrying." /></p>}
+    <button className="secondary-button" disabled={organizations.fetchStatus !== "idle"} onClick={() => { client.setQueryData(denialKey, false); void client.invalidateQueries({ queryKey: ["organizations"] }); }}><Text value="Refresh purchase access" /></button>
   </section>;
 }
 
 function ReleaseForm({ organizationId, canRelease, onDenied }: { organizationId: string; canRelease: () => boolean; onDenied: () => void }) {
+  const { t: tr } = useI18n();
   const client = useQueryClient();
   const attemptKey = ["purchase-release-attempt", organizationId];
   const mutationKey = ["purchase-release", organizationId];
@@ -59,13 +63,13 @@ function ReleaseForm({ organizationId, canRelease, onDenied }: { organizationId:
   const working = mutation.isPending || pendingWrites > 0;
   const uncertain = Boolean(attempt) && !working;
   return <form className="panel form-panel" noValidate onSubmit={form.handleSubmit((input) => { if (!attempt) send({ input, key: crypto.randomUUID(), uncertain: false }); })}>
-    <h2>Release order</h2>
-    <p className="field-help">Release only the current approved purchase order. Go rechecks approval version, expiry, branch and approver authority.</p>
-    <fieldset disabled={Boolean(attempt) || working}><Field label="Purchase order ID" error={form.formState.errors.id?.message}><input className={fieldClass} {...form.register("id")} /></Field></fieldset>
-    {working && <p role="status">Releasing the order. Do not submit a replacement while its outcome is unknown.</p>}
-    {(mutation.isError || uncertain) && <p className="form-error" role="alert">{uncertain ? "The release outcome is unconfirmed. Retry the same release to reconcile it; do not create a replacement. Recovery details remain in this session only; after a reload, inspect saved orders before submitting again." : "The server rejected this release. Check the saved order and approval before trying again."}</p>}
-    {uncertain ? <button className="button" type="button" onClick={() => attempt && send(attempt)}>Retry same release</button> : <button className="button" disabled={working}>{working ? "Processing…" : "Release order"}</button>}
-    {mutation.isSuccess && <p role="status">Release confirmed by the server. Saved orders and approvals are refreshing.</p>}
+    <h2><Text value="Release order" /></h2>
+    <p className="field-help"><Text value="Release only the current approved purchase order. Go rechecks approval version, expiry, branch and approver authority." /></p>
+    <fieldset disabled={Boolean(attempt) || working}><Field label={tr("Purchase order ID")} error={form.formState.errors.id?.message}><input className={fieldClass} {...form.register("id")} /></Field></fieldset>
+    {working && <p role="status"><Text value="Releasing the order. Do not submit a replacement while its outcome is unknown." /></p>}
+    {(mutation.isError || uncertain) && <p className="form-error" role="alert">{uncertain ? tr("The release outcome is unconfirmed. Retry the same release to reconcile it; do not create a replacement. Recovery details remain in this session only; after a reload, inspect saved orders before submitting again.") : tr("The server rejected this release. Check the saved order and approval before trying again.")}</p>}
+    {uncertain ? <button className="button" type="button" onClick={() => attempt && send(attempt)}><Text value="Retry same release" /></button> : <button className="button" disabled={working}>{working ? tr("Processing…") : tr("Release order")}</button>}
+    {mutation.isSuccess && <p role="status"><Text value="Release confirmed by the server. Saved orders and approvals are refreshing." /></p>}
   </form>;
 }
 

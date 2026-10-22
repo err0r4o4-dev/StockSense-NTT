@@ -1,3 +1,5 @@
+import { useI18n } from "../i18n/provider";
+import { Text } from "../i18n/text";
 import { useEffect, useRef, useState } from "react";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
@@ -19,6 +21,7 @@ export function TransferDispatch() {
 }
 
 function DispatchAccess({ organizationId }: { organizationId: string }) {
+  const { t: tr } = useI18n();
   const client = useQueryClient();
   const denialKey = ["dispatch-access-denied", organizationId];
   const denial = useQuery({ queryKey: denialKey, queryFn: () => false, initialData: false, enabled: false, gcTime: Infinity });
@@ -29,14 +32,15 @@ function DispatchAccess({ organizationId }: { organizationId: string }) {
   };
   const canManage = Boolean(organizationId && !denial.data && organizations.isSuccess && organizations.fetchStatus === "idle" && stockAccess(organizations.data, organizationId));
   if (canManage) return <DispatchForm organizationId={organizationId} canSubmit={canSubmit} onDenied={() => { client.setQueryData(denialKey, true); void client.invalidateQueries({ queryKey: ["organizations"] }); }} />;
-  return <section className="panel" aria-label="Transfer dispatch access"><h2>Dispatch approved transfer</h2>
-    <p role={organizations.fetchStatus !== "idle" ? "status" : undefined}>{organizations.fetchStatus !== "idle" ? "Checking current dispatch access…" : "Current stock permission is required to dispatch or retry transfers."}</p>
-    {denial.data && <p className="form-error" role="alert">The server denied dispatch. Refresh your access and check the source branch before retrying.</p>}
-    <button className="secondary-button" disabled={organizations.fetchStatus !== "idle"} onClick={() => { client.setQueryData(denialKey, false); void client.invalidateQueries({ queryKey: ["organizations"] }); }}>Refresh dispatch access</button>
+  return <section className="panel" aria-label={tr("Transfer dispatch access")}><h2><Text value="Dispatch approved transfer" /></h2>
+    <p role={organizations.fetchStatus !== "idle" ? "status" : undefined}>{organizations.fetchStatus !== "idle" ? tr("Checking current dispatch access…") : tr("Current stock permission is required to dispatch or retry transfers.")}</p>
+    {denial.data && <p className="form-error" role="alert"><Text value="The server denied dispatch. Refresh your access and check the source branch before retrying." /></p>}
+    <button className="secondary-button" disabled={organizations.fetchStatus !== "idle"} onClick={() => { client.setQueryData(denialKey, false); void client.invalidateQueries({ queryKey: ["organizations"] }); }}><Text value="Refresh dispatch access" /></button>
   </section>;
 }
 
 function DispatchForm({ organizationId, canSubmit, onDenied }: { organizationId: string; canSubmit: () => boolean; onDenied: () => void }) {
+  const { t: tr } = useI18n();
   const client = useQueryClient();
   const attemptKey = ["dispatch-attempt", organizationId];
   const mutationKey = ["dispatch-transfer", organizationId];
@@ -124,24 +128,24 @@ function DispatchForm({ organizationId, canSubmit, onDenied }: { organizationId:
   const changePage = (next: number) => { setSelected(""); setOffset(next); };
   const refresh = () => { changePage(0); void client.invalidateQueries({ queryKey: ["dispatch-transfers", organizationId, 0], exact: true, refetchType: "all" }); };
   return <form className="panel form-panel" noValidate onSubmit={(event) => { event.preventDefault(); newDispatch(); }}>
-    <h2>Dispatch approved transfer</h2>
-    <p className="field-help">Go rechecks source-branch access, approval expiry and reserved stock before dispatch. In-transit stock is not sellable. New records can shift offset pages; this is not a complete export.</p>
-    <button className="secondary-button" type="button" disabled={loading || Boolean(attempt) || working} onClick={refresh}>Refresh approved transfers</button>
-    {loading ? <p role="status">Loading approved transfers…</p> : query.isError ? <div className="form-error" role="alert"><p>{query.error instanceof ApiError && query.error.status === 403 ? "Approved transfers are not permitted for your current membership." : "Unable to load approved transfers. Retry or contact your administrator."}</p><button className="secondary-button" type="button" onClick={() => void query.refetch()}>Retry approved transfers</button></div> : !query.data?.items.length && <p>No approved transfers on this page.</p>}
-    {(ready || attempt) && <Field label="Approved transfer"><select className={fieldClass} value={attempt?.id ?? selected} disabled={!ready || Boolean(attempt) || working} onChange={(event) => setSelected(event.target.value)}>
-      <option value="">Choose an approved transfer</option>
-      {attempt && <option value={attempt.id}>{attempt.id} · Saved dispatch attempt</option>}
+    <h2><Text value="Dispatch approved transfer" /></h2>
+    <p className="field-help"><Text value="Go rechecks source-branch access, approval expiry and reserved stock before dispatch. In-transit stock is not sellable. New records can shift offset pages; this is not a complete export." /></p>
+    <button className="secondary-button" type="button" disabled={loading || Boolean(attempt) || working} onClick={refresh}><Text value="Refresh approved transfers" /></button>
+    {loading ? <p role="status"><Text value="Loading approved transfers…" /></p> : query.isError ? <div className="form-error" role="alert"><p>{query.error instanceof ApiError && query.error.status === 403 ? tr("Approved transfers are not permitted for your current membership.") : tr("Unable to load approved transfers. Retry or contact your administrator.")}</p><button className="secondary-button" type="button" onClick={() => void query.refetch()}><Text value="Retry approved transfers" /></button></div> : !query.data?.items.length && <p><Text value="No approved transfers on this page." /></p>}
+    {(ready || attempt) && <Field label={tr("Approved transfer")}><select className={fieldClass} value={attempt?.id ?? selected} disabled={!ready || Boolean(attempt) || working} onChange={(event) => setSelected(event.target.value)}>
+      <option value=""><Text value="Choose an approved transfer" /></option>
+      {attempt && <option value={attempt.id}>{attempt.id} {" "}<Text value="· Saved dispatch attempt" /></option>}
       {!attempt && ready && query.data?.items.map((item) => <option key={item.id} value={item.id}>{item.id} · {item.source_name} → {item.destination_name}</option>)}
     </select></Field>}
-    {attempt && <p className="dispatch-target">Saved dispatch transfer ID: {attempt.id}</p>}
-    {ready && <nav className="count-actions" aria-label="Approved transfer pages">
-      <button className="secondary-button" type="button" disabled={offset === 0 || Boolean(attempt) || working} onClick={() => changePage(Math.max(0, offset - 20))}>Newer approved transfers</button>
-      <button className="secondary-button" type="button" disabled={query.data?.next_offset == null || offset >= 100_000 || Boolean(attempt) || working} onClick={() => { if (query.data?.next_offset != null) changePage(Math.min(100_000, query.data.next_offset)); }}>Older approved transfers</button>
+    {attempt && <p className="dispatch-target"><Text value="Saved dispatch transfer ID:" />{" "}{attempt.id}</p>}
+    {ready && <nav className="count-actions" aria-label={tr("Approved transfer pages")}>
+      <button className="secondary-button" type="button" disabled={offset === 0 || Boolean(attempt) || working} onClick={() => changePage(Math.max(0, offset - 20))}><Text value="Newer approved transfers" /></button>
+      <button className="secondary-button" type="button" disabled={query.data?.next_offset == null || offset >= 100_000 || Boolean(attempt) || working} onClick={() => { if (query.data?.next_offset != null) changePage(Math.min(100_000, query.data.next_offset)); }}><Text value="Older approved transfers" /></button>
     </nav>}
-    {offset >= 100_000 && <p>The server offset limit is reached. This view cannot browse further approved transfers.</p>}
-    {working && <p role="status">Dispatching the saved transfer. Do not submit a replacement while its outcome is unknown.</p>}
-    {(mutation.isError || uncertain) && <p className="form-error" role="alert">{uncertain ? "The dispatch outcome is unconfirmed. Retry the same dispatch to reconcile it; do not submit a replacement. Recovery details remain in this session only; after reload inspect saved transfers and movements before submitting again." : "The server rejected dispatch. Refresh approved transfers and check current approval and stock before trying again."}</p>}
-    {uncertain ? <button className="button" type="button" onClick={() => attempt && send(attempt)}>Retry same dispatch</button> : ready && <button className="button" disabled={working || !selected || !query.data?.items.some((item) => item.id === selected)}>{working ? "Dispatching…" : "Dispatch transfer"}</button>}
-    {mutation.isSuccess && <p role="status">Dispatch accepted by the server. Saved transfers, inventory and movements are refreshing.</p>}
+    {offset >= 100_000 && <p><Text value="The server offset limit is reached. This view cannot browse further approved transfers." /></p>}
+    {working && <p role="status"><Text value="Dispatching the saved transfer. Do not submit a replacement while its outcome is unknown." /></p>}
+    {(mutation.isError || uncertain) && <p className="form-error" role="alert">{uncertain ? tr("The dispatch outcome is unconfirmed. Retry the same dispatch to reconcile it; do not submit a replacement. Recovery details remain in this session only; after reload inspect saved transfers and movements before submitting again.") : tr("The server rejected dispatch. Refresh approved transfers and check current approval and stock before trying again.")}</p>}
+    {uncertain ? <button className="button" type="button" onClick={() => attempt && send(attempt)}><Text value="Retry same dispatch" /></button> : ready && <button className="button" disabled={working || !selected || !query.data?.items.some((item) => item.id === selected)}>{working ? tr("Dispatching…") : tr("Dispatch transfer")}</button>}
+    {mutation.isSuccess && <p role="status"><Text value="Dispatch accepted by the server. Saved transfers, inventory and movements are refreshing." /></p>}
   </form>;
 }

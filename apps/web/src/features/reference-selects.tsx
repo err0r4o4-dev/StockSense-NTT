@@ -1,3 +1,5 @@
+import { useI18n } from "../i18n/provider";
+import { Text } from "../i18n/text";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { FieldPath, FieldValues, UseFormRegister, UseFormRegisterReturn } from "react-hook-form";
@@ -43,6 +45,7 @@ function DefaultReferenceSelect<T extends FieldValues>({
   exclude,
   current,
 }: ReferenceSelectProps<T>) {
+  const { t: tr } = useI18n();
   const { organizationId } = useOrganization();
   const query = useQuery({
     queryKey: [resource, organizationId],
@@ -60,8 +63,8 @@ function DefaultReferenceSelect<T extends FieldValues>({
         disabled={query.isPending || query.isError || (!options.length && !current)}
         {...register(name)}
       >
-        <option value="">{options.length ? `Choose ${label.toLowerCase()}` : `No ${resource} available`}</option>
-        {currentMissing && <option value={current.id}>{resourceLabel(current)} (saved)</option>}
+        <option value="">{options.length ? tr("Choose {p0}", { p0: tr(label.toLowerCase()) }) : tr("No {p0} available", { p0: tr(resource) })}</option>
+        {currentMissing && <option value={current.id}>{resourceLabel(current)} {" "}<Text value="(saved)" /></option>}
         {options.map((item) => (
           <option key={String(item.id)} value={String(item.id)}>
             {resourceLabel(item)}
@@ -111,6 +114,7 @@ function PaginatedReferenceSelect<T extends FieldValues>({
   organizationId,
   registration,
 }: PaginatedReferenceSelectProps<T>) {
+  const { t: tr } = useI18n();
   const selectedValueRef = useRef<string>(current?.id ?? "");
   const selectRef = useRef<HTMLSelectElement | null>(null);
 
@@ -182,12 +186,11 @@ function PaginatedReferenceSelect<T extends FieldValues>({
           }}
         >
           <option value="">
-            {uniqueOptions.length ? `Choose ${label.toLowerCase()}` : `No ${resource} available`}
+            {uniqueOptions.length ? tr("Choose {p0}", { p0: tr(label.toLowerCase()) }) : tr("No {p0} available", { p0: tr(resource) })}
           </option>
           {currentMissing && current && (
             <option key={current.id} value={current.id}>
-              {resourceLabel(current)} (saved)
-            </option>
+              {resourceLabel(current)} {" "}<Text value="(saved)" />{" "}</option>
           )}
           {uniqueOptions.map((item) => (
             <option key={String(item.id)} value={String(item.id)}>
@@ -203,7 +206,7 @@ function PaginatedReferenceSelect<T extends FieldValues>({
           className="button"
           onClick={() => void query.refetch()}
         >
-          Retry loading {resource}
+          <Text value="Retry loading" />{" "}{resource}
         </button>
       )}
 
@@ -216,15 +219,14 @@ function PaginatedReferenceSelect<T extends FieldValues>({
             onClick={() => void query.fetchNextPage()}
           >
             {query.isFetchingNextPage
-              ? `Loading more ${resource}…`
+              ? tr("Loading more {p0}…", { p0: tr(resource) })
               : query.isFetchNextPageError
-                ? `Retry loading more ${resource}`
-                : `Load more ${resource}`}
+                ? tr("Retry loading more {p0}", { p0: tr(resource) })
+                : tr("Load more {p0}", { p0: tr(resource) })}
           </button>
           {query.isFetchNextPageError && (
             <small className="form-error" role="alert">
-              Could not load additional {resource}. Retry to continue.
-            </small>
+              <Text value="Could not load additional" />{" "}{resource}<Text value=". Retry to continue." />{" "}</small>
           )}
         </div>
       )}

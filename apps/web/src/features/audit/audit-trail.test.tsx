@@ -24,7 +24,8 @@ it("requests bounded server pages and displays raw event fields, not invented be
   expect(within(table).getAllByRole("row")).toHaveLength(21);
   expect(table).toHaveTextContent("saved-subject");
   expect(table).toHaveTextContent("POST /inventory/adjustments");
-  expect(table).toHaveTextContent("2026-10-20T15:00:00Z");
+  expect(table.querySelector("time")).toHaveAttribute("dateTime", "2026-10-20T15:00:00Z");
+  expect(table).toHaveTextContent("Oct 20, 2026");
   expect(table).not.toHaveTextContent("/inventory/adjustments/21");
   expect(screen.getByText(/not a complete export/i)).toBeVisible();
   expect(fetcher.mock.calls[0][0]).toBe("/api/v1/audit?limit=21&offset=0");

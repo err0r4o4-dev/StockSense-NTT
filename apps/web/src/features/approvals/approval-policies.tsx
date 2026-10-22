@@ -1,3 +1,6 @@
+import { useI18n } from "../../i18n/provider";
+import { formatNumber } from "../../i18n/core";
+import { Text } from "../../i18n/text";
 import { useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -13,8 +16,8 @@ const expiryMessage = "Enter a whole number from 1 to 720.";
 const policySchema = z.object({
   name: z.string().trim().min(1, "Enter a policy name."),
   min_amount_minor: nonnegativeIntegerText(9_000_000_000_000_000),
-  branch_id: z.union([z.literal(""), z.string().uuid()]),
-  category_id: z.union([z.literal(""), z.string().uuid()]),
+  branch_id: z.union([z.literal(""), z.string().uuid("Enter a UUID from a saved resource.")]),
+  category_id: z.union([z.literal(""), z.string().uuid("Enter a UUID from a saved resource.")]),
   risk_level: z.union([z.literal(""), z.enum(["healthy", "warning", "critical"])]),
   expires_after_hours: z.string().max(32, expiryMessage).regex(/^\d+$/, expiryMessage).transform(Number).refine((value) => Number.isSafeInteger(value) && value >= 1 && value <= 720, expiryMessage),
   require_distinct_approvers: z.boolean(),
@@ -40,6 +43,7 @@ function PolicyForm({ policy, onSaved, onCancel, onBusy }: {
   onCancel: () => void;
   onBusy: (busy: boolean) => void;
 }) {
+  const { t: tr } = useI18n();
   const { organizationId } = useOrganization();
   const refresh = useRefreshApprovals();
   const form = useForm<z.input<typeof policySchema>, unknown, PolicyValues>({ resolver: zodResolver(policySchema), defaultValues: policy ? {
@@ -64,41 +68,41 @@ function PolicyForm({ policy, onSaved, onCancel, onBusy }: {
   });
   const errors = form.formState.errors;
   return <form className="form-panel approval-policy-form" noValidate onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
-    <h2>{policy ? `Edit ${policy.name}` : "Create approval policy"}</h2>
-    {policy && <p>Reviewed policy version {policy.version}. Changes apply only to future submissions. Editing does not change whether the policy is active.</p>}
-    <p>Policies are evaluated on submission. The highest matching amount threshold wins; branch-specific rules win equal-threshold ties. Existing requests keep their policy snapshot.</p>
+    <h2>{policy ? tr("Edit {p0}", { p0: policy.name }) : tr("Create approval policy")}</h2>
+    {policy && <p><Text value="Reviewed policy version" />{" "}{policy.version}<Text value=". Changes apply only to future submissions. Editing does not change whether the policy is active." /></p>}
+    <p><Text value="Policies are evaluated on submission. The highest matching amount threshold wins; branch-specific rules win equal-threshold ties. Existing requests keep their policy snapshot." /></p>
     <fieldset className="approval-policy-fields" disabled={mutation.isPending}>
-    <Field label="Policy name" error={errors.name?.message}><input className={fieldClass} {...form.register("name")} /></Field>
+    <Field label={tr("Policy name")} error={errors.name?.message}><input className={fieldClass} {...form.register("name")} /></Field>
     <div className="two-col">
-      <Field label="Minimum amount (minor units)" error={errors.min_amount_minor?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("min_amount_minor")} /></Field>
-      <Field label="Expires after (hours)" error={errors.expires_after_hours?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("expires_after_hours")} /></Field>
+      <Field label={tr("Minimum amount (minor units)")} error={errors.min_amount_minor?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("min_amount_minor")} /></Field>
+      <Field label={tr("Expires after (hours)")} error={errors.expires_after_hours?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("expires_after_hours")} /></Field>
     </div>
     <div className="two-col">
-      <ReferenceSelect paginated={true} resource="branches" label="Branch (optional)" name="branch_id" register={form.register} error={errors.branch_id?.message} current={policy?.branch_id ? { id: policy.branch_id, name: policy.branch_id } : undefined} />
-      <ReferenceSelect resource="product-categories" label="Product category (optional)" name="category_id" register={form.register} error={errors.category_id?.message} current={policy?.category_id ? { id: policy.category_id, name: policy.category_id } : undefined} />
+      <ReferenceSelect paginated={true} resource="branches" label={tr("Branch (optional)")} name="branch_id" register={form.register} error={errors.branch_id?.message} current={policy?.branch_id ? { id: policy.branch_id, name: policy.branch_id } : undefined} />
+      <ReferenceSelect resource="product-categories" label={tr("Product category (optional)")} name="category_id" register={form.register} error={errors.category_id?.message} current={policy?.category_id ? { id: policy.category_id, name: policy.category_id } : undefined} />
     </div>
-    <Field label="Risk condition (optional)" error={errors.risk_level?.message}>
+    <Field label={tr("Risk condition (optional)")} error={errors.risk_level?.message}>
       <select className={fieldClass} {...form.register("risk_level")}>
-        <option value="">Any risk level (no restriction)</option>
-        <option value="healthy">Healthy (routine stock)</option>
-        <option value="warning">Warning (below safety stock)</option>
-        <option value="critical">Critical (projected stockout)</option>
+        <option value=""><Text value="Any risk level (no restriction)" /></option>
+        <option value="healthy"><Text value="Healthy (routine stock)" /></option>
+        <option value="warning"><Text value="Warning (below safety stock)" /></option>
+        <option value="critical"><Text value="Critical (projected stockout)" /></option>
       </select>
     </Field>
-    <p className="field-help">Leave branch, category, or risk empty for an organization-wide policy matching all products and conditions. The highest threshold wins; category-, risk-, and branch-specific rules win equal-threshold ties.</p>
-    <label className="checkbox-field"><input type="checkbox" {...form.register("require_distinct_approvers")} />Require different people for each approval step</label>
+    <p className="field-help"><Text value="Leave branch, category, or risk empty for an organization-wide policy matching all products and conditions. The highest threshold wins; category-, risk-, and branch-specific rules win equal-threshold ties." /></p>
+    <label className="checkbox-field"><input type="checkbox" {...form.register("require_distinct_approvers")} /><Text value="Require different people for each approval step" /></label>
     {steps.fields.map((step, index) => <fieldset className="approval-step" key={step.id}>
-      <legend>Step {index + 1}</legend>
-      <Field label={`Approver role ${index + 1}`} error={errors.steps?.[index]?.approver_role?.message}><select className={fieldClass} {...form.register(`steps.${index}.approver_role`)}>
-        <option value="branch_manager">Branch manager</option><option value="purchasing_manager">Purchasing manager</option><option value="organization_admin">Organization admin</option>
+      <legend><Text value="Step" />{" "}{index + 1}</legend>
+      <Field label={tr("Approver role {p0}", { p0: index + 1 })} error={errors.steps?.[index]?.approver_role?.message}><select className={fieldClass} {...form.register(`steps.${index}.approver_role`)}>
+        <option value="branch_manager"><Text value="Branch manager" /></option><option value="purchasing_manager"><Text value="Purchasing manager" /></option><option value="organization_admin"><Text value="Organization admin" /></option>
       </select></Field>
-      <label className="checkbox-field"><input type="checkbox" {...form.register(`steps.${index}.allow_self_approval`)} />Allow the creator to approve step {index + 1}</label>
-      <button type="button" className="secondary-button" disabled={steps.fields.length === 1 || mutation.isPending} onClick={() => steps.remove(index)}>Remove step {index + 1}</button>
+      <label className="checkbox-field"><input type="checkbox" {...form.register(`steps.${index}.allow_self_approval`)} /><Text value="Allow the creator to approve step" />{" "}{index + 1}</label>
+      <button type="button" className="secondary-button" disabled={steps.fields.length === 1 || mutation.isPending} onClick={() => steps.remove(index)}><Text value="Remove step" />{" "}{index + 1}</button>
     </fieldset>)}
-    <button type="button" className="secondary-button" disabled={steps.fields.length >= 10 || mutation.isPending} onClick={() => steps.append({ ...defaultStep })}>Add approval step</button>
+    <button type="button" className="secondary-button" disabled={steps.fields.length >= 10 || mutation.isPending} onClick={() => steps.append({ ...defaultStep })}><Text value="Add approval step" /></button>
     <MutationError error={mutation.error} />
-    <button className="button" disabled={mutation.isPending}>{mutation.isPending ? policy ? "Saving…" : "Creating…" : policy ? "Save policy changes" : "Create approval policy"}</button>
-    {policy && <button type="button" className="secondary-button" onClick={onCancel}>Cancel editing</button>}
+    <button className="button" disabled={mutation.isPending}>{mutation.isPending ? policy ? tr("Saving…") : tr("Creating…") : policy ? tr("Save policy changes") : tr("Create approval policy")}</button>
+    {policy && <button type="button" className="secondary-button" onClick={onCancel}><Text value="Cancel editing" /></button>}
     </fieldset>
   </form>;
 }
@@ -109,6 +113,7 @@ function PolicyStateForm({ selection, onSaved, onCancel, onBusy }: {
   onCancel: () => void;
   onBusy: (busy: boolean) => void;
 }) {
+  const { t: tr } = useI18n();
   const { organizationId } = useOrganization();
   const refresh = useRefreshApprovals();
   const { policy, action } = selection;
@@ -123,18 +128,19 @@ function PolicyStateForm({ selection, onSaved, onCancel, onBusy }: {
     },
     onSettled: () => onBusy(false),
   });
-  return <section className="panel" aria-label="Policy status confirmation">
-    <h2>{deactivate ? "Deactivate" : "Reactivate"} {policy.name}?</h2>
-    <p>Reviewed policy version {policy.version}. {deactivate ? "Future submissions require another matching active policy; otherwise submission is blocked." : "Future submissions can match this policy again."} Already-submitted requests keep their approval snapshot and decision history.</p>
+  return <section className="panel" aria-label={tr("Policy status confirmation")}>
+    <h2>{deactivate ? tr("Deactivate") : tr("Reactivate")} {policy.name}?</h2>
+    <p><Text value="Reviewed policy version" />{" "}{policy.version}. {deactivate ? tr("Future submissions require another matching active policy; otherwise submission is blocked.") : tr("Future submissions can match this policy again.")} {" "}<Text value="Already-submitted requests keep their approval snapshot and decision history." /></p>
     <MutationError error={mutation.error} />
     <div className="approval-sections">
-      <button className="button" disabled={mutation.isPending} onClick={() => mutation.mutate()}>{mutation.isPending ? "Saving…" : deactivate ? "Confirm deactivation" : "Confirm reactivation"}</button>
-      <button className="secondary-button" disabled={mutation.isPending} onClick={onCancel}>Cancel status change</button>
+      <button className="button" disabled={mutation.isPending} onClick={() => mutation.mutate()}>{mutation.isPending ? tr("Saving…") : deactivate ? tr("Confirm deactivation") : tr("Confirm reactivation")}</button>
+      <button className="secondary-button" disabled={mutation.isPending} onClick={onCancel}><Text value="Cancel status change" /></button>
     </div>
   </section>;
 }
 
 export function ApprovalPolicies({ canManage }: { canManage: boolean }) {
+  const { t: tr, locale } = useI18n();
   const [offset, setOffset] = useState(0);
   const [selection, setSelection] = useState<PolicySelection | null>(null);
   const [saved, setSaved] = useState("");
@@ -144,21 +150,21 @@ export function ApprovalPolicies({ canManage }: { canManage: boolean }) {
   const select = (policy: Policy, action: PolicySelection["action"]) => { setSaved(""); setSelection({ policy, action }); };
   return <>
     <section className="panel">
-      <div className="approval-heading"><h2>Configured policies</h2><button className="secondary-button" disabled={busy || policies.isFetching} onClick={() => { setSelection(null); setSaved(""); void policies.refetch(); }}>Refresh policies</button></div>
-      {saved && <p className="success" role="status">{saved}</p>}
-      <CollectionState query={policies} empty="No approval policies configured.">{(items) => <ul className="approval-policy-list">{items.map((policy) => <li key={policy.id}>
+      <div className="approval-heading"><h2><Text value="Configured policies" /></h2><button className="secondary-button" disabled={busy || policies.isFetching} onClick={() => { setSelection(null); setSaved(""); void policies.refetch(); }}><Text value="Refresh policies" /></button></div>
+      {saved && <p className="success" role="status">{tr(saved)}</p>}
+      <CollectionState query={policies} empty={tr("No approval policies configured.")}>{(items) => <ul className="approval-policy-list">{items.map((policy) => <li key={policy.id}>
         <h3>{policy.name}</h3>
-        <p>{policy.active ? "Active" : "Inactive"} · Policy version {policy.version}</p>
-        <p>From {policy.min_amount_minor.toLocaleString()} minor units · {policy.expires_after_hours} hours · {policy.require_distinct_approvers ? "Distinct approvers" : "Repeated approvers allowed"}</p>
-        <p className="resource-id">{policy.branch_id ? `Branch ${policy.branch_id}` : "Organization-wide"}{policy.category_id ? ` · Category ${policy.category_id}` : ""}{policy.risk_level ? ` · ${policy.risk_level} risk` : ""}</p>
-        <ol>{(policy.steps?.length ? policy.steps : [{ approver_role: policy.approver_role, allow_self_approval: policy.allow_self_approval }]).map((step, index) => <li key={index}>{step.approver_role.replaceAll("_", " ")} · {step.allow_self_approval ? "Creator may approve" : "Creator cannot approve"}</li>)}</ol>
+        <p>{policy.active ? tr("Active") : tr("Inactive")} {" "}<Text value="· Policy version" />{" "}{policy.version}</p>
+        <p><Text value="From" />{" "}{formatNumber(policy.min_amount_minor, locale)} {" "}<Text value="minor units ·" />{" "}{policy.expires_after_hours} {" "}<Text value="hours ·" />{" "}{policy.require_distinct_approvers ? tr("Distinct approvers") : tr("Repeated approvers allowed")}</p>
+        <p className="resource-id">{policy.branch_id ? tr("Branch {p0}", { p0: policy.branch_id }) : "Organization-wide"}{policy.category_id ? ` · Category ${policy.category_id}` : ""}{policy.risk_level ? ` · ${tr(({ healthy: "Healthy (routine stock)", warning: "Warning (below safety stock)", critical: "Critical (projected stockout)" } as Record<string, string>)[policy.risk_level])}` : ""}</p>
+        <ol>{(policy.steps?.length ? policy.steps : [{ approver_role: policy.approver_role, allow_self_approval: policy.allow_self_approval }]).map((step, index) => <li key={index}>{tr(step.approver_role)} · {step.allow_self_approval ? tr("Creator may approve") : tr("Creator cannot approve")}</li>)}</ol>
         {canManage && <div className="approval-sections">
-          <button className="secondary-button" disabled={busy || !Number.isInteger(policy.version)} aria-label={`Edit ${policy.name}`} onClick={() => select(policy, "edit")}>Edit policy</button>
-          <button className="secondary-button" disabled={busy || !Number.isInteger(policy.version)} aria-label={`${policy.active ? "Deactivate" : "Reactivate"} ${policy.name}`} onClick={() => select(policy, policy.active ? "deactivate" : "reactivate")}>{policy.active ? "Deactivate" : "Reactivate"} policy</button>
+          <button className="secondary-button" disabled={busy || !Number.isInteger(policy.version)} aria-label={tr("Edit {p0}", { p0: policy.name })} onClick={() => select(policy, "edit")}><Text value="Edit policy" /></button>
+          <button className="secondary-button" disabled={busy || !Number.isInteger(policy.version)} aria-label={tr("{p0} {p1}", { p0: policy.active ? "Deactivate" : "Reactivate", p1: policy.name })} onClick={() => select(policy, policy.active ? "deactivate" : "reactivate")}>{policy.active ? tr("Deactivate") : tr("Reactivate")} {" "}<Text value="policy" /></button>
         </div>}
       </li>)}</ul>}</CollectionState>
-      {policies.isSuccess && <Pagination label="Policy pages" offset={offset} next={policies.data.next_offset} onChange={(value) => { setSelection(null); setOffset(value); }} busy={busy || policies.isFetching} />}
+      {policies.isSuccess && <Pagination label={tr("Policy pages")} offset={offset} next={policies.data.next_offset} onChange={(value) => { setSelection(null); setOffset(value); }} busy={busy || policies.isFetching} />}
     </section>
-    {canManage ? selection && selection.action !== "edit" ? <PolicyStateForm key={`${selection.policy.id}:${selection.policy.version}:${selection.action}`} selection={selection} onSaved={onSaved} onCancel={() => setSelection(null)} onBusy={setBusy} /> : <section className="panel"><PolicyForm key={selection ? `${selection.policy.id}:${selection.policy.version}` : "create"} policy={selection?.policy} onSaved={onSaved} onCancel={() => setSelection(null)} onBusy={setBusy} /></section> : <p>Only organization administrators can create approval policies.</p>}
+    {canManage ? selection && selection.action !== "edit" ? <PolicyStateForm key={`${selection.policy.id}:${selection.policy.version}:${selection.action}`} selection={selection} onSaved={onSaved} onCancel={() => setSelection(null)} onBusy={setBusy} /> : <section className="panel"><PolicyForm key={selection ? `${selection.policy.id}:${selection.policy.version}` : "create"} policy={selection?.policy} onSaved={onSaved} onCancel={() => setSelection(null)} onBusy={setBusy} /></section> : <p><Text value="Only organization administrators can create approval policies." /></p>}
   </>;
 }

@@ -1,3 +1,7 @@
+import { formatNumber } from "../../i18n/core";
+import { ErrorText } from "../../i18n/error-text";
+import { useI18n } from "../../i18n/provider";
+import { Text } from "../../i18n/text";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -12,24 +16,26 @@ const schema = z.object({ sku: text(80), name: text(200), safety: z.string().max
 type Input = z.infer<typeof schema>;
 
 export function ProductMaintenance({ organizationId, productID, canWrite, onSaved }: { organizationId: string; productID: string; canWrite: boolean; onSaved: (product: MaintainedProduct) => void }) {
+  const { t: tr, locale } = useI18n();
   const [editing, setEditing] = useState(false);
   const active = useRef(true);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   const product = useQuery({ queryKey: ["product", organizationId, productID], queryFn: ({ signal }) => apiRequest<MaintainedProduct>(`/products/${encodeURIComponent(productID)}`, { organizationId, signal }), refetchOnWindowFocus: false });
-  return <section className="product-maintenance" aria-label="Product details">
-    <h3>Product details and safety stock</h3>
-    {product.isPending && <p>Loading product details…</p>}
-    {product.isError && <div role="alert"><p>{product.error.message}</p><button type="button" onClick={() => void product.refetch()}>Retry product details</button></div>}
+  return <section className="product-maintenance" aria-label={tr("Product details")}>
+    <h3><Text value="Product details and safety stock" /></h3>
+    {product.isPending && <p><Text value="Loading product details…" /></p>}
+    {product.isError && <div role="alert"><p>{<ErrorText error={product.error} />}</p><button type="button" onClick={() => void product.refetch()}><Text value="Retry product details" /></button></div>}
     {product.data && <>
       <p>{product.data.sku} · {product.data.name}</p>
-      <p>Base unit: {product.data.unit}. Safety stock: {product.data.safety_stock_milli} thousandths.</p>
-      <p>Editing keeps the product identity, base unit, balances and history. Safety stock affects current planning; changing a SKU changes future catalog lookup, not historical records.</p>
-      {canWrite && (editing ? <ProductEditor organizationId={organizationId} product={product.data} onClose={() => setEditing(false)} onSaved={(updated) => { if (active.current) { setEditing(false); onSaved(updated); } }} onReload={async () => { setEditing(false); await product.refetch(); }} /> : <button type="button" disabled={product.isFetching} onClick={() => setEditing(true)}>Edit product details</button>)}
+      <p><Text value="Base unit:" />{" "}{product.data.unit}<Text value=". Safety stock:" />{" "}{formatNumber(product.data.safety_stock_milli, locale)} {" "}<Text value="thousandths." /></p>
+      <p><Text value="Editing keeps the product identity, base unit, balances and history. Safety stock affects current planning; changing a SKU changes future catalog lookup, not historical records." /></p>
+      {canWrite && (editing ? <ProductEditor organizationId={organizationId} product={product.data} onClose={() => setEditing(false)} onSaved={(updated) => { if (active.current) { setEditing(false); onSaved(updated); } }} onReload={async () => { setEditing(false); await product.refetch(); }} /> : <button type="button" disabled={product.isFetching} onClick={() => setEditing(true)}><Text value="Edit product details" /></button>)}
     </>}
   </section>;
 }
 
 function ProductEditor({ organizationId, product, onClose, onSaved, onReload }: { organizationId: string; product: MaintainedProduct; onClose: () => void; onSaved: (product: MaintainedProduct) => void; onReload: () => Promise<void> }) {
+  const { t: tr } = useI18n();
   const client = useQueryClient();
   const [original] = useState(product);
   const form = useForm<Input>({ resolver: zodResolver(schema), defaultValues: { sku: original.sku, name: original.name, safety: String(original.safety_stock_milli) } });
@@ -42,15 +48,15 @@ function ProductEditor({ organizationId, product, onClose, onSaved, onReload }: 
     },
     onError: (error) => { if (error instanceof ApiError && error.status === 403) void client.invalidateQueries({ queryKey: ["organizations"] }); },
   });
-  return <form className="metadata-inline-form" aria-label="Edit product details" noValidate onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+  return <form className="metadata-inline-form" aria-label={tr("Edit product details")} noValidate onSubmit={form.handleSubmit((values) => save.mutate(values))}>
     <fieldset className="product-maintenance-fields" disabled={save.isPending}>
-      <legend>Product identity and safety policy</legend>
-      <Field label="Product SKU" error={form.formState.errors.sku?.message}><input className={fieldClass} {...form.register("sku")} /></Field>
-      <Field label="Product display name" error={form.formState.errors.name?.message}><input className={fieldClass} {...form.register("name")} /></Field>
-      <Field label="Product safety stock (thousandths)" error={form.formState.errors.safety?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("safety")} /></Field>
-      <button className="button" disabled={save.isPending}>{save.isPending ? "Saving product details…" : "Save product details"}</button>
-      <button type="button" onClick={onClose}>Discard product detail edits</button>
+      <legend><Text value="Product identity and safety policy" /></legend>
+      <Field label={tr("Product SKU")} error={form.formState.errors.sku?.message}><input className={fieldClass} {...form.register("sku")} /></Field>
+      <Field label={tr("Product display name")} error={form.formState.errors.name?.message}><input className={fieldClass} {...form.register("name")} /></Field>
+      <Field label={tr("Product safety stock (thousandths)")} error={form.formState.errors.safety?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("safety")} /></Field>
+      <button className="button" disabled={save.isPending}>{save.isPending ? tr("Saving product details…") : tr("Save product details")}</button>
+      <button type="button" onClick={onClose}><Text value="Discard product detail edits" /></button>
     </fieldset>
-    {save.isError && <div role="alert"><p>{save.error.message}</p>{save.error instanceof ApiError && save.error.status === 409 && <button type="button" onClick={() => void onReload()}>Reload latest product details</button>}</div>}
+    {save.isError && <div role="alert"><p>{<ErrorText error={save.error} />}</p>{save.error instanceof ApiError && save.error.status === 409 && <button type="button" onClick={() => void onReload()}><Text value="Reload latest product details" /></button>}</div>}
   </form>;
 }

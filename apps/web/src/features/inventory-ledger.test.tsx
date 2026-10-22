@@ -26,13 +26,13 @@ function mount(movements: (url: string, options?: RequestInit) => Promise<Respon
 it("exposes exact signed quantity, saved reason and actor instead of depending on generic property order", async () => {
   const { fetcher } = mount(async () => response([saved]));
   const table = await screen.findByRole("table", { name: "Saved inventory movements" });
-  expect(table).toHaveTextContent("-1250");
+  expect(table).toHaveTextContent("-1,250");
   expect(table).toHaveTextContent("Saved count correction");
   expect(table).toHaveTextContent("saved-ledger-actor");
   expect(table).toHaveTextContent("00001");
   expect(table).toHaveTextContent("Rice");
   expect(table).toHaveTextContent("Backroom");
-  expect(table).toHaveTextContent("2026-10-20T15:00:00Z");
+  expect(table).toHaveTextContent("Oct 20, 2026");
   expect(within(table).getByRole("columnheader", { name: "Signed quantity (thousandths)" })).toBeVisible();
   expect(screen.getByText(/not a balance calculation/i)).toBeVisible();
   const call = fetcher.mock.calls.find(([url]) => String(url).includes("/inventory/movements"));
@@ -69,7 +69,7 @@ it.each([
 
 it.each([-9007199254740991, 9007199254740991])("preserves the exact signed safe-integer boundary %s", async (quantity) => {
   mount(async () => response([{ ...saved, quantity_milli: quantity }]));
-  expect(await screen.findByRole("cell", { name: String(quantity) })).toBeVisible();
+  expect(await screen.findByRole("cell", { name: new Intl.NumberFormat("en-US").format(quantity) })).toBeVisible();
 });
 
 it("refetches the ledger after a successful existing inventory-adjustment response", async () => {

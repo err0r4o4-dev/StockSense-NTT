@@ -45,8 +45,8 @@ it("shows all saved count lines and exact server provenance without additive cal
   const table = history().getByRole("table", { name: `Counted products for ${identifier(1)}` });
   expect(within(table).getAllByRole("row")).toHaveLength(3);
   expect(within(table).getByRole("cell", { name: /0002 · Counted product 2/ })).toBeInTheDocument();
-  expect(within(table).getByRole("cell", { name: "-1500" })).toBeInTheDocument();
-  expect(within(table).getByRole("cell", { name: "1250" })).toBeInTheDocument();
+  expect(within(table).getByRole("cell", { name: "-1,500" })).toBeInTheDocument();
+  expect(within(table).getByRole("cell", { name: "1,250" })).toBeInTheDocument();
   expect(history().queryByRole("button", { name: "Apply snapshot" })).not.toBeInTheDocument();
   expect(fetcher.mock.calls.every(([, options]) => !options?.method || options.method === "GET")).toBe(true);
 });

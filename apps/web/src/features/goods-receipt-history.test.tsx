@@ -31,12 +31,12 @@ it("requests a bounded tenant page and presents full saved identities and exact 
   await userEvent.click(summary);
   const table = screen.getByRole("table", { name: `Saved lines for receipt ${saved.id}` });
   expect(table).toHaveTextContent(product);
-  expect(within(table).getByRole("cell", { name: "1250" })).toBeVisible();
+  expect(within(table).getByRole("cell", { name: "1,250" })).toBeVisible();
   expect(table).toHaveTextContent("500");
   expect(table).toHaveTextContent("Saved damaged packaging");
   expect(screen.getByText(saved.document_id)).toBeVisible();
   expect(screen.getByText(saved.actor)).toBeVisible();
-  expect(screen.getByText(saved.created_at)).toBeVisible();
+  expect(screen.getByText(/Oct 20, 2026/)).toBeVisible();
   expect(screen.getByText(/not a complete export or a stable snapshot/)).toBeVisible();
   expect(fetcher.mock.calls[0][0]).toBe("/api/v1/receipts?limit=20&offset=0");
   expect(new Headers(fetcher.mock.calls[0][1]?.headers).get("X-Organization-ID")).toBe(organization);
@@ -97,7 +97,7 @@ it("shows historical empty lines honestly and preserves zero accepted / boundary
   await userEvent.click(screen.getByText(`Receipt ${saved.document_id}`));
   const table = screen.getByRole("table", { name: `Saved lines for receipt ${saved.document_id}` });
   expect(within(table).getByRole("cell", { name: "0" })).toBeVisible();
-  expect(table).toHaveTextContent("1000000000000");
+  expect(table).toHaveTextContent("1,000,000,000,000");
 });
 
 it("conceals cached data during refetch and after branch denial; retry recovers", async () => {

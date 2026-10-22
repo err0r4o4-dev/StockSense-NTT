@@ -44,7 +44,7 @@ test.describe("inventory ledger presentation (intercepted API)", () => {
       const table = history.getByRole("table", { name: `Counted products for ${identifier(21)}` });
       await expect(table.getByRole("row")).toHaveCount(3);
       await expect(table.getByRole("cell", { name: /0002 · Counted product 2/ })).toBeVisible();
-      await expect(table.getByRole("cell", { name: "-1500", exact: true })).toBeVisible();
+      await expect(table.getByRole("cell", { name: "-1,500", exact: true })).toBeVisible();
       await history.getByRole("region", { name: `Scroll counted products for ${identifier(21)}` }).focus();
       await page.keyboard.press("ArrowRight");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -98,16 +98,16 @@ test.describe("inventory ledger presentation (intercepted API)", () => {
       await expect(page.getByRole("region", { name: "Inventory adjustment" }).getByRole("button", { name: "Record inventory adjustment" })).toHaveCount(0);
       const balanceTable = balances.getByRole("table", { name: "Saved inventory balances" });
       await expect(balanceTable.getByRole("row")).toHaveCount(21);
-      await expect(balanceTable.getByRole("cell", { name: "123456", exact: true }).first()).toBeVisible();
-      await expect(balanceTable.getByRole("cell", { name: "1250", exact: true }).first()).toBeVisible();
-      await expect(balanceTable.getByRole("cell", { name: "122206", exact: true }).first()).toBeVisible();
+      await expect(balanceTable.getByRole("cell", { name: "123,456", exact: true }).first()).toBeVisible();
+      await expect(balanceTable.getByRole("cell", { name: "1,250", exact: true }).first()).toBeVisible();
+      await expect(balanceTable.getByRole("cell", { name: "122,206", exact: true }).first()).toBeVisible();
       await balances.getByRole("button", { name: "Older balances" }).click();
       await expect(balanceTable.getByRole("cell", { name: /Presentation balance 21/ })).toBeVisible();
-      await expect(table.getByRole("cell", { name: "-1250", exact: true })).toBeVisible();
+      await expect(table.getByRole("cell", { name: "-1,250", exact: true })).toBeVisible();
       await expect(table.getByRole("cell", { name: "Saved reason 21", exact: true })).toHaveCount(0);
       await ledger.getByRole("button", { name: "Older movements" }).click();
       await expect(table.getByRole("cell", { name: "Saved reason 21", exact: true })).toBeVisible();
-      await expect(table.getByRole("cell", { name: "1500", exact: true })).toBeVisible();
+      await expect(table.getByRole("cell", { name: "1,500", exact: true })).toBeVisible();
       denied = true;
       await balances.getByRole("button", { name: "Refresh latest balances" }).click();
       await expect(balances.getByRole("alert")).toContainText("not permitted");
@@ -122,9 +122,9 @@ test.describe("inventory ledger presentation (intercepted API)", () => {
       denied = false;
       latest = true;
       await balances.getByRole("button", { name: "Retry balances" }).click();
-      await expect(balanceTable.getByRole("cell", { name: "122206", exact: true })).toBeVisible();
+      await expect(balanceTable.getByRole("cell", { name: "122,206", exact: true })).toBeVisible();
       await ledger.getByRole("button", { name: "Retry movements" }).click();
-      await expect(table.getByRole("cell", { name: "-1250", exact: true })).toBeVisible();
+      await expect(table.getByRole("cell", { name: "-1,250", exact: true })).toBeVisible();
       await expect(table.getByRole("cell", { name: "No saved reference", exact: true })).toBeVisible();
       await expect(table.getByRole("cell", { name: reference, exact: true })).toBeVisible();
       if (width === 390) {

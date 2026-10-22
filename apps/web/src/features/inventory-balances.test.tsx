@@ -29,8 +29,8 @@ it("shows saved quantities and identities explicitly, independent of response pr
   const table = await screen.findByRole("table", { name: "Saved inventory balances" });
   expect(within(table).getByRole("columnheader", { name: "On hand (thousandths)" })).toBeVisible();
   expect(within(table).getByRole("columnheader", { name: "Reserved (thousandths)" })).toBeVisible();
-  for (const value of ["123456", "1250", "00001", "Saved rice", "Saved backroom", saved.branch_id, saved.updated_at]) expect(table).toHaveTextContent(value);
-  expect(within(table).getByRole("cell", { name: "122206" })).toBeVisible();
+  for (const value of ["123,456", "1,250", "00001", "Saved rice", "Saved backroom", saved.branch_id, "Oct 20, 2026"]) expect(table).toHaveTextContent(value);
+  expect(within(table).getByRole("cell", { name: "122,206" })).toBeVisible();
   expect(within(region()).getByText(/available is supplied by the server/i)).toBeVisible();
   const call = fetcher.mock.calls.find(([url]) => String(url).startsWith("/api/v1/inventory?"));
   expect(call?.[0]).toBe("/api/v1/inventory?limit=21&offset=0");
@@ -79,7 +79,7 @@ it("preserves zero and maximum persisted quantities without deriving availabilit
   mount(async () => response([{ ...saved, on_hand_milli: 0, reserved_milli: 0, available_milli: 0 }, { ...saved, location_id: "00000000-0000-4000-8000-000000000099", on_hand_milli: 1000000000000, reserved_milli: 1000000000000, available_milli: 0 }]));
   const table = await screen.findByRole("table", { name: "Saved inventory balances" });
   expect(within(table).getAllByRole("cell", { name: "0" })).toHaveLength(4);
-  expect(within(table).getAllByRole("cell", { name: "1000000000000" })).toHaveLength(2);
+  expect(within(table).getAllByRole("cell", { name: "1,000,000,000,000" })).toHaveLength(2);
 });
 
 it("hides cached quantities during refresh and denial, and retries without leaking diagnostics", async () => {

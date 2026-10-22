@@ -1,3 +1,5 @@
+import { useI18n } from "../i18n/provider";
+import { Text } from "../i18n/text";
 import { useEffect, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -32,6 +34,7 @@ export function InventoryCounts() {
 }
 
 function CountWorkspace({ organizationId }: { organizationId: string }) {
+  const { t: tr } = useI18n();
   const client = useQueryClient();
   const attemptKey = ["inventory-count-attempt", organizationId];
   const [attempt, setAttempt] = useState<CountAttempt | null>(() => {
@@ -125,29 +128,29 @@ function CountWorkspace({ organizationId }: { organizationId: string }) {
   const working = mutation.isPending || pendingWrites > 0;
   const uncertain = Boolean(attempt) && !working;
 
-  return <section className="panel" aria-label="Stock count reconciliation">
+  return <section className="panel" aria-label={tr("Stock count reconciliation")}>
     <div className="panel-heading">
-      <h2>Stock count &amp; reconciliation</h2>
-      <p>A count records the observed snapshot. Applying it is never additive and succeeds only while the server confirms balances are unchanged.</p>
+      <h2><Text value="Stock count & reconciliation" /></h2>
+      <p><Text value="A count records the observed snapshot. Applying it is never additive and succeeds only while the server confirms balances are unchanged." /></p>
     </div>
-    {organizations.isPending && <p role="status">Checking stock permissions…</p>}
-    {organizations.isError && <div role="alert"><p>Unable to verify stock permissions.</p><button onClick={() => void organizations.refetch()}>Retry permissions</button></div>}
-    {organizations.isSuccess && !canManage && <p>Stock permission is required to create, apply or cancel counts. Existing counts are read-only.</p>}
-    {denied && <button className="secondary-button" onClick={() => { client.setQueryData(denialKey, false); void organizations.refetch(); }}>Refresh count access</button>}
-    {accessError && <p className="form-error" role="alert">Stock access must be verified again before changing counts.</p>}
+    {organizations.isPending && <p role="status"><Text value="Checking stock permissions…" /></p>}
+    {organizations.isError && <div role="alert"><p><Text value="Unable to verify stock permissions." /></p><button onClick={() => void organizations.refetch()}><Text value="Retry permissions" /></button></div>}
+    {organizations.isSuccess && !canManage && <p><Text value="Stock permission is required to create, apply or cancel counts. Existing counts are read-only." /></p>}
+    {denied && <button className="secondary-button" onClick={() => { client.setQueryData(denialKey, false); void organizations.refetch(); }}><Text value="Refresh count access" /></button>}
+    {accessError && <p className="form-error" role="alert"><Text value="Stock access must be verified again before changing counts." /></p>}
     {canManage && <form className="form-panel" noValidate onSubmit={form.handleSubmit((input) => { if (!attempt) send({ operation: "create", input, key: crypto.randomUUID() }); })}>
-      <fieldset className="inventory-count-inputs" disabled={Boolean(attempt)} aria-label="Count draft inputs">
-      <ReferenceSelect resource="locations" label="Count location" name="location_id" register={form.register} error={form.formState.errors.location_id?.message as string} />
-      <ReferenceSelect resource="products" label="Counted product" name="items.0.product_id" register={form.register} error={form.formState.errors.items?.[0]?.product_id?.message as string} />
-      <Field label="Counted quantity (thousandths)" error={form.formState.errors.items?.[0]?.counted_milli?.message as string}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("items.0.counted_milli")} /></Field>
-      <Field label="Reconciliation reason" error={form.formState.errors.reason?.message as string}><input className={fieldClass} {...form.register("reason")} /></Field>
-      <button className="button" disabled={working}>{working ? "Saving count…" : "Save count draft"}</button>
+      <fieldset className="inventory-count-inputs" disabled={Boolean(attempt)} aria-label={tr("Count draft inputs")}>
+      <ReferenceSelect resource="locations" label={tr("Count location")} name="location_id" register={form.register} error={form.formState.errors.location_id?.message as string} />
+      <ReferenceSelect resource="products" label={tr("Counted product")} name="items.0.product_id" register={form.register} error={form.formState.errors.items?.[0]?.product_id?.message as string} />
+      <Field label={tr("Counted quantity (thousandths)")} error={form.formState.errors.items?.[0]?.counted_milli?.message as string}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("items.0.counted_milli")} /></Field>
+      <Field label={tr("Reconciliation reason")} error={form.formState.errors.reason?.message as string}><input className={fieldClass} {...form.register("reason")} /></Field>
+      <button className="button" disabled={working}>{working ? tr("Saving count…") : tr("Save count draft")}</button>
       </fieldset>
     </form>}
-    {working && <p role="status">Saving count operation. Do not submit a replacement until its outcome is known.</p>}
-    {(mutation.isError || uncertain) && <p className="form-error" role="alert">{uncertain ? "The count outcome is unconfirmed. Retry the same operation to reconcile it; do not create a replacement. Details remain in this session only; after a reload, inspect saved history before submitting again." : "The server rejected this count operation. Check quantities, saved counts and references before trying again."}</p>}
-    {uncertain && canManage && <button className="button" onClick={() => attempt && send(attempt)}>Retry same count operation</button>}
-    {mutation.isSuccess && <p role="status">Count operation accepted by the server. Saved history and inventory are refreshing.</p>}
+    {working && <p role="status"><Text value="Saving count operation. Do not submit a replacement until its outcome is known." /></p>}
+    {(mutation.isError || uncertain) && <p className="form-error" role="alert">{uncertain ? tr("The count outcome is unconfirmed. Retry the same operation to reconcile it; do not create a replacement. Details remain in this session only; after a reload, inspect saved history before submitting again.") : tr("The server rejected this count operation. Check quantities, saved counts and references before trying again.")}</p>}
+    {uncertain && canManage && <button className="button" onClick={() => attempt && send(attempt)}><Text value="Retry same count operation" /></button>}
+    {mutation.isSuccess && <p role="status"><Text value="Count operation accepted by the server. Saved history and inventory are refreshing." /></p>}
     <InventoryCountHistory organizationId={organizationId} canManage={canManage && !attempt} isActing={working} onAction={(id, operation) => { if (!attempt) send({ id, operation, key: crypto.randomUUID() }); }} />
   </section>;
 }

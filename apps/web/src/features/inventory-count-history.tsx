@@ -1,8 +1,11 @@
+import { useI18n } from "../i18n/provider";
+import { Text } from "../i18n/text";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { ApiError, apiRequest } from "../lib/api";
 import { countLineSchema, countResourceBase, validateCountResult } from "./inventory-count-result";
+import { formatDate, formatNumber } from "../i18n/core";
 import "./inventory-count-history.css";
 
 const countSchema = countResourceBase.extend({
@@ -19,6 +22,7 @@ type Props = {
 };
 
 export function InventoryCountHistory({ organizationId, canManage, isActing, onAction }: Props) {
+  const { t: tr, locale } = useI18n();
   const client = useQueryClient();
   const [offset, setOffset] = useState(0);
   const query = useQuery({
@@ -37,41 +41,41 @@ export function InventoryCountHistory({ organizationId, canManage, isActing, onA
   };
   const items = query.data?.slice(0, 20) ?? [];
   const denied = query.error instanceof ApiError && query.error.status === 403;
-  return <section className="inventory-count-history" aria-label="Saved count history">
-    <h3>Saved physical counts</h3>
-    <p className="field-help">Counts are absolute observations, not adjustments. All quantities and variances below are supplied by the server. New counts can shift offset pages; this is not a stable snapshot or complete export.</p>
-    {!organizationId ? <p>Select an organization to inspect saved counts.</p> : <>
-      <button className="secondary-button" disabled={query.fetchStatus !== "idle" || isActing} onClick={refresh}>Refresh latest counts</button>
-      {query.fetchStatus !== "idle" || query.isPending ? <p role="status">{query.fetchStatus === "paused" ? "Waiting for a connection to refresh saved counts…" : "Loading saved counts…"}</p>
-        : query.isError ? <div className="form-error" role="alert"><p>{denied ? "Saved counts are not permitted for your current membership." : "Unable to load saved counts. Try again or contact your administrator."}</p><button className="secondary-button" onClick={() => void query.refetch()}>Retry counts</button></div>
+  return <section className="inventory-count-history" aria-label={tr("Saved count history")}>
+    <h3><Text value="Saved physical counts" /></h3>
+    <p className="field-help"><Text value="Counts are absolute observations, not adjustments. All quantities and variances below are supplied by the server. New counts can shift offset pages; this is not a stable snapshot or complete export." /></p>
+    {!organizationId ? <p><Text value="Select an organization to inspect saved counts." /></p> : <>
+      <button className="secondary-button" disabled={query.fetchStatus !== "idle" || isActing} onClick={refresh}><Text value="Refresh latest counts" /></button>
+      {query.fetchStatus !== "idle" || query.isPending ? <p role="status">{query.fetchStatus === "paused" ? tr("Waiting for a connection to refresh saved counts…") : tr("Loading saved counts…")}</p>
+        : query.isError ? <div className="form-error" role="alert"><p>{denied ? tr("Saved counts are not permitted for your current membership.") : tr("Unable to load saved counts. Try again or contact your administrator.")}</p><button className="secondary-button" onClick={() => void query.refetch()}><Text value="Retry counts" /></button></div>
           : <>
-            {!items.length ? <p>No saved counts on this page. Create a draft count when authorized, refresh latest counts or return to a newer page.</p> : <>
-              <p aria-live="polite">Counts {offset + 1}–{offset + items.length} in server order. No total count is provided.</p>
+            {!items.length ? <p><Text value="No saved counts on this page. Create a draft count when authorized, refresh latest counts or return to a newer page." /></p> : <>
+              <p aria-live="polite"><Text value="Counts" />{" "}{formatNumber(offset + 1, locale)}–{formatNumber(offset + items.length, locale)} {" "}<Text value="in server order. No total count is provided." /></p>
               <div className="count-list">{items.map((count) => <article className="count-row" key={count.id}>
                 <div>
-                  <strong>{count.location_name}</strong><span>{count.status}</span>
-                  <span>Count ID: {count.id}</span><span>Location ID: {count.location_id}</span>
+                  <strong>{count.location_name}</strong><span>{tr(count.status)}</span>
+                  <span><Text value="Count ID:" />{" "}{count.id}</span><span><Text value="Location ID:" />{" "}{count.location_id}</span>
                   <span>{count.reason}</span><span>{count.actor}</span>
-                  <span>Created: <time dateTime={count.created_at}>{count.created_at}</time></span>
-                  {count.applied_at && <span>Applied: <time dateTime={count.applied_at}>{count.applied_at}</time></span>}
-                  {count.observed_at && <span>Observed: <time dateTime={count.observed_at}>{count.observed_at}</time></span>}
-                  {count.source && <span>Source: {count.source} · snapshot {count.snapshot_id}</span>}
-                  <details><summary>Inspect {count.items.length} counted products</summary>
-                    <div className="table-wrap" role="region" tabIndex={0} aria-label={`Scroll counted products for ${count.id}`}>
-                      <table aria-label={`Counted products for ${count.id}`}><thead><tr>{["Product SKU / name", "Counted (thousandths)", "Expected on hand", "Expected reserved", "Variance (server thousandths)", "Balance snapshot timestamp"].map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
-                        <tbody>{count.items.map((item) => <tr key={item.product_id}><td>{item.sku} · {item.product_name}<br />{item.product_id}</td><td>{item.counted_milli}</td><td>{item.expected_on_hand_milli}</td><td>{item.expected_reserved_milli}</td><td>{item.variance_milli}</td><td><time dateTime={item.balance_updated_at}>{item.balance_updated_at}</time></td></tr>)}</tbody>
+                  <span><Text value="Created:" />{" "}<time dateTime={count.created_at}>{formatDate(count.created_at, locale)}</time></span>
+                  {count.applied_at && <span><Text value="Applied:" />{" "}<time dateTime={count.applied_at}>{formatDate(count.applied_at, locale)}</time></span>}
+                  {count.observed_at && <span><Text value="Observed:" />{" "}<time dateTime={count.observed_at}>{formatDate(count.observed_at, locale)}</time></span>}
+                  {count.source && <span><Text value="Source:" />{" "}{count.source} {" "}<Text value="· snapshot" />{" "}{count.snapshot_id}</span>}
+                  <details><summary><Text value="Inspect" />{" "}{formatNumber(count.items.length, locale)} {" "}<Text value="counted products" /></summary>
+                    <div className="table-wrap" role="region" tabIndex={0} aria-label={tr("Scroll counted products for {p0}", { p0: count.id })}>
+                      <table aria-label={tr("Counted products for {p0}", { p0: count.id })}><thead><tr>{["Product SKU / name", "Counted (thousandths)", "Expected on hand", "Expected reserved", "Variance (server thousandths)", "Balance snapshot timestamp"].map((label) => <th scope="col" key={label}>{tr(label)}</th>)}</tr></thead>
+                        <tbody>{count.items.map((item) => <tr key={item.product_id}><td>{item.sku} · {item.product_name}<br />{item.product_id}</td><td>{formatNumber(item.counted_milli, locale)}</td><td>{formatNumber(item.expected_on_hand_milli, locale)}</td><td>{formatNumber(item.expected_reserved_milli, locale)}</td><td>{formatNumber(item.variance_milli, locale)}</td><td><time dateTime={item.balance_updated_at}>{formatDate(item.balance_updated_at, locale)}</time></td></tr>)}</tbody>
                       </table>
                     </div>
                   </details>
                 </div>
-                {canManage && count.status === "draft" && <div className="count-actions"><button disabled={isActing} onClick={() => onAction(count.id, "apply")}>Apply snapshot</button><button disabled={isActing} onClick={() => onAction(count.id, "cancel")}>Cancel draft</button></div>}
+                {canManage && count.status === "draft" && <div className="count-actions"><button disabled={isActing} onClick={() => onAction(count.id, "apply")}><Text value="Apply snapshot" /></button><button disabled={isActing} onClick={() => onAction(count.id, "cancel")}><Text value="Cancel draft" /></button></div>}
               </article>)}</div>
             </>}
-            <nav className="count-actions" aria-label="Count history pages">
-              <button className="secondary-button" disabled={offset === 0 || isActing} onClick={() => setOffset(Math.max(0, offset - 20))}>Newer counts</button>
-              <button className="secondary-button" disabled={(query.data?.length ?? 0) <= 20 || offset >= 100_000 || isActing} onClick={() => setOffset(Math.min(100_000, offset + 20))}>Older counts</button>
+            <nav className="count-actions" aria-label={tr("Count history pages")}>
+              <button className="secondary-button" disabled={offset === 0 || isActing} onClick={() => setOffset(Math.max(0, offset - 20))}><Text value="Newer counts" /></button>
+              <button className="secondary-button" disabled={(query.data?.length ?? 0) <= 20 || offset >= 100_000 || isActing} onClick={() => setOffset(Math.min(100_000, offset + 20))}><Text value="Older counts" /></button>
             </nav>
-            {offset >= 100_000 && <p>The server offset limit is reached. This view cannot browse further counts.</p>}
+            {offset >= 100_000 && <p><Text value="The server offset limit is reached. This view cannot browse further counts." /></p>}
           </>}
     </>}
   </section>;

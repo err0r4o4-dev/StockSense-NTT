@@ -1,3 +1,5 @@
+import { useI18n } from "../i18n/provider";
+import { Text } from "../i18n/text";
 import { useEffect, useRef, useState } from "react";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -33,6 +35,7 @@ export function GoodsReceiptForm({ noun }: { noun: Noun }) {
 }
 
 function ReceiptAccess({ organizationId, noun }: { organizationId: string; noun: Noun }) {
+  const { t: tr } = useI18n();
   const client = useQueryClient();
   const denialKey = ["receipt-access-denied", organizationId, noun];
   const denial = useQuery({ queryKey: denialKey, queryFn: () => false, initialData: false, enabled: false, gcTime: Infinity });
@@ -43,15 +46,16 @@ function ReceiptAccess({ organizationId, noun }: { organizationId: string; noun:
   };
   const canManage = Boolean(organizationId && !denial.data && organizations.isSuccess && organizations.fetchStatus === "idle" && stockAccess(organizations.data, organizationId));
   if (canManage) return <ReceiptForm organizationId={organizationId} noun={noun} canSubmit={canSubmit} onDenied={() => { client.setQueryData(denialKey, true); void client.invalidateQueries({ queryKey: ["organizations"] }); }} />;
-  return <section className="panel" aria-label={`${noun === "transfers" ? "Transfer" : "Purchase"} receiving access`}>
-    <h2>{noun === "transfers" ? "Receive transfer" : "Receive order"}</h2>
-    <p role={organizations.fetchStatus !== "idle" ? "status" : undefined}>{organizations.fetchStatus !== "idle" ? "Checking current receiving access…" : "Current stock permission is required to record or retry receipts. Saved receipt history remains read-only."}</p>
-    {denial.data && <p className="form-error" role="alert">The server denied receiving. Refresh your access and check the document branch before retrying.</p>}
-    <button className="secondary-button" disabled={organizations.fetchStatus !== "idle"} onClick={() => { client.setQueryData(denialKey, false); void client.invalidateQueries({ queryKey: ["organizations"] }); }}>Refresh receiving access</button>
+  return <section className="panel" aria-label={tr("{p0} receiving access", { p0: noun === "transfers" ? "Transfer" : "Purchase" })}>
+    <h2>{noun === "transfers" ? tr("Receive transfer") : tr("Receive order")}</h2>
+    <p role={organizations.fetchStatus !== "idle" ? "status" : undefined}>{organizations.fetchStatus !== "idle" ? tr("Checking current receiving access…") : tr("Current stock permission is required to record or retry receipts. Saved receipt history remains read-only.")}</p>
+    {denial.data && <p className="form-error" role="alert"><Text value="The server denied receiving. Refresh your access and check the document branch before retrying." /></p>}
+    <button className="secondary-button" disabled={organizations.fetchStatus !== "idle"} onClick={() => { client.setQueryData(denialKey, false); void client.invalidateQueries({ queryKey: ["organizations"] }); }}><Text value="Refresh receiving access" /></button>
   </section>;
 }
 
 function ReceiptForm({ organizationId, noun, canSubmit, onDenied }: { organizationId: string; noun: Noun; canSubmit: () => boolean; onDenied: () => void }) {
+  const { t: tr } = useI18n();
   const client = useQueryClient();
   const attemptKey = ["receipt-attempt", organizationId, noun];
   const mutationKey = ["receive-goods", organizationId, noun];
@@ -115,18 +119,18 @@ function ReceiptForm({ organizationId, noun, canSubmit, onDenied }: { organizati
   const working = mutation.isPending || pendingWrites > 0;
   const uncertain = Boolean(attempt) && !working;
   return <form className="panel form-panel" noValidate onSubmit={form.handleSubmit((input) => { if (!attempt) send({ input, key: crypto.randomUUID() }); })}>
-    <h2>{noun === "transfers" ? "Receive transfer" : "Receive order"}</h2>
-    <p className="field-help">Record accepted or rejected goods against one saved document. Go rechecks membership, branch access and remaining quantities.</p>
-    <fieldset className="receipt-inputs" aria-label="Receipt inputs" disabled={Boolean(attempt) || working}>
-      <Field label={noun === "transfers" ? "Transfer ID" : "Purchase order ID"} error={form.formState.errors.id?.message}><input className={fieldClass} {...form.register("id")} /></Field>
-      <ReferenceSelect resource="products" label="Received product" name="items.0.product_id" register={form.register as never} error={form.formState.errors.items?.[0]?.product_id?.message} />
-      <Field label="Accepted quantity (thousandths)" error={form.formState.errors.items?.[0]?.quantity_milli?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("items.0.quantity_milli")} /></Field>
-      <Field label="Damaged / rejected quantity (thousandths)" error={form.formState.errors.items?.[0]?.rejected_milli?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("items.0.rejected_milli")} /></Field>
-      <Field label="Damage / rejection reason" error={form.formState.errors.items?.[0]?.rejection_reason?.message}><input className={fieldClass} placeholder="e.g. Broken packaging, moisture ingress" {...form.register("items.0.rejection_reason")} /></Field>
+    <h2>{noun === "transfers" ? tr("Receive transfer") : tr("Receive order")}</h2>
+    <p className="field-help"><Text value="Record accepted or rejected goods against one saved document. Go rechecks membership, branch access and remaining quantities." /></p>
+    <fieldset className="receipt-inputs" aria-label={tr("Receipt inputs")} disabled={Boolean(attempt) || working}>
+      <Field label={noun === "transfers" ? tr("Transfer ID") : tr("Purchase order ID")} error={form.formState.errors.id?.message}><input className={fieldClass} {...form.register("id")} /></Field>
+      <ReferenceSelect resource="products" label={tr("Received product")} name="items.0.product_id" register={form.register as never} error={form.formState.errors.items?.[0]?.product_id?.message} />
+      <Field label={tr("Accepted quantity (thousandths)")} error={form.formState.errors.items?.[0]?.quantity_milli?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("items.0.quantity_milli")} /></Field>
+      <Field label={tr("Damaged / rejected quantity (thousandths)")} error={form.formState.errors.items?.[0]?.rejected_milli?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("items.0.rejected_milli")} /></Field>
+      <Field label={tr("Damage / rejection reason")} error={form.formState.errors.items?.[0]?.rejection_reason?.message}><input className={fieldClass} placeholder={tr("e.g. Broken packaging, moisture ingress")} {...form.register("items.0.rejection_reason")} /></Field>
     </fieldset>
-    {working && <p role="status">Saving the receipt. Do not submit a replacement while its outcome is unknown.</p>}
-    {(mutation.isError || uncertain) && <p className="form-error" role="alert">{uncertain ? "The receipt outcome is unconfirmed. Retry the same receipt to reconcile it; do not create a replacement. Recovery details remain in this session only; after a reload, inspect saved receipts before submitting again." : "The server rejected this receipt. Check the saved document, product and quantities before trying again."}</p>}
-    {uncertain ? <button className="button" type="button" onClick={() => attempt && send(attempt)}>Retry same receipt</button> : <button className="button" disabled={working}>{working ? "Processing…" : noun === "transfers" ? "Receive transfer" : "Receive order"}</button>}
-    {mutation.isSuccess && <p role="status">Receipt accepted by the server. Saved document, receipt history and inventory are refreshing.</p>}
+    {working && <p role="status"><Text value="Saving the receipt. Do not submit a replacement while its outcome is unknown." /></p>}
+    {(mutation.isError || uncertain) && <p className="form-error" role="alert">{uncertain ? tr("The receipt outcome is unconfirmed. Retry the same receipt to reconcile it; do not create a replacement. Recovery details remain in this session only; after a reload, inspect saved receipts before submitting again.") : tr("The server rejected this receipt. Check the saved document, product and quantities before trying again.")}</p>}
+    {uncertain ? <button className="button" type="button" onClick={() => attempt && send(attempt)}><Text value="Retry same receipt" /></button> : <button className="button" disabled={working}>{working ? tr("Processing…") : noun === "transfers" ? tr("Receive transfer") : tr("Receive order")}</button>}
+    {mutation.isSuccess && <p role="status"><Text value="Receipt accepted by the server. Saved document, receipt history and inventory are refreshing." /></p>}
   </form>;
 }

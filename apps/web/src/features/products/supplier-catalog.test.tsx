@@ -79,7 +79,7 @@ describe("supplier catalog workspace", () => {
     expect(panel.getByLabelText("Unit cost (minor units)")).toHaveValue("125");
     await fillTerms(panel, "190");
     await userEvent.click(panel.getByRole("button", { name: "Save supplier terms" }));
-    await panel.findByText("Catalog update needs review");
+    await panel.findByText("This record has changed. Refresh its saved state before trying again.");
     expect(panel.getByLabelText("Unit cost (minor units)")).toHaveValue("190");
   });
 
@@ -120,7 +120,7 @@ describe("supplier catalog workspace", () => {
     await fillTerms(panel);
     for (const [label, value] of [["Unit cost (minor units)", cost], ["Minimum order (thousandths)", minimum], ["Pack multiple (thousandths)", pack]]) fireEvent.change(panel.getByLabelText(label), { target: { value } });
     await userEvent.click(panel.getByRole("button", { name: "Save supplier terms" }));
-    await panel.findByText("Catalog update needs review");
+    await panel.findByText("This record has changed. Refresh its saved state before trying again.");
     const request = fetch.mock.calls.find(([, init]) => init?.method === "POST")!;
     expect(JSON.parse(String(request[1]?.body))).toEqual({ supplier_id: supplierID, product_id: productID, unit_cost_minor: Number(cost), moq_milli: Number(minimum), pack_milli: Number(pack) });
     expect(panel.getByLabelText("Unit cost (minor units)")).toHaveValue(cost);

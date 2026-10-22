@@ -9,6 +9,6 @@ it("retains server observations without exposing module failures when the option
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   render(<SalesTrend series={[{ date: "2026-10-19", quantity_milli: 1000 }]} />);
   expect(await screen.findByRole("alert")).toHaveTextContent("Sales chart could not load");
-  expect(screen.getByRole("table", { name: "Sales trend observations" })).toHaveTextContent("1000");
+  expect(screen.getByRole("table", { name: "Sales trend observations" })).toHaveTextContent("1,000");
   expect(screen.queryByText("Private bundler detail")).not.toBeInTheDocument();
 });

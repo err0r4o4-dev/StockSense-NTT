@@ -1,7 +1,10 @@
+import { useI18n } from "../i18n/provider";
+import { Text } from "../i18n/text";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { ApiError, apiRequest } from "../lib/api";
+import { formatDate, formatNumber } from "../i18n/core";
 
 const quantity = z.number().int().safe().min(0).max(1_000_000_000_000);
 const balancesSchema = z.object({ items: z.array(z.object({
@@ -12,6 +15,7 @@ const balancesSchema = z.object({ items: z.array(z.object({
 }).refine((item) => item.reserved_milli <= item.on_hand_milli && item.available_milli + item.reserved_milli === item.on_hand_milli)).max(21) });
 
 export function InventoryBalances({ organizationId }: { organizationId: string }) {
+  const { t: tr, locale } = useI18n();
   const client = useQueryClient();
   const [offset, setOffset] = useState(0);
   const query = useQuery({
@@ -30,25 +34,25 @@ export function InventoryBalances({ organizationId }: { organizationId: string }
   };
   const items = query.data?.slice(0, 20) ?? [];
   const denied = query.error instanceof ApiError && query.error.status === 403;
-  return <section className="panel" aria-label="Inventory balance snapshot">
-    <h2>Saved inventory balances</h2>
-    <p className="field-help">Quantities are integer thousandths. Available is supplied by the server, not calculated here; in-transit stock is not included as sellable. Updates can shift offset pages; this view is not a stable snapshot or complete stock export.</p>
-    {!organizationId ? <p>Select an organization to inspect saved balances.</p> : <>
-      <button className="secondary-button" disabled={query.isFetching} onClick={refresh}>Refresh latest balances</button>
-      {query.isFetching || query.isPending ? <p role="status">Loading saved balances…</p>
-        : query.isError ? <div className="form-error" role="alert"><p>{denied ? "Inventory balances are not permitted for your current membership." : "Unable to load saved balances. Try again or contact your administrator."}</p><button className="secondary-button" onClick={() => void query.refetch()}>Retry balances</button></div>
+  return <section className="panel" aria-label={tr("Inventory balance snapshot")}>
+    <h2><Text value="Saved inventory balances" /></h2>
+    <p className="field-help"><Text value="Quantities are integer thousandths. Available is supplied by the server, not calculated here; in-transit stock is not included as sellable. Updates can shift offset pages; this view is not a stable snapshot or complete stock export." /></p>
+    {!organizationId ? <p><Text value="Select an organization to inspect saved balances." /></p> : <>
+      <button className="secondary-button" disabled={query.isFetching} onClick={refresh}><Text value="Refresh latest balances" /></button>
+      {query.isFetching || query.isPending ? <p role="status"><Text value="Loading saved balances…" /></p>
+        : query.isError ? <div className="form-error" role="alert"><p>{denied ? tr("Inventory balances are not permitted for your current membership.") : tr("Unable to load saved balances. Try again or contact your administrator.")}</p><button className="secondary-button" onClick={() => void query.refetch()}><Text value="Retry balances" /></button></div>
           : <>
-            {!items.length ? <p>No saved balances on this page. Receive stock or record a valid adjustment, refresh latest balances or return to a newer page.</p> : <>
-              <p aria-live="polite">Balances {offset + 1}–{offset + items.length} in server order. No total count is provided.</p>
-              <div className="table-wrap" role="region" tabIndex={0} aria-label="Scroll saved inventory balances"><table aria-label="Saved inventory balances"><thead><tr>{["Product SKU / name", "Location / kind", "Branch ID", "On hand (thousandths)", "Reserved (thousandths)", "Available (server thousandths)", "Updated at (server timestamp)"].map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead><tbody>{items.map((item) => <tr key={`${item.product_id}:${item.location_id}`}>
-                <td>{item.sku} · {item.product_name}<br />{item.product_id}</td><td>{item.location_name} · {item.kind}<br />{item.location_id}</td><td>{item.branch_id}</td><td>{item.on_hand_milli}</td><td>{item.reserved_milli}</td><td>{item.available_milli}</td><td><time dateTime={item.updated_at}>{item.updated_at}</time></td>
+            {!items.length ? <p><Text value="No saved balances on this page. Receive stock or record a valid adjustment, refresh latest balances or return to a newer page." /></p> : <>
+              <p aria-live="polite"><Text value="Balances" />{" "}{formatNumber(offset + 1, locale)}–{formatNumber(offset + items.length, locale)} {" "}<Text value="in server order. No total count is provided." /></p>
+              <div className="table-wrap" role="region" tabIndex={0} aria-label={tr("Scroll saved inventory balances")}><table aria-label={tr("Saved inventory balances")}><thead><tr>{["Product SKU / name", "Location / kind", "Branch ID", "On hand (thousandths)", "Reserved (thousandths)", "Available (server thousandths)", "Updated at (server timestamp)"].map((label) => <th scope="col" key={label}>{tr(label)}</th>)}</tr></thead><tbody>{items.map((item) => <tr key={`${item.product_id}:${item.location_id}`}>
+                <td>{item.sku} · {item.product_name}<br />{item.product_id}</td><td>{item.location_name} · {tr(item.kind)}<br />{item.location_id}</td><td>{item.branch_id}</td><td>{formatNumber(item.on_hand_milli, locale)}</td><td>{formatNumber(item.reserved_milli, locale)}</td><td>{formatNumber(item.available_milli, locale)}</td><td><time dateTime={item.updated_at}>{formatDate(item.updated_at, locale)}</time></td>
               </tr>)}</tbody></table></div>
             </>}
-            <nav className="count-actions" aria-label="Balance pages">
-              <button className="secondary-button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 20))}>Newer balances</button>
-              <button className="secondary-button" disabled={(query.data?.length ?? 0) <= 20 || offset >= 100_000} onClick={() => setOffset(Math.min(100_000, offset + 20))}>Older balances</button>
+            <nav className="count-actions" aria-label={tr("Balance pages")}>
+              <button className="secondary-button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 20))}><Text value="Newer balances" /></button>
+              <button className="secondary-button" disabled={(query.data?.length ?? 0) <= 20 || offset >= 100_000} onClick={() => setOffset(Math.min(100_000, offset + 20))}><Text value="Older balances" /></button>
             </nav>
-            {offset >= 100_000 && <p>The server offset limit is reached. This view cannot browse further balances.</p>}
+            {offset >= 100_000 && <p><Text value="The server offset limit is reached. This view cannot browse further balances." /></p>}
           </>}
     </>}
   </section>;

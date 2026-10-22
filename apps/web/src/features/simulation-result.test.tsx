@@ -18,8 +18,8 @@ describe("server-evaluated simulation result", () => {
     expect(screen.getByRole("heading", { name: "Scenario comparison" })).toBeVisible();
     expect(screen.getByText("Timing conflicts with configured lead times")).toBeVisible();
     expect(screen.getByText("245 minor units")).toBeVisible();
-    expect(screen.getByRole("row", { name: /Baseline.*-1000.*2.*1000/ })).toBeVisible();
-    expect(screen.getByRole("row", { name: /Source after transfer.*5000/ })).toBeVisible();
+    expect(screen.getByRole("row", { name: /Baseline.*-1,000.*2.*1,000/ })).toBeVisible();
+    expect(screen.getByRole("row", { name: /Source after transfer.*5,000/ })).toBeVisible();
     expect(screen.getByText(/No stock, reservation, or order was created/)).toBeVisible();
   });
 

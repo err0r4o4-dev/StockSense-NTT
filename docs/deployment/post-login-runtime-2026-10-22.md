@@ -1,5 +1,7 @@
 # ผลตรวจ StockSense หลัง Login — 22 ตุลาคม 2026
 
+ผลนี้เป็น checkpoint ก่อนงาน stabilization; ดูผลรันใหม่ใน [Local runtime acceptance](local-runtime-acceptance-2026-10-22.md): frontend679ผ่าน/0ไม่ผ่าน และเชื่อมต่อ Browser แยกได้แล้ว ส่วน fresh authenticated browser acceptance ยังต้องมี designated test account ไม่เขียนทับหลักฐาน FAIL6 เดิมด้านล่าง
+
 ตรวจ local Compose ปัจจุบัน โดยใช้ source เดิมและข้อมูลทดสอบแยก ไม่มี AWS deployment, authentication bypass, reset database หรือการลบข้อมูลเดิม
 
 ## ผลจาก Runtime จริง

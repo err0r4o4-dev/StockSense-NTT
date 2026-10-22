@@ -40,7 +40,7 @@ it("switches shell and validation immediately while preserving draft and organiz
   await userEvent.type(safety, "1.2");
   await userEvent.click(screen.getByRole("button", { name: "Create product" }));
   expect(await screen.findByText("Enter a whole number from 0 to 1000000000000.")).toBeVisible();
-  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Language" }), "th");
+  await userEvent.click(screen.getByRole("button", { name: "TH" }));
   expect(screen.getByRole("link", { name: "แค็ตตาล็อก" })).toBeVisible();
   expect(screen.getByLabelText("ชื่อสินค้า")).toHaveValue("Original product ไทย");
   expect(screen.getByText("กรอกจำนวนเต็มตั้งแต่ 0 ถึง 1000000000000")).toBeVisible();
@@ -53,13 +53,15 @@ it("switches shell and validation immediately while preserving draft and organiz
 it("restores the saved language on a fresh mount and works when storage is blocked", async () => {
   localStorage.setItem("stocksense.locale", "th");
   const view = render(<I18nProvider><LanguageSelect /></I18nProvider>);
-  expect(screen.getByRole("combobox", { name: "ภาษา" })).toHaveValue("th");
+  expect(screen.getByRole("button", { name: "TH" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "EN" })).toHaveAttribute("aria-pressed", "false");
   view.unmount();
   vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
   vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
   render(<I18nProvider initialLocale="en"><LanguageSelect /></I18nProvider>);
-  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Language" }), "th");
-  expect(screen.getByRole("combobox", { name: "ภาษา" })).toHaveValue("th");
+  await userEvent.click(screen.getByRole("button", { name: "TH" }));
+  expect(screen.getByRole("button", { name: "TH" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "EN" })).toHaveAttribute("aria-pressed", "false");
   vi.restoreAllMocks();
 });
 it("keeps invalid calendar dates literal instead of silently changing the saved date", () => {

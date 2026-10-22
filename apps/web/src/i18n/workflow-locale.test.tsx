@@ -34,7 +34,7 @@ it("keeps an uncertain transfer submission and retries the same request after sw
   const first = fetcher.mock.calls.find(([, options]) => options?.method === "POST");
   const firstKey = new Headers(first?.[1]?.headers).get("Idempotency-Key");
 
-  await userEvent.selectOptions(screen.getByLabelText("Language"), "th");
+  await userEvent.click(screen.getByRole("button", { name: "TH" }));
   expect(input).toHaveValue(id);
   expect(input).toBeDisabled();
   expect(screen.getByRole("alert")).toHaveTextContent("ยังยืนยันผลการส่งคำขอไม่ได้");

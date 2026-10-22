@@ -75,9 +75,11 @@ a { color: inherit; }
 .receipt-history th:last-child, .receipt-history td:last-child { min-width: 16rem; }
 .receipt-history .count-actions { flex-wrap: wrap; margin-top: 1rem; }
 @media (max-width: 640px) { .receipt-history dl { grid-template-columns: minmax(0, 1fr); } .receipt-history dd { margin-bottom: .65rem; } }
-.language-select { display: flex; flex-direction: column; gap: .25rem; min-width: 7rem; flex-shrink: 0; }
-.language-select label { font-size: .875rem; font-weight: 600; }
-.language-select select { min-height: 44px; padding: .45rem .65rem; border: 1px solid var(--border, #cbd5e1); border-radius: .5rem; background: var(--surface, #fff); color: inherit; font: inherit; }
-.language-select select:focus-visible { outline: 2px solid var(--accent, #006b54); outline-offset: 2px; }
-.login-card > .language-select { align-self: flex-end; margin-bottom: 1rem; }
+.language-select { align-items: center; display: flex; gap: .5rem; flex-shrink: 0; }
+.language-select button { align-items: center; background: transparent; border-radius: 20px; color: #697586; display: inline-flex; font-size: 1rem; font-weight: 700; justify-content: center; min-height: 48px; min-width: 48px; padding: .65rem; }
+.language-select button:hover { background: #f3e8ec; color: #811e3f; }
+.language-select button[aria-pressed="true"] { background: #811e3f; color: #fff; }
+.language-select button:focus-visible { outline: 3px solid #811e3f; outline-offset: 3px; }
+.content > header > .language-select { margin-left: auto; }
+.login-card > .language-select { justify-content: flex-end; margin-bottom: 1rem; }
 @media (max-width: 640px) { .content > header { flex-wrap: wrap; } .content > header > .language-select { margin-left: auto; } }

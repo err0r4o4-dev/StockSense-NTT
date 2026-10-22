@@ -10,6 +10,7 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 - [x] Prepare a separate opt-in CDK staging foundation/application profile with NAT egress, restricted private PostgreSQL and authenticated private Fargate worker; preserve the legacy stack and user-owned configuration. Evidence: `docs/deployment/staging.md`, `docs/superpowers/specs/2026-10-23-aws-staging-design.md`.
 - [x] Verify infra RED/GREEN tests, full infra suite, TypeScript build, both strict synth profiles, dependency/parameter/secret-output/legacy-boundary checks and independent review. Evidence: `infra/aws/test/staging-stack.test.ts`, 26/26 tests, strict staging+legacy synth, reviewer found no actionable Critical/Important findings.
 - [x] Record sourced Singapore cost assumptions and operator runbook with separate owner/runtime bootstrap, TLS, artifact and real Cognito acceptance gates. Evidence: `docs/deployment/staging-costs-2026-10-23.md`, `docs/deployment/staging-price-snapshot-2026-10-23.json`.
+- [x] Add the local staging setup wizard, non-secret private config, cost/resource preview, Cognito/AWS input validation and official value-source guide. Evidence: `scripts/setup-staging.mjs`, `scripts/test_setup_staging.mjs`, `docs/deployment/staging-setup.md`; 8/8 focused tests passed.
 - [?] Deploy or publish staging only after account/region, itemized cost approval, real artifacts/secrets and designated identities are supplied; no AWS resources created by preparation.
 
 ### Local API restricted-role startup recovery

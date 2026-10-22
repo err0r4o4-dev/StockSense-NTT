@@ -1,6 +1,6 @@
 # Small AWS staging runbook
 
-Source preparation only. No AWS resources, uploads, image builds, bootstrap tasks, identity changes or billing subscriptions were performed. User approved the architecture and source preparation; deployment needs the selected account/region and cost confirmation. See [cost estimate](staging-costs-2026-10-23.md) and [design](../superpowers/specs/2026-10-23-aws-staging-design.md).
+Source preparation only. No AWS resources, uploads, image builds, bootstrap tasks, identity changes or billing subscriptions were performed. User approved the architecture and source preparation; deployment needs the selected account/region and cost confirmation. See the [setup wizard and value sources](staging-setup.md), [cost estimate](staging-costs-2026-10-23.md) and [design](../superpowers/specs/2026-10-23-aws-staging-design.md).
 
 ## Flow and sizing
 

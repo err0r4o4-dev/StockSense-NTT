@@ -37,23 +37,25 @@ describe('StockSenseStack', () => {
     });
   });
 
-  it('uses PKCE-compatible Cognito and protects the HTTP API with JWTs', () => {
-    template.hasResourceProperties('AWS::Cognito::UserPoolClient', {
-      GenerateSecret: false,
-      AllowedOAuthFlows: ['code'],
-      AllowedOAuthScopes: Match.arrayWith(['openid']),
-    });
+  it('references an existing PKCE Cognito client and never creates a User Pool or client', () => {
+    template.resourceCountIs('AWS::Cognito::UserPool', 0);
+    template.resourceCountIs('AWS::Cognito::UserPoolClient', 0);
+    template.resourceCountIs('AWS::Cognito::UserPoolDomain', 0);
+    template.hasParameter('ExistingCognitoIssuer', { Type: 'String' });
+    template.hasParameter('ExistingUserPoolClientId', { Type: 'String' });
+    template.hasParameter('ExistingCognitoDomain', { Type: 'String' });
     template.hasResourceProperties('AWS::ApiGatewayV2::Authorizer', {
       AuthorizerType: 'JWT',
       JwtConfiguration: Match.objectLike({ Audience: Match.anyValue() }),
     });
   });
 
-  it('sets a trusted HTTPS Cognito domain and fail-closed production environment', () => {
+  it('passes the existing HTTPS Cognito domain and fail-closed production environment', () => {
     template.hasResourceProperties('AWS::Lambda::Function', {
       Environment: Match.objectLike({ Variables: Match.objectLike({
         APP_ENV: 'production',
-        COGNITO_DOMAIN: Match.objectLike({ 'Fn::Join': ['', ['https://', Match.anyValue(), '.auth.', Match.anyValue(), '.amazoncognito.com']] }),
+        COGNITO_ISSUER: { Ref: 'ExistingCognitoIssuer' },
+        COGNITO_DOMAIN: { Ref: 'ExistingCognitoDomain' },
       }) }),
     });
   });

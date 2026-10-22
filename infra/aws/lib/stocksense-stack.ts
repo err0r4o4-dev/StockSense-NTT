@@ -1,7 +1,6 @@
 import * as cdk from 'aws-cdk-lib';
 import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
-import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
@@ -21,8 +20,14 @@ export class StockSenseStack extends cdk.Stack {
       default: 'http://localhost:5173',
       description: 'Exact SPA origin allowed by Cognito and API CORS.',
     });
-    const cognitoDomainPrefix = new cdk.CfnParameter(this, 'CognitoDomainPrefix', {
-      description: 'Globally unique Cognito hosted UI domain prefix.',
+    const existingCognitoIssuer = new cdk.CfnParameter(this, 'ExistingCognitoIssuer', {
+      description: 'Exact HTTPS issuer URL for the existing Cognito User Pool, without a trailing slash.',
+    });
+    const existingUserPoolClientId = new cdk.CfnParameter(this, 'ExistingUserPoolClientId', {
+      description: 'Public app client ID in the existing Cognito User Pool (PKCE, no client secret).',
+    });
+    const existingCognitoDomain = new cdk.CfnParameter(this, 'ExistingCognitoDomain', {
+      description: 'HTTPS managed-login origin for the existing Cognito User Pool, without a path or trailing slash.',
     });
     const apiArtifactBucket = new cdk.CfnParameter(this, 'ApiArtifactBucket', {
       description: 'S3 bucket containing the packaged Go Lambda bootstrap artifact.',
@@ -118,28 +123,6 @@ export class StockSenseStack extends cdk.Stack {
       },
     }));
 
-    const userPool = new cognito.UserPool(this, 'UserPool', {
-      selfSignUpEnabled: false,
-      signInAliases: { email: true },
-      passwordPolicy: { minLength: 14, requireDigits: true, requireLowercase: true, requireUppercase: true, requireSymbols: true },
-      accountRecovery: cognito.AccountRecovery.EMAIL_ONLY,
-      removalPolicy: cdk.RemovalPolicy.RETAIN,
-    });
-    const userPoolClient = userPool.addClient('SpaClient', {
-      generateSecret: false,
-      preventUserExistenceErrors: true,
-      oAuth: {
-        flows: { authorizationCodeGrant: true },
-        scopes: [cognito.OAuthScope.OPENID, cognito.OAuthScope.EMAIL, cognito.OAuthScope.PROFILE],
-        callbackUrls: [cdk.Fn.join('', [appOrigin.valueAsString, '/auth/callback'])],
-        logoutUrls: [cdk.Fn.join('', [appOrigin.valueAsString, '/'])],
-      },
-    });
-    new cognito.CfnUserPoolDomain(this, 'UserPoolDomain', {
-      domain: cognitoDomainPrefix.valueAsString,
-      userPoolId: userPool.userPoolId,
-    });
-
     const vpc = new ec2.Vpc(this, 'ApplicationVpc', {
       maxAzs: 2,
       natGateways: 0,
@@ -226,9 +209,9 @@ export class StockSenseStack extends cdk.Stack {
         AI_WORKER_TOKEN: cdk.Fn.sub('{{resolve:secretsmanager:${AiWorkerTokenSecretArn}:SecretString}}', { AiWorkerTokenSecretArn: aiWorkerTokenSecretArn.valueAsString }),
         SESSION_SECRET: cdk.Fn.sub('{{resolve:secretsmanager:${SessionSecretArn}:SecretString}}', { SessionSecretArn: sessionSecretArn.valueAsString }),
         APP_ORIGIN: appOrigin.valueAsString,
-        COGNITO_ISSUER: cdk.Fn.join('', ['https://cognito-idp.', cdk.Aws.REGION, '.', cdk.Aws.URL_SUFFIX, '/', userPool.userPoolId]),
-        COGNITO_CLIENT_ID: userPoolClient.userPoolClientId,
-        COGNITO_DOMAIN: cdk.Fn.join('', ['https://', cognitoDomainPrefix.valueAsString, '.auth.', cdk.Aws.REGION, '.amazoncognito.com']),
+        COGNITO_ISSUER: existingCognitoIssuer.valueAsString,
+        COGNITO_CLIENT_ID: existingUserPoolClientId.valueAsString,
+        COGNITO_DOMAIN: existingCognitoDomain.valueAsString,
       } },
     });
 
@@ -242,7 +225,7 @@ export class StockSenseStack extends cdk.Stack {
       apiId: api.ref,
       authorizerType: 'JWT',
       identitySource: ['$request.header.Authorization'],
-      jwtConfiguration: { audience: [userPoolClient.userPoolClientId], issuer: cdk.Fn.join('', ['https://cognito-idp.', cdk.Aws.REGION, '.', cdk.Aws.URL_SUFFIX, '/', userPool.userPoolId]) },
+      jwtConfiguration: { audience: [existingUserPoolClientId.valueAsString], issuer: existingCognitoIssuer.valueAsString },
       name: 'cognito-jwt',
     });
     new apigwv2.CfnRoute(this, 'ProtectedRoute', { apiId: api.ref, routeKey: '$default', target: cdk.Fn.join('', ['integrations/', integration.ref]), authorizationType: 'JWT', authorizerId: authorizer.ref });

@@ -62,8 +62,8 @@ Generated Go test executables remain blocked by host Smart App Control. Resume d
 - [ ] Reaccept read-only account settings/session transitions against real provider/persistence and complete outstanding formal security validation; profile/permission mutations remain out of scope.
 - [ ] Obtain approved Ubuntu/CI execution if selected: owner approval for source transfer/push/Actions/service containers/costs and administrator provisioning of STOCKSENSE_CI_POSTGRES_PASSWORD. Prepared manual workflow: .github/workflows/ubuntu-race-postgres.yml; execution remains pending.
 - [ ] Resolve host execution-policy review without weakening security; WSL/Ubuntu are candidates, not approved environments, and the administrator request remains unsent.
-- [ ] Verify actual Docker builds and Compose runtime once Docker is available; COPY/manifests checks are not runtime acceptance.
-- [ ] Verify live Cognito and AWS network/worker operations with approved credentials and actual GitHub CI; local provider fixtures and CDK synth are not live integration or deployment.
+- [?] Verify actual Docker builds and Compose runtime once Docker is available; Docker CLI/Engine is unavailable on this host, so PostgreSQL/Compose runtime and migration state remain unverified. Resume after Docker Desktop/Engine is installed and running.
+- [?] Verify live Cognito and AWS network/worker operations with approved credentials and actual GitHub CI; Hosted UI/domain and app-client redirect are reachable, but the configured issuer JWKS returns HTTP 404, AWS CLI has no credentials, and no authenticated test-user flow was completed. Resume after correcting the issuer/pool mapping and providing an approved test user.
 
 Use isolated disposable database fixtures and explicit STOCKSENSE_TEST_DATABASE_URL; live-worker tests also require STOCKSENSE_TEST_WORKER_URL and AI_WORKER_TOKEN. Keep GOCACHE project-local (.local/go-build); keep the opt-in long-lived browser fixture off during ordinary Go tests. Preserve clean migration-14 checkpoints, fixture data and downgrade guards; never force a guarded downgrade on live data.
 

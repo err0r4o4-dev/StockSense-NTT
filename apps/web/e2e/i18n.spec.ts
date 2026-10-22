@@ -16,7 +16,7 @@ test.describe("Thai/English presentation (intercepted API)", () => {
       });
       await page.goto("/catalog");
       await expect(page.getByRole("heading", { name: "Catalog", exact: true })).toBeVisible();
-      await expect(page.getByRole("button", { name: "EN", exact: true })).toHaveCSS("background-color", "rgb(129, 30, 63)");
+      await expect(page.getByRole("button", { name: "EN", exact: true })).toHaveCSS("background-color", "rgb(0, 107, 84)");
       await expect(page.getByRole("button", { name: "TH", exact: true })).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       const control = page.getByRole("group", { name: "Language", exact: true });
       const bounds = await control.boundingBox();

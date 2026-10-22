@@ -75,11 +75,12 @@ a { color: inherit; }
 .receipt-history th:last-child, .receipt-history td:last-child { min-width: 16rem; }
 .receipt-history .count-actions { flex-wrap: wrap; margin-top: 1rem; }
 @media (max-width: 640px) { .receipt-history dl { grid-template-columns: minmax(0, 1fr); } .receipt-history dd { margin-bottom: .65rem; } }
-.language-select { align-items: center; display: flex; gap: .5rem; flex-shrink: 0; }
-.language-select button { align-items: center; background: transparent; border-radius: 20px; color: #697586; display: inline-flex; font-size: 1rem; font-weight: 700; justify-content: center; min-height: 48px; min-width: 48px; padding: .65rem; }
-.language-select button:hover { background: #f3e8ec; color: #811e3f; }
-.language-select button[aria-pressed="true"] { background: #811e3f; color: #fff; }
-.language-select button:focus-visible { outline: 3px solid #811e3f; outline-offset: 3px; }
+.language-select { align-items: center; background: var(--ss-canvas); border: 1px solid var(--ss-line); border-radius: 10px; display: flex; gap: .125rem; flex-shrink: 0; padding: .1875rem; width: max-content; }
+.language-select button { align-items: center; background: transparent; border-radius: 7px; color: var(--ss-muted); display: inline-flex; font-size: .8125rem; font-weight: 700; justify-content: center; line-height: 1; min-height: 38px; min-width: 38px; padding: .5rem; }
+.language-select button:hover { background: var(--ss-line); color: var(--ss-primary-deep); }
+.language-select button[aria-pressed="true"] { background: var(--ss-primary); color: var(--ss-surface); }
+.language-select button[aria-pressed="true"]:hover { background: var(--ss-primary-deep); }
+.language-select button:focus-visible { outline: 3px solid var(--ss-primary); outline-offset: 2px; }
 .content > header > .language-select { margin-left: auto; }
-.login-card > .language-select { justify-content: flex-end; margin-bottom: 1rem; }
+.login-card > .language-select { margin: 0 0 1rem auto; }
 @media (max-width: 640px) { .content > header { flex-wrap: wrap; } .content > header > .language-select { margin-left: auto; } }

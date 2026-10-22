@@ -12,7 +12,7 @@ import { NavLink } from "react-router-dom";
 import { z } from "zod";
 import { SalesTrend } from "./features/dashboard/sales-trend";
 import { ApiError, apiRequest, list } from "./lib/api";
-import { nonnegativeIntegerText } from "./lib/integer-text";
+import { CatalogCreation } from "./features/products/catalog-create";
 import { ProductMetadata } from "./features/products/product-metadata";
 import { SupplierCatalog } from "./features/products/supplier-catalog";
 
@@ -115,14 +115,7 @@ function OrganizationCatalog() {
   const products = useQuery({ queryKey: ["products", organizationId], enabled: Boolean(organizationId), queryFn: () => list<Item>("/products", organizationId) });
   const suppliers = useQuery({ queryKey: ["suppliers", organizationId], enabled: Boolean(organizationId), queryFn: () => list<Item>("/suppliers", organizationId) });
   return <Page title={tr("Catalog")} description={tr("Define products and suppliers before stocking or purchasing.")}>
-    <div className="two-col">
-      <CreateForm title={tr("Create product")} action="/products" schema={z.object({ sku: z.string().min(1), name: z.string().min(1), unit: z.string().min(1), safety_stock_milli: nonnegativeIntegerText(1_000_000_000_000) })}>
-        {(register, errors) => <><Field label={tr("SKU")} error={errors.sku?.message as string}><input className={fieldClass} {...register("sku")} /></Field><Field label={tr("Product name")} error={errors.name?.message as string}><input className={fieldClass} {...register("name")} /></Field><Field label={tr("Unit")} error={errors.unit?.message as string}><input className={fieldClass} placeholder="each" {...register("unit")} /></Field><Field label={tr("Safety stock (thousandths)")} error={errors.safety_stock_milli?.message as string}><input className={fieldClass} type="text" inputMode="numeric" {...register("safety_stock_milli")} /></Field></>}
-      </CreateForm>
-      <CreateForm title={tr("Create supplier")} action="/suppliers" schema={z.object({ name: z.string().min(1), lead_time_days: nonnegativeIntegerText(365) })}>
-        {(register, errors) => <><Field label={tr("Supplier name")} error={errors.name?.message as string}><input className={fieldClass} {...register("name")} /></Field><Field label={tr("Lead time (days)")} error={errors.lead_time_days?.message as string}><input className={fieldClass} type="text" inputMode="numeric" {...register("lead_time_days")} /></Field></>}
-      </CreateForm>
-    </div>
+    <CatalogCreation />
     <ProductMetadata />
     <SupplierCatalog />
     <section className="panel"><h2><Text value="Products · first page" /></h2><DataState query={products} empty={tr("No products")}>{(items) => <RecordTable items={items} columns={[["sku", "SKU"], ["name", "Name"], ["unit", "Unit"], ["safety_stock_milli", "Safety stock"]]} />}</DataState></section>

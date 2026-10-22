@@ -6,6 +6,11 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 
 ## Open delivery work
 
+### Session B — catalog creation recovery
+- [x] Replace generic product/supplier creation with current-role-gated, tenant-scoped immutable same-key retry; prevent duplicate submits, retain uncertain outcomes across route remounts, validate saved responses and preserve exact integer inputs. Local evidence: 23 new regressions, 702 web tests, typecheck/lint/build, Go build/vet, 16 contract/bundle checks and 2 intercepted desktop/mobile browser checks pass; existing API owns persistence, authorization and atomic audit/outbox.
+- [x] Review the diff and record Session B evidence and roadmap classifications without changing Session A evidence/runtime/fixtures. Evidence: docs/deployment/session-b-catalog-creation-2026-10-22.md. Phase 3 remains IN_PROGRESS; recovery is session-memory only.
+- [?] Accept new catalog creation recovery against real signed sessions and isolated PostgreSQL/race: same-key resource/audit/outbox replay, tenant/role/changed-authority denials and persistence. Requires an approved Go execution path, Session B-owned database and designated real identities; do not substitute intercepted browser evidence or use Session A fixtures.
+
 ### Thai/English internationalization
 - [x] Implement locale detection/persistence, instant switching, dictionaries, validation and locale formatters without changing operational contracts.
 - [x] Verify translated screens, form preservation and safe errors with unit/regression and desktop/mobile browser checks; review diff and document limitations. Evidence: docs/workflows/i18n.md (679 unit tests, 20 browser checks; 5 real-session checks skipped).

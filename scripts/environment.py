@@ -49,14 +49,19 @@ def missing(value: str) -> bool:
     return not value or value.lower().startswith(("replace-", "change-me", "<", "your-"))
 
 
-def database_url(values: dict[str, str]) -> str:
+def database_url(values: dict[str, str], host: str = "127.0.0.1", port: str | None = None) -> str:
     password = values.get("POSTGRES_PASSWORD", "")
     if missing(password):
         return ""
     user = quote(values.get("POSTGRES_USER", "stocksense"), safe="")
     database = quote(values.get("POSTGRES_DB", "stocksense"), safe="")
-    port = values.get("POSTGRES_PORT", "5432")
-    return f"postgres://{user}:{quote(password, safe='')}@127.0.0.1:{port}/{database}?sslmode=disable&connect_timeout=5"
+    port = port or values.get("POSTGRES_PORT", "5432")
+    return f"postgres://{user}:{quote(password, safe='')}@{host}:{port}/{database}?sslmode=disable&connect_timeout=5"
+
+
+def runtime_database_url(values: dict[str, str], host: str = "127.0.0.1", port: str | None = None) -> str:
+    return database_url(dict(values, POSTGRES_USER="stocksense_runtime",
+                             POSTGRES_PASSWORD=values.get("POSTGRES_RUNTIME_PASSWORD", "")), host, port)
 
 
 def prepare(root: Path = ROOT) -> None:
@@ -74,11 +79,16 @@ def prepare(root: Path = ROOT) -> None:
         if target == "compose":
             for key in ("POSTGRES_PASSWORD", "AI_WORKER_TOKEN", "SESSION_SECRET"):
                 values[key] = secrets.token_hex(32)
+            if "POSTGRES_RUNTIME_PASSWORD" in values:
+                values["POSTGRES_RUNTIME_PASSWORD"] = secrets.token_hex(32)
+                values["DATABASE_URL"] = runtime_database_url(values, "db", "5432")
+                values["MIGRATION_DATABASE_URL"] = database_url(values, "db", "5432")
             shared = values.copy()
         elif target == "api":
             for key in ("APP_ORIGIN", "SESSION_SECRET", "AI_WORKER_TOKEN", "COGNITO_ISSUER", "COGNITO_CLIENT_ID", "COGNITO_DOMAIN", "COGNITO_REQUIRED_SCOPES"):
                 values[key] = shared.get(key, values.get(key, ""))
-            values["DATABASE_URL"] = database_url(shared)
+            # Never propagate the bootstrap/superuser credential into API runtime.
+            values["DATABASE_URL"] = runtime_database_url(shared)
         elif target == "worker":
             values["AI_WORKER_TOKEN"] = shared.get("AI_WORKER_TOKEN", "")
         elif target == "test":
@@ -181,21 +191,25 @@ def validate(target: str, values: dict[str, str]) -> list[tuple[str, str]]:
     url("COGNITO_DOMAIN", {"https"}, origin=True)
     if target == "api":
         port("PORT", "8080")
-        url("DATABASE_URL", {"postgres", "postgresql"}, local=True)
+        runtime = url("DATABASE_URL", {"postgres", "postgresql"}, local=True)
+        if runtime and runtime.username in {"postgres", "stocksense", "stocksense-dev"}:
+            invalid("DATABASE_URL", "must use a provisioned restricted runtime role; startup verifies effective privileges")
         url("AI_WORKER_URL", {"http"}, local=True, origin=True)
     else:
         required("POSTGRES_PASSWORD")
         for key, default in (("POSTGRES_PORT", "5432"), ("WEB_PORT", "5173"), ("AI_WORKER_PORT", "8090")):
             port(key, default)
-        # Raw Compose interpolation is not percent-encoding for PostgreSQL URLs.
-        if not values.get("DATABASE_URL") or not values.get("MIGRATION_DATABASE_URL"):
-            if re.search(r"[^A-Za-z0-9._~-]", values.get("POSTGRES_PASSWORD", "")):
-                invalid("POSTGRES_PASSWORD", "needs URL-safe characters or explicit percent-encoded database URLs")
+        connections = {}
         for key in ("DATABASE_URL", "MIGRATION_DATABASE_URL"):
-            if values.get(key):
-                parsed = url(key, {"postgres", "postgresql"})
-                if parsed and parsed.hostname not in LOOPBACK | {"db"}:
+            parsed = url(key, {"postgres", "postgresql"})
+            if parsed:
+                connections[key] = parsed
+                if parsed.hostname not in LOOPBACK | {"db"}:
                     invalid(key, "must not target an external database from local Compose")
+        runtime = connections.get("DATABASE_URL")
+        migration = connections.get("MIGRATION_DATABASE_URL")
+        if runtime and (not runtime.username or runtime.username in {"postgres", values.get("POSTGRES_USER", "stocksense")} or (migration and runtime.username == migration.username)):
+            invalid("DATABASE_URL", "must use a different restricted role from migration/bootstrap credentials")
     return issues
 
 

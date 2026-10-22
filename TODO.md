@@ -6,11 +6,16 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 
 ## Open delivery work
 
+### Session B — P0 database security checkpoint
+- [x] Implement source fixes for A-001 runtime credential fallback/role enforcement and A-002 receipt-item grants; local SQL/build scope only, not shared-runtime acceptance. FORCE RLS retained; all database checks isolated from Session A.
+- [x] Verify fresh/populated-14 upgrade SQL grants, restricted-login receipt reads/inserts, tenant denial, append-only ledger and rollback: 72 checks each; final pinned baseline/patched assessment complete (8 checks), human review required. Python 40/infra 17/receipt source 3 and Go build/vet pass. Evidence: docs/deployment/session-b-database-security-2026-10-22.md.
+- [?] Verify Go startup/application receiving, branch restrictions, idempotency/concurrency/race and authenticated runtime rollout. Go execution remains blocked by Smart App Control; designated identities and coordinated runtime replacement are required. Do not declare P0 resolved or start new Phase 3 features before acceptance.
+
 ### Session B — Phase 3 edit lifecycle recovery
 - [x] Preserve product/supplier edit payloads, expected snapshots and idempotency keys through uncertain outcomes/remounts; lock replacement/discard/reload, recheck current catalog access, validate confirmations and preserve definitive conflict reload. Local evidence: 42 new regressions, 744 web tests, typecheck/lint/build, Go build/vet, 16 contract/bundle checks and 6 isolated intercepted browser checks pass.
 - [x] Record lifecycle operation coverage and milestone evidence; keep Phase 3 IN_PROGRESS. See docs/workflows/catalog-lifecycle.md and docs/deployment/session-b-catalog-edit-2026-10-22.md. Archive/restore remain absent; do not implement browser-only archive flags.
 - [?] Accept edit recovery against real signed identities and isolated PostgreSQL/race, including original same-key replay, one audit/outbox event, later remote changes, changed authority and existing stock/order snapshots. Requires approved Go execution, Session B-owned database and designated identities; preserve Session A environment/evidence/fixtures.
-- [ ] Complete independent catalog-directory pagination using existing stable list API; supplier server search/category/status filtering and archive/restore require backend contracts and their relevant acceptance gates.
+- [ ] Complete catalog-directory pagination using existing stable list API after the newer P0 security acceptance gate; supplier server search/category/status filtering and archive/restore require backend contracts and their relevant acceptance gates.
 
 ### Session B — catalog creation recovery
 - [x] Replace generic product/supplier creation with current-role-gated, tenant-scoped immutable same-key retry; prevent duplicate submits, retain uncertain outcomes across route remounts, validate saved responses and preserve exact integer inputs. Local evidence: 23 new regressions, 702 web tests, typecheck/lint/build, Go build/vet, 16 contract/bundle checks and 2 intercepted desktop/mobile browser checks pass; existing API owns persistence, authorization and atomic audit/outbox.
@@ -88,7 +93,7 @@ Generated Go test executables remain blocked by host Smart App Control. Resume d
 - [ ] Reaccept read-only account settings/session transitions against real provider/persistence and complete outstanding formal security validation; profile/permission mutations remain out of scope.
 - [ ] Obtain approved Ubuntu/CI execution if selected: owner approval for source transfer/push/Actions/service containers/costs and administrator provisioning of STOCKSENSE_CI_POSTGRES_PASSWORD. Prepared manual workflow: .github/workflows/ubuntu-race-postgres.yml; execution remains pending.
 - [ ] Resolve host execution-policy review without weakening security; WSL/Ubuntu are candidates, not approved environments, and the administrator request remains unsent.
-- [?] Verify actual Docker builds and Compose runtime once Docker is available; Docker CLI/Engine is unavailable on this host, so PostgreSQL/Compose runtime and migration state remain unverified. Resume after Docker Desktop/Engine is installed and running.
+- [ ] Reaccept Docker/Compose runtime with revision provenance and restricted API role after coordinated replacement. Earlier Docker-unavailable blocker is stale: Session A and Session B ran isolated PostgreSQL 16 checks; this does not verify the new API image, Go migration runner or shared runtime role.
 - [?] Verify live Cognito and AWS network/worker operations with approved credentials and actual GitHub CI; Hosted UI/domain and app-client redirect are reachable, but the configured issuer JWKS returns HTTP 404, AWS CLI has no credentials, and no authenticated test-user flow was completed. Resume after correcting the issuer/pool mapping and providing an approved test user.
 
 Use isolated disposable database fixtures and explicit STOCKSENSE_TEST_DATABASE_URL; live-worker tests also require STOCKSENSE_TEST_WORKER_URL and AI_WORKER_TOKEN. Keep GOCACHE project-local (.local/go-build); keep the opt-in long-lived browser fixture off during ordinary Go tests. Preserve clean migration-14 checkpoints, fixture data and downgrade guards; never force a guarded downgrade on live data.

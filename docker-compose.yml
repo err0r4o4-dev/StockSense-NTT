@@ -23,7 +23,7 @@ services:
     command: ["./migrate"]
     environment:
       # cmd/migrate consumes DATABASE_URL; source it from the separate bootstrap setting.
-      DATABASE_URL: ${MIGRATION_DATABASE_URL:-postgres://${POSTGRES_USER:-stocksense}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-stocksense}?sslmode=disable}
+      DATABASE_URL: ${MIGRATION_DATABASE_URL:?Separate MIGRATION_DATABASE_URL is required}
     depends_on:
       db:
         condition: service_healthy
@@ -46,7 +46,7 @@ services:
     environment:
       PORT: "8080"
       APP_ENV: ${APP_ENV:-development}
-      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-stocksense}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-stocksense}?sslmode=disable}
+      DATABASE_URL: ${DATABASE_URL:?Restricted runtime DATABASE_URL is required}
       AI_WORKER_URL: http://ai-worker:8090
       AI_WORKER_TOKEN: ${AI_WORKER_TOKEN:?AI_WORKER_TOKEN is required}
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:5173}

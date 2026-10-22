@@ -32,6 +32,14 @@ func New(pool *pgxpool.Pool, cfg Config) (http.Handler, error) {
 	if cfg.Origin == "" {
 		cfg.Origin = "http://localhost:5173"
 	}
+	// Every real database connection must enforce tenant RLS, including development.
+	if pool != nil || cfg.Environment == "production" {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := ValidateRuntimeRole(ctx, pool); err != nil {
+			return nil, err
+		}
+	}
 	if pool != nil && cfg.SessionStore == nil && len(cfg.SessionSecret) >= 32 {
 		store, err := auth.NewPostgresSessionStore(pool, []byte(cfg.SessionSecret))
 		if err != nil {
@@ -41,13 +49,6 @@ func New(pool *pgxpool.Pool, cfg Config) (http.Handler, error) {
 	}
 	if cfg.Environment == "production" && (!strings.HasPrefix(cfg.Origin, "https://") || cfg.SessionStore == nil) {
 		return nil, errors.New("production requires HTTPS origin and persistent encrypted sessions")
-	}
-	if cfg.Environment == "production" {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		if err := ValidateRuntimeRole(ctx, pool); err != nil {
-			return nil, err
-		}
 	}
 	authentication, authError := auth.New(auth.Config{Issuer: cfg.Issuer, ClientID: cfg.ClientID, BaseURL: cfg.Origin, CognitoDomain: cfg.CognitoDomain, SessionSecret: []byte(cfg.SessionSecret), SessionStore: cfg.SessionStore, CookieSecure: cfg.Environment == "production", RequiredScopes: cfg.RequiredScopes})
 	if authError != nil && cfg.Environment == "production" {
@@ -96,18 +97,4 @@ func New(pool *pgxpool.Pool, cfg Config) (http.Handler, error) {
 		router.Handle("/api/v1/*", authentication.Middleware(api.Handler()))
 	}
 	return router, nil
-}
-
-func ValidateRuntimeRole(ctx context.Context, pool *pgxpool.Pool) error {
-	if pool == nil {
-		return errors.New("database is required")
-	}
-	var superuser, bypass bool
-	if err := pool.QueryRow(ctx, "SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user").Scan(&superuser, &bypass); err != nil {
-		return err
-	}
-	if superuser || bypass {
-		return errors.New("production runtime database role must not be superuser or BYPASSRLS")
-	}
-	return nil
 }

@@ -32,14 +32,15 @@ Names below come from `server.Environment`, API/migration entrypoints, `ai_worke
 
 | Variable | Required / default | Scope and meaning |
 | --- | --- | --- |
-| `APP_ENV` | Local `development`; deployed API must use `production` | Go production enforces HTTPS, durable encrypted sessions and rejects superuser/BYPASSRLS DB roles; CDK sets production explicitly |
+| `APP_ENV` | Local `development`; deployed API must use `production` | Production enforces HTTPS/durable encrypted sessions; every real API DB connection rejects privileged/owner roles regardless of environment |
 | `APP_ORIGIN` | Required for this setup; `http://localhost:5173` | Exact browser origin and trusted origin for cookie-authenticated writes/logout; use the same hostname and port throughout |
 | `PORT` | API `8080`; worker `8090` | Native service listener; Compose fixes internal ports independently of host ports |
-| `DATABASE_URL` | Required by API and migration command | Native loopback connection; root Compose may leave blank to derive its internal `db:5432` URL |
-| `MIGRATION_DATABASE_URL` | Optional root Compose override, blank uses developer DB | Compose maps this into migration container `DATABASE_URL`; **not read by Go** |
+| `DATABASE_URL` | Required restricted API URL | Non-owner, NOSUPERUSER/NOBYPASSRLS login; Compose requires an explicit URL with no owner fallback |
+| `MIGRATION_DATABASE_URL` | Required root Compose migration URL | Separate owner credential, mapped only into migration container `DATABASE_URL`; `cmd/migrate` still consumes `DATABASE_URL` in its separate process |
 | `MIGRATIONS_PATH` | Optional, `file://migrations` | Migration command source; run from `services/api` |
 | `POSTGRES_DB`, `POSTGRES_USER` | Compose defaults `stocksense` / `stocksense` | Local container initialization only; native PostgreSQL must be provisioned separately |
 | `POSTGRES_PASSWORD` | Required, generated locally | Local database credential; test instance has a separate password |
+| `POSTGRES_RUNTIME_PASSWORD` | Generated only for new root configurations | Separate password used to provision `stocksense_runtime`; never injected into API or worker environment |
 | `POSTGRES_PORT` | Development `5432`; dedicated test `55433` | Published loopback port; `POSTGRES_*` are not pgx/Go loader inputs |
 | `WEB_PORT`, `AI_WORKER_PORT` | Compose host `5173`, `8090` | Change `APP_ORIGIN`/native URLs as appropriate when changing ports |
 | `AI_WORKER_URL` | Required for forecasts, native `http://127.0.0.1:8090` | Compose fixes API worker target to `http://ai-worker:8090`; changing the root file's similarly named value does not override that mapping |
@@ -55,7 +56,11 @@ Names below come from `server.Environment`, API/migration entrypoints, `ai_worke
 
 The AI worker uses Python >=3.12 and locked dependencies in `services/ai-worker/uv.lock`. Forecast model selection/training settings live in source/request schemas, not environment variables. It has no primary database access or API callback environment setting. The synthetic generator is opt-in and is not started here.
 
-Compose fallback database URLs interpolate raw credentials. Generated hex passwords are URL-safe; if manually using reserved password characters, supply **both** explicit URL-encoded `DATABASE_URL` and `MIGRATION_DATABASE_URL` rather than copying the raw password into a URI. Database/user names should be simple PostgreSQL identifiers. Changing initialization variables does not change credentials in an existing PostgreSQL data volume; never delete an existing volume to solve a mismatch.
+Compose requires both explicit URL-encoded database URLs with different usernames. New preparation derives the internal runtime URL using `stocksense_runtime` and an independently generated password, and derives the migration URL using the bootstrap owner. Native API preparation uses only the runtime password; an older preserved root file without it leaves the new native API URL blank rather than copying owner credentials. Existing private files are never rewritten. Offline checks reject obvious bootstrap usernames/shared migration usernames, but actual privileges are verified at API startup. Changing initialization variables does not change credentials in an existing volume; never delete a volume to solve a mismatch.
+
+Provision the role **after migrations and before API startup**, using `infra/local/runtime-role.sql` in a dedicated owner `psql -X -v ON_ERROR_STOP=1` process. Supply the owner connection using `PGDATABASE`/libpq environment and the separate password using `POSTGRES_RUNTIME_PASSWORD`; the script reads it with `\getenv`. It defaults `migration_role` to the actual connected owner. Do not put a secret in command arguments or logs. SQL role provisioning remains an explicit maintenance action; Compose does not automatically change roles/passwords on an existing database. On an existing migration-14 installation, migration 15 repairs receipt SELECT/INSERT privileges if the role already exists; fresh role provisioning supplies the same permissions afterwards. Migration 15 refuses downgrade (55000), retaining the security repair.
+
+Never start this sequence against Session A/shared runtime without coordination. Replacing its URL/restarting the API remains pending. A preexisting owner URL now causes startup to fail closed; configure/provision the restricted login before replacement. Runtime roles must also lack ownership, schema CREATE, role/database creation and membership in privileged/owner roles (including NOINHERIT membership). A pool configured with a privileged login plus `SET ROLE` is rejected.
 
 ## Real Cognito values to obtain
 
@@ -86,6 +91,8 @@ Compose, after supplying real Cognito values:
 ```powershell
 # Checks interpolation only; quiet avoids printing resolved secrets.
 docker compose --env-file .env config --quiet
+# First run migrations and provision the runtime role as described above.
+# Start the API only after the restricted login has been verified.
 docker compose --env-file .env up --build
 ```
 
@@ -97,9 +104,10 @@ Native API, in `services/api`, **only after host Go executable restrictions are 
 $env:GOCACHE = (Resolve-Path ../../.local/go-build).Path
 uv run --offline --no-project --env-file .env.local -- ../../services/ai-worker/.venv/Scripts/python.exe ../../scripts/environment.py check --target api --process
 # Continue only after preflight exits 0 and DATABASE_URL is the intended local DB.
-uv run --offline --no-project --env-file .env.local -- go run ./cmd/migrate
 uv run --offline --no-project --env-file .env.local -- go run ./cmd/api
 ```
+
+Run migrations separately with `DATABASE_URL` loaded from the owner credential into a dedicated process, never from the runtime `.env.local` file. Do not retain migration credentials in the API shell. Host Go execution remains subject to Smart App Control; do not use another execution environment as an implicit workaround.
 
 Native worker, in `services/ai-worker`, in a separate terminal:
 

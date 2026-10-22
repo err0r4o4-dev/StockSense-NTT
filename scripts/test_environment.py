@@ -97,12 +97,41 @@ class EnvironmentTests(unittest.TestCase):
             self.assertEqual(values["compose"]["AI_WORKER_TOKEN"], values["api"]["AI_WORKER_TOKEN"])
             self.assertEqual(values["api"]["AI_WORKER_TOKEN"], values["worker"]["AI_WORKER_TOKEN"])
             self.assertNotEqual(values["compose"]["POSTGRES_PASSWORD"], values["test"]["POSTGRES_PASSWORD"])
+            self.assertNotEqual(values["compose"]["POSTGRES_PASSWORD"], values["compose"]["POSTGRES_RUNTIME_PASSWORD"])
+            self.assertIn("postgres://stocksense_runtime:", values["api"]["DATABASE_URL"])
+            self.assertIn("@db:5432/", values["compose"]["DATABASE_URL"])
+            self.assertNotEqual(values["compose"]["DATABASE_URL"], values["compose"]["MIGRATION_DATABASE_URL"])
             self.assertIn("127.0.0.1:5432/stocksense?", values["api"]["DATABASE_URL"])
             for target in ("test", "worker", "web"):
                 self.assertFalse(self.module.validate(target, values[target]))
 
+    def test_old_preserved_owner_config_is_never_copied_into_new_native_api(self):
+        repository = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            root.joinpath(".env").write_text("POSTGRES_PASSWORD=old-owner-secret\n")
+            for template_name, _ in self.module.FILES.values():
+                template = root / template_name
+                template.parent.mkdir(parents=True, exist_ok=True)
+                template.write_bytes((repository / template_name).read_bytes())
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.module.prepare(root)
+            self.assertEqual(self.module.read_env(root / "services/api/.env.local")["DATABASE_URL"], "")
+            self.assertEqual(root.joinpath(".env").read_text(), "POSTGRES_PASSWORD=old-owner-secret\n")
+
     def test_native_database_preflight_rejects_query_host_override(self):
         values = {"DATABASE_URL": "postgres://user:private@localhost:5432/stocksense?host=production.example"}
+        issues = self.module.validate("api", values)
+        self.assertTrue(any(status == "INVALID" and message.startswith("DATABASE_URL") for status, message in issues))
+
+    def test_compose_requires_explicit_separate_runtime_and_migration_urls(self):
+        for values in ({}, {"DATABASE_URL": "postgres://owner:private@db/stocksense", "MIGRATION_DATABASE_URL": "postgres://owner:other@db/stocksense"}):
+            issues = self.module.validate("compose", values)
+            self.assertTrue(any(message.startswith("DATABASE_URL") for _, message in issues))
+            self.assertNotIn("private", repr(issues))
+
+    def test_native_runtime_rejects_known_bootstrap_username(self):
+        values = {"DATABASE_URL": "postgres://postgres:private@localhost/stocksense"}
         issues = self.module.validate("api", values)
         self.assertTrue(any(status == "INVALID" and message.startswith("DATABASE_URL") for status, message in issues))
 

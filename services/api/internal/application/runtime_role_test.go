@@ -67,19 +67,24 @@ func TestRuntimeRoleCompletesOperationalWorkflow(t *testing.T) {
 	actor := "runtime-workflow-" + role
 	handler := New(runtimePool, "", "", func(context.Context) string { return actor }).Handler()
 	organization := ""
-	send := func(method, path string, body any) map[string]any {
+	request := func(method, path string, body any, key string) (int, map[string]any) {
 		t.Helper()
 		request := httptest.NewRequest(method, "/api/v1"+path, bytes.NewReader(jsonBytes(body)))
 		request.Header.Set("X-Organization-ID", organization)
-		request.Header.Set("Idempotency-Key", fmt.Sprintf("runtime-%d", time.Now().UnixNano()))
+		request.Header.Set("Idempotency-Key", key)
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, request)
 		var result map[string]any
 		if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 			t.Fatalf("%s returned invalid JSON: %v", path, err)
 		}
-		if response.Code >= 300 {
-			t.Fatalf("%s returned %d: %+v", path, response.Code, result)
+		return response.Code, result
+	}
+	send := func(method, path string, body any) map[string]any {
+		t.Helper()
+		status, result := request(method, path, body, fmt.Sprintf("runtime-%d", time.Now().UnixNano()))
+		if status >= 300 {
+			t.Fatalf("%s returned %d: %+v", path, status, result)
 		}
 		return result
 	}
@@ -112,6 +117,79 @@ func TestRuntimeRoleCompletesOperationalWorkflow(t *testing.T) {
 	call("/purchase-orders/"+orderID+"/submit", map[string]any{})
 	call("/purchase-orders/"+orderID+"/approve", map[string]any{"version": 2, "step_index": 0})
 	call("/purchase-orders/"+orderID+"/release", map[string]any{})
+	// Exercise the real receipt-line read/insert paths using the repository grants.
+	purchaseReceipt := map[string]any{"items": []any{map[string]any{"product_id": product, "accepted_milli": 750, "rejected_milli": 250, "rejection_reason": "Damaged"}}}
+	for attempt := 0; attempt < 2; attempt++ {
+		status, result := request("POST", "/purchase-orders/"+orderID+"/receive", purchaseReceipt, "runtime-purchase-receipt")
+		if status != 200 {
+			t.Fatalf("restricted receipt/replay: %d %+v", status, result)
+		}
+	}
+	sourceLocation := call("/locations", map[string]any{"branch_id": sourceBranch, "name": "Runtime source", "kind": "backroom"})["id"].(string)
+	call("/inventory/adjustments", map[string]any{"location_id": sourceLocation, "product_id": product, "quantity_milli": 1000, "reason": "Transfer stock"})
+	transfer := call("/transfers", map[string]any{"source_location_id": sourceLocation, "destination_location_id": location, "items": []item{{Product: product, Quantity: 1000}}})["id"].(string)
+	call("/transfers/"+transfer+"/approve", map[string]any{"version": 1, "step_index": 0})
+	call("/transfers/"+transfer+"/dispatch", map[string]any{})
+	call("/transfers/"+transfer+"/receive", map[string]any{"items": []any{map[string]any{"product_id": product, "accepted_milli": 500, "rejected_milli": 500, "rejection_reason": "Transit damage"}}})
+	for _, kind := range []string{"purchase", "transfer"} {
+		history := send("GET", "/receipts?document_type="+kind, nil)
+		rows, ok := history["items"].([]any)
+		if !ok || len(rows) != 1 {
+			t.Fatalf("%s receipt history missing: %+v", kind, history)
+		}
+		lines, ok := rows[0].(map[string]any)["items"].([]any)
+		if !ok || len(lines) != 1 {
+			t.Fatalf("%s receipt lines missing: %+v", kind, rows)
+		}
+	}
+	var receiptCount int
+	if err := adminPool.QueryRow(ctx, "SELECT count(*) FROM goods_receipts WHERE organization_id=$1", organization).Scan(&receiptCount); err != nil || receiptCount != 2 {
+		t.Fatalf("receipt replay duplicated rows: count=%d err=%v", receiptCount, err)
+	}
+	// Denied/over-receipt requests must leave all transactional records unchanged.
+	snapshot := func() string {
+		t.Helper()
+		var value string
+		err := adminPool.QueryRow(ctx, `SELECT jsonb_build_array(
+ (SELECT count(*) FROM goods_receipts WHERE organization_id=$1),
+ (SELECT count(*) FROM goods_receipt_items WHERE organization_id=$1),
+ (SELECT count(*) FROM inventory_movements WHERE organization_id=$1),
+ (SELECT count(*) FROM audit_events WHERE organization_id=$1),
+ (SELECT count(*) FROM outbox_events WHERE organization_id=$1),
+ (SELECT sum(on_hand_milli) FROM inventory_balances WHERE organization_id=$1))::text`, organization).Scan(&value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
+	before := snapshot()
+	status, result := request("POST", "/purchase-orders/"+orderID+"/receive", purchaseReceipt, "runtime-over-receipt")
+	if status != 409 || snapshot() != before {
+		t.Fatalf("over-receipt did not rollback: %d %+v", status, result)
+	}
+	if _, err := adminPool.Exec(ctx, "UPDATE memberships SET branch_ids=ARRAY[$3::uuid] WHERE organization_id=$1 AND subject=$2", organization, actor, sourceBranch); err != nil {
+		t.Fatal(err)
+	}
+	status, result = request("GET", "/receipts", nil, "")
+	if status != 403 || snapshot() != before {
+		t.Fatalf("branch-restricted receipt history was not denied: %d %+v", status, result)
+	}
+	status, result = request("POST", "/purchase-orders/"+orderID+"/receive", purchaseReceipt, "runtime-branch-receipt-denied")
+	if status != 403 || snapshot() != before {
+		t.Fatalf("branch-restricted receiving was not denied atomically: %d %+v", status, result)
+	}
+	if _, err := adminPool.Exec(ctx, "UPDATE memberships SET branch_ids='{}'::uuid[] WHERE organization_id=$1 AND subject=$2", organization, actor); err != nil {
+		t.Fatal(err)
+	}
+	originalOrganization := organization
+	otherOrganization := call("/organizations", map[string]any{"name": "Other restricted workflow"})["id"].(string)
+	before = snapshot()
+	organization = otherOrganization
+	status, result = request("POST", "/purchase-orders/"+orderID+"/receive", purchaseReceipt, "runtime-cross-tenant-receipt-denied")
+	organization = originalOrganization
+	if status != 404 || snapshot() != before {
+		t.Fatalf("cross-tenant receiving was not denied atomically: %d %+v", status, result)
+	}
 	for _, table := range []string{"inventory_movements", "approval_decisions", "audit_events", "outbox_events"} {
 		for _, operation := range []string{"UPDATE", "DELETE"} {
 			statement := "DELETE FROM " + table + " WHERE false"
@@ -146,8 +224,12 @@ func TestRuntimeRoleCompletesOperationalWorkflow(t *testing.T) {
 	if err := adminPool.QueryRow(ctx, "SELECT on_hand_milli FROM inventory_balances WHERE organization_id=$1 AND location_id=$2 AND product_id=$3", organization, location, product).Scan(&hand); err != nil {
 		t.Fatal(err)
 	}
-	if hand != 2000 {
-		t.Fatalf("count and replenishment did not reconcile through restricted runtime role: got %d want 2000", hand)
+	if hand != 3250 {
+		t.Fatalf("count, replenishment and receipts did not reconcile through restricted runtime role: got %d want 3250", hand)
+	}
+	var ledger int64
+	if err := adminPool.QueryRow(ctx, "SELECT coalesce(sum(quantity_milli),0) FROM inventory_movements WHERE organization_id=$1 AND location_id=$2 AND product_id=$3", organization, location, product).Scan(&ledger); err != nil || ledger != hand {
+		t.Fatalf("restricted workflow ledger mismatch: ledger=%d hand=%d error=%v", ledger, hand, err)
 	}
 }
 

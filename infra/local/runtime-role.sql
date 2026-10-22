@@ -1,21 +1,26 @@
--- Run with psql variables, for example: psql -v runtime_password='...' -v migration_role='stocksense' -f runtime-role.sql
+-- Run in a dedicated migration-owner psql process with POSTGRES_RUNTIME_PASSWORD
+-- in its environment (not secret argv). Explicit psql variables remain supported.
+\if :{?runtime_password}
+\else
+\getenv runtime_password POSTGRES_RUNTIME_PASSWORD
 \if :{?runtime_password}
 \else
 \quit 1
 \endif
+\endif
 \if :{?migration_role}
 \else
-\set migration_role stocksense
+SELECT current_user AS migration_role \gset
 \endif
 
 DO $$
 BEGIN
  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'stocksense_runtime') THEN
-  CREATE ROLE stocksense_runtime NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS LOGIN;
+  CREATE ROLE stocksense_runtime NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS LOGIN;
  END IF;
 END $$;
 
-ALTER ROLE stocksense_runtime NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS LOGIN PASSWORD :'runtime_password';
+ALTER ROLE stocksense_runtime NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS LOGIN PASSWORD :'runtime_password';
 GRANT USAGE ON SCHEMA public TO stocksense_runtime;
 
 -- Bootstrap identity tables intentionally remain outside forced tenant RLS.
@@ -32,6 +37,9 @@ GRANT SELECT, INSERT, UPDATE ON branches, locations, products, suppliers, suppli
 GRANT DELETE ON purchase_order_items TO stocksense_runtime;
 -- The inventory ledger is append-only even if an application query is compromised.
 GRANT SELECT, INSERT ON inventory_movements, approval_decisions, audit_events, outbox_events TO stocksense_runtime;
+-- Receipt history and receiving require reads/inserts, never mutable receipt lines.
+GRANT SELECT, INSERT ON goods_receipt_items TO stocksense_runtime;
+REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON goods_receipt_items FROM stocksense_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON auth_sessions TO stocksense_runtime;
 
 ALTER DEFAULT PRIVILEGES FOR ROLE :"migration_role" IN SCHEMA public

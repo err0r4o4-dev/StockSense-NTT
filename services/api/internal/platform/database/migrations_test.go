@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -54,7 +56,28 @@ func TestMigrationsDownUpWithinRollback(t *testing.T) {
 		apply(name)
 	}
 	for index := len(migrations) - 1; index >= 0; index-- {
-		apply(strings.TrimSuffix(migrations[index], ".up.sql") + ".down.sql")
+		down := strings.TrimSuffix(migrations[index], ".up.sql") + ".down.sql"
+		if filepath.Base(migrations[index]) == "000015_runtime_receipt_privileges.up.sql" {
+			// Security repairs are forward-only even on an empty schema. Exercise
+			// the refusal, then retain the historical 1..14 rollback coverage.
+			if _, err := tx.Exec(ctx, "SAVEPOINT security_downgrade"); err != nil {
+				t.Fatal(err)
+			}
+			body, err := os.ReadFile(down)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = tx.Exec(ctx, string(body))
+			var pgErr *pgconn.PgError
+			if !errors.As(err, &pgErr) || pgErr.Code != "55000" {
+				t.Fatalf("security downgrade must refuse with 55000: %v", err)
+			}
+			if _, err := tx.Exec(ctx, "ROLLBACK TO SAVEPOINT security_downgrade"); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		apply(down)
 	}
 	for _, name := range migrations {
 		apply(name)

@@ -35,4 +35,4 @@ The archive model must preserve existing stock, ledger, sales, supplier terms an
 
 Before delivery, verify tenant/RBAC denial, stale/concurrent transitions, same-key replay, atomic state/audit/outbox, archived list/detail/search/filter behavior, historical readability, downstream business rules and guarded rollback against isolated PostgreSQL. No browser-only archive flag, physical deletion or automatic historical rewrite can satisfy this scope.
 
-The approved execution path is absent in the current session. Continue independent directory pagination/UI work while that prerequisite is unresolved; do not change Session A databases, runtime services, evidence or fixtures to obtain acceptance.
+The approved Go execution path remains absent. The later P0 checkpoint supersedes the earlier permission to continue directory work: verify the database security fixes and complete coordinated restricted-runtime acceptance before starting another Phase 3 feature. Do not change Session A databases, runtime services, evidence or fixtures to obtain acceptance.

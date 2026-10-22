@@ -38,9 +38,11 @@ func TestBrowserFixture(t *testing.T) {
 	if os.Getenv("STOCKSENSE_E2E") != "1" {
 		t.Skip("explicit test-only external Cognito fixture; never a production entrypoint")
 	}
-	databaseURL := os.Getenv("STOCKSENSE_TEST_DATABASE_URL")
+	// Keep the owner URL available only to external fixture setup/migrations.
+	// The HTTP server must exercise the same restricted-role guard as the API.
+	databaseURL := os.Getenv("STOCKSENSE_E2E_RUNTIME_DATABASE_URL")
 	if databaseURL == "" {
-		t.Fatal("test database required")
+		t.Fatal("restricted STOCKSENSE_E2E_RUNTIME_DATABASE_URL required; owner fallback is forbidden")
 	}
 	pool, err := pgxpool.New(context.Background(), databaseURL)
 	if err != nil {

@@ -24,12 +24,27 @@ describe('local container build inputs', () => {
     expect(compose.services.api.environment?.COGNITO_REQUIRED_SCOPES).toBe('${COGNITO_REQUIRED_SCOPES:-}');
   });
 
-  it('derives both fallback URLs from the configured database and user', () => {
-    for (const service of ['api', 'migrate']) {
-      const url = compose.services[service].environment?.DATABASE_URL;
-      expect(url).toContain('${POSTGRES_USER:-stocksense}');
-      expect(url).toContain('${POSTGRES_DB:-stocksense}');
-    }
+  it('requires separate explicit runtime and migration credentials without owner fallback', () => {
+    expect(compose.services.api.environment?.DATABASE_URL).toBe('${DATABASE_URL:?Restricted runtime DATABASE_URL is required}');
+    expect(compose.services.migrate.environment?.DATABASE_URL).toBe('${MIGRATION_DATABASE_URL:?Separate MIGRATION_DATABASE_URL is required}');
+    expect(compose.services.api.environment?.MIGRATION_DATABASE_URL).toBeUndefined();
+    expect(compose.services.api.environment?.POSTGRES_PASSWORD).toBeUndefined();
+  });
+
+  it('provisions a separate restricted login for the prepared BFF browser fixture', () => {
+    const ci = load(readFileSync(resolve(root, '.github/workflows/ci.yml'), 'utf8')) as {
+      jobs: { integration: { steps: { name?: string; run?: string; env?: Record<string, string> }[] } };
+    };
+    const steps = ci.jobs.integration.steps;
+    const provisioning = steps.find((step) => step.name === 'Provision restricted browser runtime role in job-only database');
+    const fixture = steps.find((step) => step.name === 'Start test-only external Cognito BFF fixture');
+    expect(provisioning?.run).toContain('infra/local/runtime-role.sql');
+    expect(provisioning?.env?.POSTGRES_RUNTIME_PASSWORD).toBeTruthy();
+    expect(fixture?.env?.STOCKSENSE_E2E_RUNTIME_DATABASE_URL).toContain('postgres://stocksense_runtime:');
+    expect(fixture?.env?.STOCKSENSE_E2E_RUNTIME_DATABASE_URL).not.toBe(fixture?.env?.STOCKSENSE_TEST_DATABASE_URL);
+    const harness = readFileSync(resolve(root, 'services/api/tests/e2e/harness_test.go'), 'utf8');
+    expect(harness).toContain('os.Getenv("STOCKSENSE_E2E_RUNTIME_DATABASE_URL")');
+    expect(harness).not.toContain('os.Getenv("STOCKSENSE_TEST_DATABASE_URL")');
   });
 
   it('keeps the test database in a separate disposable Compose project', () => {

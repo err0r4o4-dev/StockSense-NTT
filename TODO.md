@@ -6,6 +6,16 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 
 ## Open delivery work
 
+### AWS small staging preparation
+- [x] Prepare a separate opt-in CDK staging foundation/application profile with NAT egress, restricted private PostgreSQL and authenticated private Fargate worker; preserve the legacy stack and user-owned configuration. Evidence: `docs/deployment/staging.md`, `docs/superpowers/specs/2026-10-23-aws-staging-design.md`.
+- [x] Verify infra RED/GREEN tests, full infra suite, TypeScript build, both strict synth profiles, dependency/parameter/secret-output/legacy-boundary checks and independent review. Evidence: `infra/aws/test/staging-stack.test.ts`, 26/26 tests, strict staging+legacy synth, reviewer found no actionable Critical/Important findings.
+- [x] Record sourced Singapore cost assumptions and operator runbook with separate owner/runtime bootstrap, TLS, artifact and real Cognito acceptance gates. Evidence: `docs/deployment/staging-costs-2026-10-23.md`, `docs/deployment/staging-price-snapshot-2026-10-23.json`.
+- [?] Deploy or publish staging only after account/region, itemized cost approval, real artifacts/secrets and designated identities are supplied; no AWS resources created by preparation.
+
+### Local API restricted-role startup recovery
+- [x] Diagnose the reported startup guard failure: root `.env` uses the same owner URL for runtime and migrations, with no separate runtime password; offline `environment.py check --target compose` rejects it. Document volume-preserving role provisioning and API recreation in `docs/deployment/environment.md`.
+- [?] Provision the restricted login, replace the runtime URL and verify API startup on the intended local Compose database. Docker CLI is unavailable in this session; resume with Docker access and coordinated ownership of that database. Private configuration and database state remain unchanged.
+
 ### Session B — approved Docker Linux P0 verification (2026-10-23)
 - [x] Use explicitly approved desktop-linux with an owned internal Compose network, tmpfs PostgreSQL16 and separate random migration/runtime credentials; verify actual runner/startup and actual-LOGIN handler/RLS/RBAC/receiving/replay/rollback/ledger.
 - [x] Verify Go build/vet/full race:126 top-level+95 subtests PASS,0 FAIL,2 opt-in SKIP (browser fixture/live worker); missing-grant negative control FAIL then migration15 repair PASS. Source/image manifests and owned-only cleanup recorded. Handoff: docs/deployment/session-b-approved-docker-p0-2026-10-23.md.

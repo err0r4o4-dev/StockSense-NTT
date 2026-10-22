@@ -1,0 +1,10 @@
+[
+  { "ParameterKey": "ExistingCognitoIssuer", "ParameterValue": "https://cognito-idp.<region>.amazonaws.com/<existing-staging-user-pool-id>" },
+  { "ParameterKey": "ExistingUserPoolClientId", "ParameterValue": "<existing-public-pkce-client-id>" },
+  { "ParameterKey": "ExistingCognitoDomain", "ParameterValue": "https://<existing-staging-domain>.auth.<region>.amazoncognito.com" },
+  { "ParameterKey": "CognitoRequiredScopes", "ParameterValue": "<reviewed-space-separated-access-token-scopes-or-empty>" },
+  { "ParameterKey": "DatabaseUrlSecretArn", "ParameterValue": "<restricted-stocksense_runtime-url-secret-arn>" },
+  { "ParameterKey": "ApiArtifactKey", "ParameterValue": "<verified-bootstrap-zip-key>" },
+  { "ParameterKey": "ApiArtifactVersion", "ParameterValue": "<immutable-s3-object-version>" },
+  { "ParameterKey": "WorkerImageDigest", "ParameterValue": "sha256:<reviewed-64-hex-digest>" }
+]

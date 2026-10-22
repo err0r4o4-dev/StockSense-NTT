@@ -62,6 +62,59 @@ Provision the role **after migrations and before API startup**, using `infra/loc
 
 Never start this sequence against Session A/shared runtime without coordination. Replacing its URL/restarting the API remains pending. A preexisting owner URL now causes startup to fail closed; configure/provision the restricted login before replacement. Runtime roles must also lack ownership, schema CREATE, role/database creation and membership in privileged/owner roles (including NOINHERIT membership). A pool configured with a privileged login plus `SET ROLE` is rejected.
 
+### Recover from `runtime database role must be restricted`
+
+This startup error means PostgreSQL accepted the connection, but the API rejected
+the connected role's privileges. Check the intended local configuration first:
+
+```powershell
+& services/ai-worker/.venv/Scripts/python.exe scripts/environment.py check --target compose
+```
+
+If `DATABASE_URL` and `MIGRATION_DATABASE_URL` use the same owner login, preserve
+the migration URL and privately update only the runtime settings in `.env`:
+
+- Add `POSTGRES_RUNTIME_PASSWORD` with a new independent password. Using 64 random
+  hexadecimal characters avoids dotenv and URL escaping ambiguity.
+- Change the username in `DATABASE_URL` to `stocksense_runtime` and its password
+  to that new password (URL-encode it if it contains reserved characters). Keep
+  the existing host, port, database name and connection options.
+- Keep `MIGRATION_DATABASE_URL` and the bootstrap `POSTGRES_*` credentials intact.
+  `environment.py prepare` deliberately does not update existing files.
+
+For the intended local Compose database, after coordinating any shared runtime,
+run migrations and then provision the runtime login. These commands retain the
+existing database volume:
+
+```powershell
+docker compose up -d db
+docker compose run --rm migrate
+# Continue only if migrations succeed. Load the unquoted hexadecimal password
+# privately from .env; do not place its value in a command argument.
+$runtimeLine = Get-Content .env | Where-Object { $_ -match '^POSTGRES_RUNTIME_PASSWORD=[0-9a-fA-F]{64}$' }
+if (@($runtimeLine).Count -ne 1) { throw 'Expected one unquoted 64-character hexadecimal runtime password in .env' }
+$previousRuntimePassword = $env:POSTGRES_RUNTIME_PASSWORD
+try {
+    $env:POSTGRES_RUNTIME_PASSWORD = ($runtimeLine -split '=', 2)[1]
+    Get-Content -Raw infra/local/runtime-role.sql | docker compose exec -T -e POSTGRES_RUNTIME_PASSWORD db sh -c 'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+    if ($LASTEXITCODE -ne 0) { throw 'Runtime role provisioning failed; do not restart the API' }
+} finally {
+    $env:POSTGRES_RUNTIME_PASSWORD = $previousRuntimePassword
+    $runtimeLine = $null
+    $previousRuntimePassword = $null
+}
+& services/ai-worker/.venv/Scripts/python.exe scripts/environment.py check --target compose
+# Continue only if the offline check succeeds.
+docker compose up -d --force-recreate api
+docker compose logs --tail 30 api
+```
+
+Recreation is necessary because `docker compose restart` does not reload `.env`.
+The API's startup guard is the final privilege check; offline validation alone
+does not prove role provisioning. If an existing `stocksense_runtime` login still
+fails, inspect its ownership, schema CREATE and privileged memberships rather
+than disabling the guard. Do not delete volumes or weaken RLS to recover startup.
+
 ## Real Cognito values to obtain
 
 Use an existing approved Cognito user pool and public app client. If none exists, resource creation remains a separate approval-dependent action. AWS Console: select the intended region, then **Amazon Cognito → User pools → your pool**. Read the actual pool ID/issuer, app client ID from its application/app-client settings and the configured managed-login/custom domain. Console labels may vary; do not paste an app client secret or AWS access key into these files.

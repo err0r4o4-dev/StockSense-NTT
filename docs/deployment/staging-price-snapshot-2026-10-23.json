@@ -1,0 +1,204 @@
+{
+  "retrievedOn": "2026-10-23",
+  "region": "ap-southeast-1",
+  "currency": "USD",
+  "sources": [
+    {
+      "service": "AmazonCloudWatch",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/current/ap-southeast-1/index.json",
+      "publication": "2026-10-07T11:55:40Z",
+      "rates": [
+        {
+          "sku": "ZEKCE7VGMSM5XZPW",
+          "usage": "APS1-DataProcessing-Bytes",
+          "description": "$0.70 per GB custom log data ingested in Standard log class - Asia Pacific (Singapore)",
+          "unit": "GB",
+          "usd": "0.7000000000",
+          "beginRange": "0",
+          "endRange": "Inf"
+        },
+        {
+          "sku": "ERS2PGV5BX4XH4WQ",
+          "usage": "APS1-CW:AlarmMonitorUsage",
+          "description": "$0.10 per alarm metric month (standard resolution) - Asia Pacific (Singapore)",
+          "unit": "Alarms",
+          "usd": "0.1000000000",
+          "beginRange": "0",
+          "endRange": "Inf"
+        },
+        {
+          "sku": "RKCBFFXUWXG8KUQY",
+          "usage": "APS1-TimedStorage-ByteHrs",
+          "description": "$0.03 per GB-mo of log storage - Asia Pacific (Singapore)",
+          "unit": "GB-Mo",
+          "usd": "0.0300000000",
+          "beginRange": "0",
+          "endRange": "Inf"
+        }
+      ]
+    },
+    {
+      "service": "AWSLambda",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/ap-southeast-1/index.json",
+      "publication": "2026-10-22T18:39:59Z",
+      "rates": [
+        {
+          "sku": "KSD76ZR243WEPWRS",
+          "usage": "APS1-Lambda-GB-Second-ARM",
+          "description": "AWS Lambda - Total Compute for ARM - Asia Pacific (Singapore)-Tier-1",
+          "unit": "Lambda-GB-Second",
+          "usd": "0.0000133334",
+          "beginRange": "0",
+          "endRange": "7500000000"
+        },
+        {
+          "sku": "V5T5H5YEU5SUN3C2",
+          "usage": "APS1-Request-ARM",
+          "description": "AWS Lambda - Total Requests for ARM - Asia Pacific (Singapore)",
+          "unit": "Requests",
+          "usd": "0.0000002000",
+          "beginRange": "0",
+          "endRange": "Inf"
+        }
+      ]
+    },
+    {
+      "service": "AWSSecretsManager",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSSecretsManager/current/ap-southeast-1/index.json",
+      "publication": "2026-09-11T12:46:10Z",
+      "rates": [
+        {
+          "sku": "J5PMSXRJZ3HNHFEV",
+          "usage": "APS1-AWSSecretsManager-Secret",
+          "description": "$0.40 per Secret",
+          "unit": "Secrets",
+          "usd": "0.4000000000",
+          "beginRange": "0",
+          "endRange": "Inf"
+        }
+      ]
+    },
+    {
+      "service": "AmazonRDS",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/ap-southeast-1/index.json",
+      "publication": "2026-10-20T00:32:32Z",
+      "rates": [
+        {
+          "sku": "FXXDJWB23UZKQHCN",
+          "usage": "APS1-RDS:GP3-Storage",
+          "description": "$0.138 per GB-month of provisioned GP3 storage running PostgreSQL",
+          "unit": "GB-Mo",
+          "usd": "0.1380000000"
+        },
+        {
+          "sku": "BQ5T85JXP99J9D2J",
+          "usage": "APS1-InstanceUsage:db.t4g.micro",
+          "description": "$ 0.025 per RDS db.t4g.micro Single-AZ instance hour (or partial hour) running PostgreSQL",
+          "unit": "Hrs",
+          "usd": "0.0250000000"
+        }
+      ]
+    },
+    {
+      "service": "AmazonVPC",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonVPC/current/ap-southeast-1/index.json",
+      "publication": "2026-10-16T22:43:21Z",
+      "rates": [
+        {
+          "sku": "C8D8VMQRDHMB9KRU",
+          "usage": "APS1-PublicIPv4:InUseAddress",
+          "description": "$0.005 per In-use public IPv4 address per hour",
+          "unit": "Hrs",
+          "usd": "0.0050000000"
+        }
+      ]
+    },
+    {
+      "service": "AmazonECS",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/current/ap-southeast-1/index.json",
+      "publication": "2026-10-19T22:43:17Z",
+      "rates": [
+        {
+          "sku": "QS3CZ6GMHQ9NKE65",
+          "usage": "APS1-Fargate-GB-Hours",
+          "description": "AWS Fargate - Memory - Asia Pacific (Singapore)",
+          "unit": "hours",
+          "usd": "0.0055300000"
+        },
+        {
+          "sku": "YQWFZ9WNR4X9DUPX",
+          "usage": "APS1-Fargate-vCPU-Hours:perCPU",
+          "description": "AWS Fargate - vCPU - Asia Pacific (Singapore)",
+          "unit": "hours",
+          "usd": "0.0505600000"
+        }
+      ]
+    },
+    {
+      "service": "AmazonS3",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-southeast-1/index.json",
+      "publication": "2026-10-15T17:35:40Z",
+      "rates": [
+        {
+          "sku": "M6MTARCQFUQBQ2V3",
+          "usage": "APS1-TimedStorage-ByteHrs",
+          "description": "$0.025 per GB - first 50 TB / month of storage used",
+          "unit": "GB-Mo",
+          "usd": "0.0250000000",
+          "beginRange": "0",
+          "endRange": "51200"
+        }
+      ]
+    },
+    {
+      "service": "AmazonApiGateway",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonApiGateway/current/ap-southeast-1/index.json",
+      "publication": "2026-10-13T00:30:44Z",
+      "rates": [
+        {
+          "sku": "HTX6VZU3YCMMNRM5",
+          "usage": "APS1-ApiGatewayHttpRequest",
+          "usd": "0.0000012500",
+          "unit": "Requests"
+        }
+      ]
+    },
+    {
+      "service": "NAT",
+      "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/natgateway.json",
+      "publication": "2026-10-15T19:13:16Z",
+      "rates": {
+        "rppgazyNQmDj3OFozY5oD9FqprGP-0ZMaUVUheBF4Gg": {
+          "rateCode": "E9U985ZGMWKXKT47.JRTCKXETXF.6YS6EN2CT7",
+          "price": "0.0590000000",
+          "RegionlessRateCode": "rppgazyNQmDj3OFozY5oD9FqprGP-0ZMaUVUheBF4Gg"
+        },
+        "iqjApSEPEtLs5ZMoe8h2BUQ3Nq2JPdQ6S6kgTyMPLO0": {
+          "rateCode": "98TA3WPUP3A4AH4Y.JRTCKXETXF.6YS6EN2CT7",
+          "price": "0.0590000000",
+          "RegionlessRateCode": "iqjApSEPEtLs5ZMoe8h2BUQ3Nq2JPdQ6S6kgTyMPLO0"
+        },
+        "yl8H9iVT1u9HhTJORoUA1t4vWdL_N7bGgcdBDCSbBTI": {
+          "rateCode": "N42EURN6D2VC8T88.JRTCKXETXF.6YS6EN2CT7",
+          "price": "0.0590000000",
+          "RegionlessRateCode": "yl8H9iVT1u9HhTJORoUA1t4vWdL_N7bGgcdBDCSbBTI"
+        },
+        "g03zZA9QDqyDCHNtHqaCJlNdgpbSIHIuGsuW2ty2QrY": {
+          "rateCode": "MMVD45R4VV7YU8QM.JRTCKXETXF.6YS6EN2CT7",
+          "price": "0.0590000000",
+          "RegionlessRateCode": "g03zZA9QDqyDCHNtHqaCJlNdgpbSIHIuGsuW2ty2QrY"
+        },
+        "Charge for per GB data processed by NatGateways": {
+          "rateCode": "E9U985ZGMWKXKT47.JRTCKXETXF.6YS6EN2CT7",
+          "price": "0.0590000000",
+          "RegionlessRateCode": "rppgazyNQmDj3OFozY5oD9FqprGP-0ZMaUVUheBF4Gg"
+        },
+        "Hourly charge for NAT Gateways": {
+          "rateCode": "98TA3WPUP3A4AH4Y.JRTCKXETXF.6YS6EN2CT7",
+          "price": "0.0590000000",
+          "RegionlessRateCode": "iqjApSEPEtLs5ZMoe8h2BUQ3Nq2JPdQ6S6kgTyMPLO0"
+        }
+      }
+    }
+  ]
+}

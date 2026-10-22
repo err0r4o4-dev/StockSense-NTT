@@ -1,5 +1,7 @@
 # AWS CDK preparation
 
+An explicitly selected small staging profile is now prepared separately from the legacy stack described below. See [staging runbook](staging.md), [itemized cost estimate](staging-costs-2026-10-23.md) and `infra/aws/parameters.staging*.example.json`. Select it with `-c deployment=staging`; this adds NAT, private Fargate hosting and a separate bootstrap task definition. Preparation is not deployment, and real artifacts/account/identity acceptance remain required.
+
 `infra/aws` synthesizes only; it contains no deploy, upload, or bootstrap automation. Run `npm run synth --workspace @stocksense/infra` after dependency installation to inspect the generated CloudFormation locally.
 
 The stack creates a private, encrypted frontend bucket behind CloudFront Origin Access Control; references an existing Cognito user pool, public PKCE app client, and managed-login domain; an HTTP API with a Cognito JWT authorizer; an isolated-subnet VPC with no NAT; private PostgreSQL 16; encrypted SQS forecast and dead-letter queues; a daily EventBridge Scheduler enqueue; and Secrets Manager and SQS interface endpoints for Lambda traffic that cannot use NAT.

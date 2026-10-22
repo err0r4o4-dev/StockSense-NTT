@@ -23,10 +23,18 @@ RUN CGO_ENABLED=0 go build -trimpath -o /out/api ./cmd/api && \
     CGO_ENABLED=0 go build -trimpath -o /out/migrate ./cmd/migrate && \
     CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o /out/bootstrap ./cmd/lambda
 
+# AWS RDS roots are separate from the system web PKI. Pin the public bundle
+# retrieved from the official truststore; refresh this hash deliberately on rotation.
+FROM alpine:3.22 AS rds-trust
+RUN apk add --no-cache ca-certificates wget && \
+    wget -q https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem -O /rds-ca-bundle.pem && \
+    echo 'ae9bd78cdc39b1a9153719ef8aead38d1bd50b0de2c82b3483a134c1e7ce2769  /rds-ca-bundle.pem' | sha256sum -c -
+
 FROM alpine:3.22 AS lambda-artifact
 RUN apk add --no-cache zip
 COPY --from=go-build /out/bootstrap /bootstrap
-RUN zip -j /out/bootstrap.zip /bootstrap
+COPY --from=rds-trust /rds-ca-bundle.pem /rds-ca-bundle.pem
+RUN zip -j /out/bootstrap.zip /bootstrap /rds-ca-bundle.pem
 
 FROM alpine:3.22 AS runtime
 RUN apk add --no-cache ca-certificates && addgroup -S stocksense && adduser -S stocksense -G stocksense
@@ -42,3 +50,16 @@ ENV STOCKSENSE_DOCS_DIR=/app/docs \
 USER stocksense
 EXPOSE 8080
 CMD ["./api"]
+
+# Build this target for the separate, operator-run staging bootstrap task.
+FROM runtime AS staging-migration
+USER root
+RUN apk add --no-cache postgresql16-client
+COPY --from=rds-trust /rds-ca-bundle.pem /app/rds-ca-bundle.pem
+COPY infra/local/runtime-role.sql /app/runtime-role.sql
+USER stocksense
+ENTRYPOINT ["/bin/sh", "-ec"]
+CMD ["./migrate && psql -X --quiet --set ON_ERROR_STOP=1 --file /app/runtime-role.sql \"$DATABASE_URL\""]
+
+# Preserve the existing API image as the default build target.
+FROM runtime AS final

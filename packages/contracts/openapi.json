@@ -299,6 +299,11 @@
         "$ref": "#/components/x-mutation/CreateForecast"
       }
     },
+    "/api/v1/forecast-explanations": {
+      "post": {
+        "$ref": "#/components/x-mutation/CreateForecastExplanation"
+      }
+    },
     "/api/v1/risks": {
       "get": {
         "$ref": "#/components/x-get/Risks"

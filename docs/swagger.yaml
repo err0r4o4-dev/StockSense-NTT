@@ -250,6 +250,9 @@ paths:
       $ref: '#/components/x-list/Forecasts'
     post:
       $ref: '#/components/x-mutation/CreateForecast'
+  /api/v1/forecast-explanations:
+    post:
+      $ref: '#/components/x-mutation/CreateForecastExplanation'
   /api/v1/risks:
     get:
       $ref: '#/components/x-get/Risks'
@@ -2233,6 +2236,71 @@ components:
           type: string
         created_at:
           $ref: '#/components/schemas/Timestamp'
+    ForecastExplanation:
+      type: object
+      additionalProperties: false
+      required:
+        - forecast_id
+        - explanation
+        - facts
+      properties:
+        forecast_id:
+          $ref: '#/components/schemas/UUID'
+        facts:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+            minimum: 0
+        explanation:
+          type: object
+          additionalProperties: false
+          required:
+            - fact_ids
+            - caveat_codes
+            - provider
+            - model_id
+            - prompt_version
+            - input_sha256
+            - latency_ms
+            - input_tokens
+            - output_tokens
+            - estimated_cost_usd
+            - generated_at
+          properties:
+            fact_ids:
+              type: array
+              minItems: 1
+              items:
+                type: string
+            caveat_codes:
+              type: array
+              items:
+                type: string
+            provider:
+              type: string
+              enum:
+                - bedrock
+            model_id:
+              type: string
+            prompt_version:
+              type: string
+            input_sha256:
+              type: string
+              pattern: ^[a-f0-9]{64}$
+            latency_ms:
+              type: integer
+              minimum: 0
+            input_tokens:
+              type: integer
+              minimum: 0
+            output_tokens:
+              type: integer
+              minimum: 0
+            estimated_cost_usd:
+              type: string
+            generated_at:
+              $ref: '#/components/schemas/Timestamp'
     CatalogLifecycleInput:
       type: object
       additionalProperties: false
@@ -4003,6 +4071,32 @@ components:
         '409':
           $ref: '#/components/responses/Error'
         '422':
+          $ref: '#/components/responses/Error'
+    CreateForecastExplanation:
+      operationId: createForecastExplanation
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/ForecastInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForecastExplanation'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '502':
+          $ref: '#/components/responses/Error'
+        '503':
           $ref: '#/components/responses/Error'
     CreateSimulation:
       operationId: createSimulation

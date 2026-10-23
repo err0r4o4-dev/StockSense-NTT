@@ -92,6 +92,7 @@ function materializeOperations(document) {
     CreateSnapshot: mutation("createInventorySnapshot", "SnapshotInput", "StockCount"),
     ImportSales: mutation("importSales", "SalesImportInput", "SalesImportResult"),
     CreateForecast: mutation("createForecast", "ForecastInput", "ForecastRun"),
+    CreateForecastExplanation: mutation("createForecastExplanation", "ForecastInput", "ForecastExplanation"),
     CreateSimulation: mutation("createSimulation", "SimulationInput", "Simulation"),
     CreatePurchaseOrder: mutation("createPurchaseOrder", "PurchaseOrderInput", "PurchaseOrder"),
     EditPurchaseOrder: mutation("editPurchaseOrder", "PurchaseOrderEditInput", "PurchaseOrder", true),
@@ -112,6 +113,24 @@ function materializeOperations(document) {
     TransferDispatch: mutation("dispatchTransfer", "EmptyInput", "Transfer", true),
     ReceiveTransfer: mutation("receiveTransfer", "ReceiptInput", "Transfer", true)
   };
+  components.schemas.ForecastExplanation = {
+    type: "object", additionalProperties: false,
+    required: ["forecast_id", "explanation", "facts"],
+    properties: {
+      forecast_id: { $ref: "#/components/schemas/UUID" },
+      facts: { type: "object", additionalProperties: { type: "integer", format: "int64", minimum: 0 } },
+      explanation: {
+        type: "object", additionalProperties: false,
+        required: ["fact_ids", "caveat_codes", "provider", "model_id", "prompt_version", "input_sha256", "latency_ms", "input_tokens", "output_tokens", "estimated_cost_usd", "generated_at"],
+        properties: {
+          fact_ids: { type: "array", minItems: 1, items: { type: "string" } },
+          caveat_codes: { type: "array", items: { type: "string" } }, provider: { type: "string", enum: ["bedrock"] }, model_id: { type: "string" }, prompt_version: { type: "string" }, input_sha256: { type: "string", pattern: "^[a-f0-9]{64}$" }, latency_ms: { type: "integer", minimum: 0 }, input_tokens: { type: "integer", minimum: 0 }, output_tokens: { type: "integer", minimum: 0 }, estimated_cost_usd: { type: "string" }, generated_at: { $ref: "#/components/schemas/Timestamp" }
+        }
+      }
+    }
+  };
+  components["x-mutation"].CreateForecastExplanation.responses[502] = { $ref: "#/components/responses/Error" };
+  components["x-mutation"].CreateForecastExplanation.responses[503] = { $ref: "#/components/responses/Error" };
   components.schemas.CatalogLifecycleInput = {
     type: "object",
     additionalProperties: false,

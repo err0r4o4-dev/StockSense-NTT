@@ -56,6 +56,7 @@ export function Intelligence() {
   const forecasts = useQuery({ queryKey: ["forecasts", organizationId], enabled: Boolean(organizationId), queryFn: () => list<Item>("/forecasts", organizationId) });
   const risks = useQuery({ queryKey: ["risks", organizationId, filters], enabled: Boolean(organizationId) && Boolean(filters), queryFn: () => list<Item>(`/risks${filters}`, organizationId) });
   const recommendations = useQuery({ queryKey: ["recommendations", organizationId, filters], enabled: Boolean(organizationId) && Boolean(filters), queryFn: () => list<Item>(`/recommendations${filters}`, organizationId) });
+  const explanation = useMutation({ mutationFn: () => apiRequest<Item>("/forecast-explanations", { method: "POST", body: filter, organizationId }) });
   const optionalReference = z.preprocess((value) => value === "" ? undefined : value, uuid.optional());
   const optionalQuantity = z.preprocess((value) => value === "" ? undefined : value, nonnegativeIntegerText(1_000_000_000_000).optional());
   const optionalArrival = z.preprocess((value) => value === "" ? undefined : value, nonnegativeIntegerText(89).optional());
@@ -87,9 +88,12 @@ export function Intelligence() {
       <ReferenceSelect resource="branches" label={tr("Branch")} name="branch_id" register={filterForm.register} />
       <ReferenceSelect resource="products" label={tr("Product")} name="product_id" register={filterForm.register} />
       <button className="button"><Text value="Load intelligence" /></button>
+      <button className="button button-secondary" type="button" disabled={!filters || explanation.isPending} onClick={() => explanation.mutate()}>{explanation.isPending ? tr("Requesting explanation…") : tr("Explain current forecast")}</button>
     </form>
     <section className="panel"><h2><Text value="Forecasts" /></h2><DataState query={forecasts} empty={tr("No forecast available")}>{(items) => <ForecastRows items={items} />}</DataState></section>
     <section className="panel"><h2><Text value="Risks" /></h2>{filters ? <DataState query={risks} empty={tr("No risks detected")}>{(items) => <RiskRows items={items} />}</DataState> : <p><Text value="Select a branch and product to query current risks." /></p>}</section>
     <section className="panel"><h2><Text value="Recommendations" /></h2>{filters ? <DataState query={recommendations} empty={tr("No recommendations available")}>{(items) => <RecommendationRows items={items} />}</DataState> : <p><Text value="Select a branch and product to compare evaluated alternatives." /></p>}</section>
+    {explanation.data && <section className="panel"><h2><Text value="AI explanation" /></h2><p><Text value="This explanation selects already-computed facts; it does not set quantities or approve actions." /></p><pre className="code-block">{JSON.stringify(explanation.data, null, 2)}</pre></section>}
+    {explanation.isError && <p className="form-error" role="alert"><ErrorText error={explanation.error as Error} /></p>}
   </Page>;
 }

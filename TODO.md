@@ -6,6 +6,13 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 
 ## Open delivery work
 
+### Dual-track local runtime and real AI integration
+- [x] Recheck isolated local runtime, real Cognito configuration and read-only AWS quota/Application/Bedrock readiness; preserve shared services and record current evidence. Evidence: `docs/deployment/dual-track-real-ai-2026-10-23.md`; read-only AWS checks on 2026-10-23.
+- [x] Add an opt-in Bedrock explanation adapter over computed inputs, strict structured validation, bounded SDK calls, provenance/cost accounting and an explicit paid-inference gate; keep numerical planning and stock mutations in Go. Evidence: worker 79/79 full tests, explanation 23/23 tests, Go compile, generated contracts.
+- [/] Verify available worker, Go/race/PostgreSQL/RLS, web/contracts and browser workflows in an owned isolated runtime; distinguish test identity-provider evidence from real Cognito acceptance. Current source compile and worker/web checks pass; current-source full DB/browser run remains unverified.
+- [x] Update dual-track architecture/local procedure, cloud recovery, acceptance matrix and remaining approval gates from actual results. Evidence: `docs/deployment/dual-track-real-ai-2026-10-23.md`, `docs/ai/worker.md`.
+- [?] Complete real Cognito signed-session browser acceptance and approved paid Bedrock inference; requires a designated test identity/browser login and explicit inference cost approval. No cloud mutation is authorized by this task.
+
 ### AWS small staging preparation
 - [x] Prepare a separate opt-in CDK staging foundation/application profile with NAT egress, restricted private PostgreSQL and authenticated private Fargate worker; preserve the legacy stack and user-owned configuration. Evidence: `docs/deployment/staging.md`, `docs/superpowers/specs/2026-10-23-aws-staging-design.md`.
 - [x] Verify infra RED/GREEN tests, full infra suite, TypeScript build, both strict synth profiles, dependency/parameter/secret-output/legacy-boundary checks and independent review. Evidence: `infra/aws/test/staging-stack.test.ts`, 26/26 tests, strict staging+legacy synth, reviewer found no actionable Critical/Important findings.

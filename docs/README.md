@@ -93,3 +93,4 @@ Real-browser E2E additionally needs the explicitly opt-in `TestBrowserFixture` i
 - Implemented and missing UI: `docs/ux/screen-registry.md`.
 - Local verification evidence and unresolved release gates: `docs/deployment/verification-2026-10-20.md`.
 - AWS preparation and deployment blockers: `docs/deployment/aws.md`.
+- Dual-track local/AWS status and real AI integration boundary: `docs/deployment/dual-track-real-ai-2026-10-23.md`.

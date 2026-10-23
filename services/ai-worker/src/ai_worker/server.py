@@ -9,11 +9,12 @@ from typing import Type
 
 from ai_worker.forecasting import forecast
 from ai_worker.schema import ForecastRequest, MAX_REQUEST_BYTES
+from ai_worker.explanations import ExplanationRequest, ExplanationUnavailable, build_explainer
 
 MAX_BODY_BYTES = MAX_REQUEST_BYTES
 
 
-def _handler(worker_token: str) -> Type[BaseHTTPRequestHandler]:
+def _handler(worker_token: str, explainer=None) -> Type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         def _send_json(self, status: HTTPStatus, payload: dict) -> None:
             body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
@@ -30,7 +31,7 @@ def _handler(worker_token: str) -> Type[BaseHTTPRequestHandler]:
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "not_found"})
 
         def do_POST(self) -> None:  # noqa: N802
-            if self.path != "/forecast":
+            if self.path not in ("/forecast", "/explain"):
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "not_found"})
                 return
             expected = f"Bearer {worker_token}"
@@ -49,15 +50,27 @@ def _handler(worker_token: str) -> Type[BaseHTTPRequestHandler]:
             raw_body = self.rfile.read(content_length)
             try:
                 payload = json.loads(raw_body)
-                request = ForecastRequest.model_validate(payload)
+                request = (ExplanationRequest if self.path == "/explain" else ForecastRequest).model_validate(payload)
             except (ValueError, RecursionError):
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid_request"})
                 return
             try:
+                if self.path == "/explain":
+                    if explainer is None:
+                        self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "provider_disabled"})
+                        return
+                    self._send_json(HTTPStatus.OK, explainer.explain(request))
+                    return
                 response = forecast(request)
                 response_body = response.model_dump(mode="json")
+            except ExplanationUnavailable as error:
+                self._send_json(HTTPStatus.TOO_MANY_REQUESTS, {"error": error.code})
+                return
             except Exception:
-                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "internal_error"})
+                if self.path == "/explain":
+                    self._send_json(HTTPStatus.BAD_GATEWAY, {"error": "provider_failed"})
+                else:
+                    self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "internal_error"})
                 return
             self._send_json(HTTPStatus.OK, response_body)
 
@@ -68,7 +81,7 @@ def _handler(worker_token: str) -> Type[BaseHTTPRequestHandler]:
 
 
 def create_server(address: tuple[str, int] = ("0.0.0.0", 8090)) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer(address, _handler(os.environ.get("AI_WORKER_TOKEN", "")))
+    return ThreadingHTTPServer(address, _handler(os.environ.get("AI_WORKER_TOKEN", ""), build_explainer()))
 
 
 def main() -> None:

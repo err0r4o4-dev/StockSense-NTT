@@ -98,7 +98,10 @@ export class StagingFoundationStack extends cdk.Stack {
     });
     // Reserve the API origin now so the generated CloudFront URL can be registered
     // in Cognito before the application is deployed. No foundation auth routes.
-    this.api = new apigateway.CfnApi(this, 'HttpApi', { protocolType: 'HTTP' });
+    this.api = new apigateway.CfnApi(this, 'HttpApi', {
+      name: 'stocksense-staging-http-api',
+      protocolType: 'HTTP',
+    });
     const oac = new cloudfront.CfnOriginAccessControl(this, 'FrontendOac', {
       originAccessControlConfig: { name: `${this.stackName}-frontend`, originAccessControlOriginType: 's3', signingBehavior: 'always', signingProtocol: 'sigv4' },
     });

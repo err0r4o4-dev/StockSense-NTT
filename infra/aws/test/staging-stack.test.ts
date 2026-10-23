@@ -47,6 +47,13 @@ describe('small staging deployment', () => {
     }
   });
 
+  it('gives the foundation HTTP API a valid stable API Gateway name', () => {
+    base.hasResourceProperties('AWS::ApiGatewayV2::Api', {
+      Name: 'stocksense-staging-http-api',
+      ProtocolType: 'HTTP',
+    });
+  });
+
   it('keeps API and auth paths uncached without rewriting their errors into the SPA', () => {
     base.hasResourceProperties('AWS::CloudFront::Distribution', { DistributionConfig: Match.objectLike({
       CacheBehaviors: Match.arrayWith(['/api/*', '/auth/*'].map((PathPattern) => Match.objectLike({

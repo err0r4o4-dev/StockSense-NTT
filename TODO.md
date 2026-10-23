@@ -1,6 +1,6 @@
 # StockSense delivery roadmap
 
-Scope: supplied StockSense specification (2026-10-19). **Production NOT READY; no deployment performed.** Preserve the user-owned absent root readme.md and all existing evidence.
+Scope: supplied StockSense specification (2026-10-19). **Production NOT READY; staging Foundation deployed, Application not deployed.** Preserve the user-owned absent root readme.md and all existing evidence.
 
 Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?] blocked with a stated resume condition. Phase statuses are unchanged; historical local verification does not satisfy newer runtime gates. Before COMPLETED_LOCAL, every phase requires working critical actions, tests, relevant PostgreSQL integration, UI states, contracts and documentation.
 
@@ -11,7 +11,9 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 - [x] Verify infra RED/GREEN tests, full infra suite, TypeScript build, both strict synth profiles, dependency/parameter/secret-output/legacy-boundary checks and independent review. Evidence: `infra/aws/test/staging-stack.test.ts`, 26/26 tests, strict staging+legacy synth, reviewer found no actionable Critical/Important findings.
 - [x] Record sourced Singapore cost assumptions and operator runbook with separate owner/runtime bootstrap, TLS, artifact and real Cognito acceptance gates. Evidence: `docs/deployment/staging-costs-2026-10-23.md`, `docs/deployment/staging-price-snapshot-2026-10-23.json`.
 - [x] Add the local staging setup wizard, non-secret private config, cost/resource preview, Cognito/AWS input validation and official value-source guide. Evidence: `scripts/setup-staging.mjs`, `scripts/test_setup_staging.mjs`, `docs/deployment/staging-setup.md`; 8/8 focused tests passed.
-- [?] Deploy or publish staging only after account/region, itemized cost approval, real artifacts/secrets and designated identities are supplied; no AWS resources created by preparation.
+- [x] Fix the first Foundation deployment failure by giving the HTTP API an explicit valid name; add a regression and verify 27/27 infra tests, build and strict staging synth.
+- [x] Deploy the corrected Foundation after cleaning the failed rollback stack; CloudFormation is `CREATE_COMPLETE`, RDS is `available`, NAT is `available`, CloudFront is `Deployed`, and outputs are recorded in ignored `.local/staging/foundation-outputs.json`.
+- [?] Complete Bootstrap → migration verification → Application → frontend upload → smoke tests; requires separate owner/runtime URL secrets, reviewed Lambda/worker/migration artifacts, Cognito callback registration and verified restricted-role checks.
 
 ### Local API restricted-role startup recovery
 - [x] Diagnose the reported startup guard failure: root `.env` uses the same owner URL for runtime and migrations, with no separate runtime password; offline `environment.py check --target compose` rejects it. Document volume-preserving role provisioning and API recreation in `docs/deployment/environment.md`.
@@ -312,7 +314,7 @@ Use isolated disposable database fixtures and explicit STOCKSENSE_TEST_DATABASE_
 | 13 | POS connector and SaaS hardening | IN_PROGRESS | FORCE RLS, branch/RBAC and scope-bound idempotency verified; signed connector/outbox delivery pending |
 | 14 | AWS IaC and operations | IN_PROGRESS | CDK assertions/build/synth pass; no deployed worker, network/Cognito operations unverified |
 | 15 | Security, integration, reliability/E2E | IN_PROGRESS | Real BFF/API/PostgreSQL/worker browser flow, local security regressions and Windows/PostgreSQL race suite pass; production recovery/load and external gates pending |
-| 16 | Readiness and release review | IN_PROGRESS | Evidence/gap register maintained; not production ready and no deployment performed |
+| 16 | Readiness and release review | IN_PROGRESS | Evidence/gap register maintained; not production ready; only the staging Foundation is deployed |
 
 ## Verified local scope
 

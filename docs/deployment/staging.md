@@ -1,6 +1,8 @@
 # Small AWS staging runbook
 
-Source preparation only. No AWS resources, uploads, image builds, bootstrap tasks, identity changes or billing subscriptions were performed. User approved the architecture and source preparation; deployment needs the selected account/region and cost confirmation. See the [setup wizard and value sources](staging-setup.md), [cost estimate](staging-costs-2026-10-23.md) and [design](../superpowers/specs/2026-10-23-aws-staging-design.md).
+The Foundation stack was deployed to account `163362228763`, region `ap-southeast-1`, on 2026-10-23 after the API name fix. RDS is private and `available`, NAT is `available`, and CloudFront is `Deployed`. Bootstrap, migration, application, Lambda, worker, frontend upload and smoke tests are still pending. Outputs are recorded locally in ignored `.local/staging/foundation-outputs.json`; no secret values are stored there. See the [setup wizard and value sources](staging-setup.md), [cost estimate](staging-costs-2026-10-23.md) and [design](../superpowers/specs/2026-10-23-aws-staging-design.md).
+
+Foundation deployment creates billable resources. The empty HTTP API is only an origin placeholder; it has no application routes or Lambda integration until the Application stack is deployed.
 
 ## Flow and sizing
 

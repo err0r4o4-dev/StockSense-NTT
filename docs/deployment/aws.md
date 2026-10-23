@@ -1,8 +1,8 @@
 # AWS CDK preparation
 
-An explicitly selected small staging profile is now prepared separately from the legacy stack described below. See [staging runbook](staging.md), [setup wizard and value sources](staging-setup.md), [itemized cost estimate](staging-costs-2026-10-23.md) and `infra/aws/parameters.staging*.example.json`. Select it with `-c deployment=staging`; this adds NAT, private Fargate hosting and a separate bootstrap task definition. Preparation is not deployment, and real artifacts/account/identity acceptance remain required.
+An explicitly selected small staging profile is now deployed separately from the legacy stack described below. The Foundation stack is `CREATE_COMPLETE` in account `163362228763`, region `ap-southeast-1`; Bootstrap and Application remain gated on owner/runtime secrets, reviewed artifacts, migration verification and Cognito callback registration. See [staging runbook](staging.md), [setup wizard and value sources](staging-setup.md), [itemized cost estimate](staging-costs-2026-10-23.md) and `infra/aws/parameters.staging*.example.json`.
 
-`infra/aws` synthesizes only; it contains no deploy, upload, or bootstrap automation. Run `npm run synth --workspace @stocksense/infra` after dependency installation to inspect the generated CloudFormation locally.
+`infra/aws` contains the CDK definitions and does not upload artifacts or run migrations automatically. Run `npm run synth --workspace @stocksense/infra` to inspect generated CloudFormation locally; deploy only the explicitly selected staging stack after its gates.
 
 The stack creates a private, encrypted frontend bucket behind CloudFront Origin Access Control; references an existing Cognito user pool, public PKCE app client, and managed-login domain; an HTTP API with a Cognito JWT authorizer; an isolated-subnet VPC with no NAT; private PostgreSQL 16; encrypted SQS forecast and dead-letter queues; a daily EventBridge Scheduler enqueue; and Secrets Manager and SQS interface endpoints for Lambda traffic that cannot use NAT.
 

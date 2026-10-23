@@ -124,6 +124,23 @@ describe('small staging deployment', () => {
     expect(JSON.stringify(api)).not.toContain('MigrationDatabaseUrlSecretArn');
   });
 
+  for (const [name, template, parameter] of [
+    ['migration', initialization, 'MigrationImageDigest'],
+    ['worker', application, 'WorkerImageDigest'],
+  ] as const) {
+    it(`uses an ECR digest reference and scoped pull permissions for the ${name}`, () => {
+      const task = Object.values(template.findResources('AWS::ECS::TaskDefinition'))[0] as any;
+      const image = task.Properties.ContainerDefinitions[0].Image;
+      expect(image['Fn::Join'][1]).toEqual(expect.arrayContaining(['@', { Ref: parameter }]));
+      template.hasResourceProperties('AWS::IAM::Policy', {
+        PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({
+          Effect: 'Allow', Action: Match.arrayWith(['ecr:GetDownloadUrlForLayer', 'ecr:BatchGetImage']),
+          Resource: Match.not('*'),
+        })]) },
+      });
+    });
+  }
+
   it('creates bounded logs and actionable alarms without unsolicited subscriptions', () => {
     application.hasResourceProperties('AWS::Logs::LogGroup', { RetentionInDays: 14 });
     application.resourceCountIs('AWS::CloudWatch::Alarm', 3);

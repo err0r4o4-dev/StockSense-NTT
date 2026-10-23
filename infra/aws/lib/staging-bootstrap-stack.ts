@@ -25,7 +25,9 @@ export class StagingBootstrapStack extends cdk.Stack {
       runtimePlatform: { cpuArchitecture: ecs.CpuArchitecture.X86_64, operatingSystemFamily: ecs.OperatingSystemFamily.LINUX },
     });
     task.addContainer('migrate', {
-      containerName: 'migrate', image: ecs.ContainerImage.fromEcrRepository(foundation.migrationRepository, digest.valueAsString),
+      // A CfnParameter is unresolved during synth; fromEcrRepository treats it
+      // as a tag. Specify the digest separator explicitly and retain pull IAM.
+      containerName: 'migrate', image: ecs.ContainerImage.fromRegistry(`${foundation.migrationRepository.repositoryUri}@${digest.valueAsString}`),
       secrets: {
         DATABASE_URL: ecs.Secret.fromSecretsManager(secretsmanager.Secret.fromSecretCompleteArn(this, 'OwnerUrl', ownerArn.valueAsString)),
         POSTGRES_RUNTIME_PASSWORD: ecs.Secret.fromSecretsManager(foundation.runtimePassword),
@@ -34,6 +36,7 @@ export class StagingBootstrapStack extends cdk.Stack {
         retention: logs.RetentionDays.TWO_WEEKS, removalPolicy: cdk.RemovalPolicy.RETAIN,
       }) }),
     });
+    foundation.migrationRepository.grantPull(task.obtainExecutionRole());
     for (const [name, value] of Object.entries({
       ClusterName: foundation.cluster.clusterName, MigrationTaskDefinitionArn: task.taskDefinitionArn,
       MigrationSecurityGroupId: foundation.migrationSecurityGroup.securityGroupId,

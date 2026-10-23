@@ -30,11 +30,14 @@ RUN apk add --no-cache ca-certificates wget && \
     wget -q https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem -O /rds-ca-bundle.pem && \
     echo '90a6f1a7978a1b1b096dca6c57511ca48d3b8cf052f8e704baf358f34ea2f21b  /rds-ca-bundle.pem' | sha256sum -c -
 
-FROM alpine:3.22 AS lambda-artifact
+FROM alpine:3.22 AS lambda-zip
 RUN apk add --no-cache zip
 COPY --from=go-build /out/bootstrap /bootstrap
 COPY --from=rds-trust /rds-ca-bundle.pem /rds-ca-bundle.pem
-RUN zip -j /out/bootstrap.zip /bootstrap /rds-ca-bundle.pem
+RUN mkdir -p /out && zip -j /out/bootstrap.zip /bootstrap /rds-ca-bundle.pem
+
+FROM scratch AS lambda-artifact
+COPY --from=lambda-zip /out/bootstrap.zip /bootstrap.zip
 
 FROM alpine:3.22 AS runtime
 RUN apk add --no-cache ca-certificates && addgroup -S stocksense && adduser -S stocksense -G stocksense

@@ -18,9 +18,16 @@ BEGIN
  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'stocksense_runtime') THEN
   CREATE ROLE stocksense_runtime NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS LOGIN;
  END IF;
+ -- RDS owners are not PostgreSQL superusers. They cannot ALTER even the
+ -- negative SUPERUSER/REPLICATION/BYPASSRLS flags; reject unsafe existing
+ -- roles instead of attempting to silently repair them.
+ IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'stocksense_runtime'
+            AND (rolsuper OR rolreplication OR rolbypassrls)) THEN
+  RAISE EXCEPTION 'unsafe existing stocksense_runtime role; privileged operator remediation required';
+ END IF;
 END $$;
 
-ALTER ROLE stocksense_runtime NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS LOGIN PASSWORD :'runtime_password';
+ALTER ROLE stocksense_runtime NOINHERIT NOCREATEDB NOCREATEROLE LOGIN PASSWORD :'runtime_password';
 GRANT USAGE ON SCHEMA public TO stocksense_runtime;
 
 -- Bootstrap identity tables intentionally remain outside forced tenant RLS.

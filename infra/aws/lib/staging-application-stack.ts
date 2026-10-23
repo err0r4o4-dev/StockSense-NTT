@@ -42,7 +42,8 @@ export class StagingApplicationStack extends cdk.Stack {
       runtimePlatform: { cpuArchitecture: ecs.CpuArchitecture.X86_64, operatingSystemFamily: ecs.OperatingSystemFamily.LINUX },
     });
     workerTask.addContainer('forecast', {
-      containerName: 'forecast', image: ecs.ContainerImage.fromEcrRepository(foundation.workerRepository, workerDigest),
+      // Digest parameters are unresolved during synth, so preserve @ explicitly.
+      containerName: 'forecast', image: ecs.ContainerImage.fromRegistry(`${foundation.workerRepository.repositoryUri}@${workerDigest}`),
       environment: { HOST: '0.0.0.0', PORT: '8090' },
       secrets: { AI_WORKER_TOKEN: ecs.Secret.fromSecretsManager(foundation.workerToken) },
       portMappings: [{ containerPort: 8090 }],
@@ -52,6 +53,7 @@ export class StagingApplicationStack extends cdk.Stack {
         interval: cdk.Duration.seconds(30), timeout: cdk.Duration.seconds(5), retries: 3, startPeriod: cdk.Duration.seconds(60),
       },
     });
+    foundation.workerRepository.grantPull(workerTask.obtainExecutionRole());
     const worker = new ecs.FargateService(this, 'WorkerService', {
       cluster, taskDefinition: workerTask, desiredCount: 1, assignPublicIp: false,
       securityGroups: [foundation.workerSecurityGroup], vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS },

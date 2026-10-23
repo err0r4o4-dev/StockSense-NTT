@@ -1,6 +1,6 @@
 # StockSense staging cost estimate — 2026-10-23
 
-Budget estimate, not an AWS invoice or spending cap. No billable resources were created. **Singapore `ap-southeast-1` is an assumption pending account/region selection.** Prices are USD On-Demand,730 hours/month, one DB/worker/NAT, no committed discounts/credits and no assumed free-tier eligibility. Rates were read from AWS's public price feeds/pages, not from a signed-in billing account. [Machine-readable unit-rate snapshot](staging-price-snapshot-2026-10-23.json).
+Budget estimate, not an AWS invoice or spending cap. **Foundation and Bootstrap now exist in Singapore `ap-southeast-1` and incur charges; Application/worker are not deployed.** The complete intended staging baseline below still includes the future worker and alarms. With worker/alarms not created, the current monthly-equivalent core estimate is about $71 before usage, logs, taxes and other account resources; this is not actual spend. Prices are USD On-Demand,730 hours/month, one DB/worker/NAT, no committed discounts/credits and no assumed free-tier eligibility. Rates were read from AWS's public price feeds/pages, not from a signed-in billing account. [Machine-readable unit-rate snapshot](staging-price-snapshot-2026-10-23.json).
 
 ## Monthly baseline
 
@@ -56,6 +56,6 @@ For initial approval use monthly budget $150, agree alert thresholds such as $10
 
 - No custom domain/registration/public Route53 zone/ACM deployment, ALB, SQS, Scheduler, SageMaker, interface endpoints, RDS Proxy, enhanced ECR scanning or custom KMS key is in this source profile. The private Cloud Map zone is included.
 - Unbounded use, repeated image pulls/builds through NAT, extra snapshots/backups beyond included allowance, retained data/versions, RDS CPU-credit surplus, extra I/O/storage, DNS health checks, SMS/SES, custom logs/metrics/insights, optional security services and paid support are additional when used. The database is on a current PostgreSQL major; Extended Support was not budgeted.
-- Image builds/dependency downloads, CDK bootstrap staging buckets/roles and artifact publication have not been run or measured. Bootstrap storage/transfer and any approved remote CI charges require account-specific review.
+- Local image builds, migration runs and artifact publication have now run. Their actual storage/transfer/request costs were not measured. Multiple reviewed candidate images remain retained in ECR; bootstrap storage/transfer and any approved remote CI charges require account-specific review.
 - One NAT across two application AZs can incur cross-AZ transfer and is a single egress failure point. Single-AZ RDS and one worker are not a production availability design.
 - Retained resources keep charging after an application stop/removal. Cleanup requires a separately reviewed backup/data-retention decision; do not assume stack deletion means a zero bill.

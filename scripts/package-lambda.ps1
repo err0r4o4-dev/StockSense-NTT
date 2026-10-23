@@ -20,6 +20,10 @@ docker buildx build `
     --file (Join-Path $repositoryRoot "services/api/Dockerfile") `
     $repositoryRoot
 
+if ($LASTEXITCODE -ne 0) {
+    throw "Lambda Docker build failed with exit code $LASTEXITCODE."
+}
+
 $artifact = Join-Path $destination "bootstrap.zip"
 if (-not (Test-Path -LiteralPath $artifact)) {
     throw "Lambda artifact was not produced: $artifact"

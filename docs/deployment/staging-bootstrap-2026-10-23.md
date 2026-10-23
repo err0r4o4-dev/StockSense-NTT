@@ -1,6 +1,6 @@
 # AWS staging bootstrap evidence — 2026-10-23
 
-Foundation and Bootstrap are deployed in account `163362228763`, `ap-southeast-1`. Application is not deployed: automatic approval review rejected that action because explicit trusted user authorization for billable persistent deployment was not established. No workaround was attempted after rejection. The frontend bucket has not received the web build. RDS, NAT, storage and secrets already incur charges; see the [cost estimate](staging-costs-2026-10-23.md).
+Foundation and Bootstrap are deployed in account `163362228763`, `ap-southeast-1`. This document records the bootstrap checkpoint. Since that checkpoint, the user explicitly authorized Application/frontend deployment accepting the worker's three HIGH findings. Application creation failed on Lambda account concurrency and reached `ROLLBACK_COMPLETE`; frontend publication and 18/18 static-delivery checks succeeded. See [Application attempt and recovery](staging-application-2026-10-23.md) for current state. RDS, NAT, storage and secrets incur charges; see the [cost estimate](staging-costs-2026-10-23.md).
 
 ## Verified AWS state
 
@@ -11,7 +11,7 @@ Foundation and Bootstrap are deployed in account `163362228763`, `ap-southeast-1
 - Both tasks used private application subnets and the migration security group, with public IP disabled. Secrets were injected by ECS, not passed in overrides.
 - Owner URL and runtime URL use separate Secrets Manager secrets. Runtime URL was created only after actual restricted login passed. Parameter files contain ARNs only; complete URLs/passwords are not written into repository configuration.
 - Existing public Cognito code-flow client in `us-east-1` now includes `https://d2j4h8wckxlww0.cloudfront.net/auth/callback` and logout URL `https://d2j4h8wckxlww0.cloudfront.net/`. The localhost callback and existing client settings/scopes were preserved. No user was created or password changed.
-- `StockSenseStagingApplication` does not exist; ECS `list-services` returned an empty list.
+- At this bootstrap checkpoint, `StockSenseStagingApplication` did not exist and ECS `list-services` returned an empty list. The later authorized deployment attempt and rollback are recorded separately above.
 
 ## Artifact records
 
@@ -44,4 +44,4 @@ Executed successfully:
 
 Local ignored records: `foundation-outputs.json`, `bootstrap-outputs.json`, `parameters.staging-bootstrap.private.json`, `parameters.staging-application.private.json`, `lambda-artifact-record.json`, `worker-scan.json`, `worker-dependencies.txt`, `application-diff.txt` and Cognito before/update/verified metadata, all under `.local/staging/`. Complete secret values are not in these records.
 
-Resume with explicit Application deployment authorization after reviewing the worker findings and choosing the release disposition. A designated Cognito test identity/manual login is still required; the existing pool user was not assumed to be a test account. Then deploy Application, upload frontend, and execute health/auth/tenant/branch/receipt/idempotency/forecast smoke tests. Read-only database configuration checks do not establish actual cross-tenant runtime denial, signed-session behavior, stock mutations, live worker behavior or production readiness. No synthetic data was inserted into staging, and no current-session browser or end-to-end Go acceptance was performed.
+Application deployment authorization and the staging disposition for the worker findings have since been supplied. Resume after resolving the Lambda account quota blocker documented in the Application evidence. A designated Cognito test identity/manual login is still required; the existing pool user was not assumed to be a test account. After Application is ready, execute health/auth/tenant/branch/receipt/idempotency/forecast smoke tests. Read-only database configuration checks do not establish actual cross-tenant runtime denial, signed-session behavior, stock mutations, live worker behavior or production readiness. No synthetic data was inserted into staging, and no browser or end-to-end signed Go acceptance was performed.

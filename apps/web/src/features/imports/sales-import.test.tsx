@@ -8,27 +8,31 @@ import { SalesImport } from "./sales-import";
 const organization = "00000000-0000-4000-8000-000000000001";
 const branch = "00000000-0000-4000-8000-000000000002";
 const product = "00000000-0000-4000-8000-000000000003";
+const job = "00000000-0000-4000-8000-000000000004";
 const csv = `source_id,product_id,date,quantity_milli\n00001,${product},2026-01-01,0`;
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); });
 
-function SwitchTenant({ target = "tenant-two" }: { target?: string }) {
+function SwitchTenant({ target = "00000000-0000-4000-8000-000000000006" }: { target?: string }) {
   const { setOrganizationId } = useOrganization();
   return <button onClick={() => setOrganizationId(target)}>Switch tenant</button>;
 }
 
-function mount(role = "inventory_operator", failure?: number, pending?: Promise<Response>, referenceResponse?: (tenant?: string) => Promise<Response>, nextOrganization = "tenant-two") {
+function mount(role = "inventory_operator", failure?: number, pending?: Promise<Response>, referenceResponse?: (tenant?: string) => Promise<Response>, nextOrganization = "00000000-0000-4000-8000-000000000006") {
   sessionStorage.setItem("stocksense.organizationId", organization);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } });
   client.setQueryData(["organizations"], { items: [{ id: organization, role }, { id: nextOrganization, role }] });
+  const identity = { subject: "import-test-owner", memberships: [organization, nextOrganization].filter((id) => /^[0-9a-f-]{36}$/i.test(id)).map((id) => ({ organization_id: id, role, branch_ids: [] })) };
+  client.setQueryData(["me"], identity);
   let history: unknown[] = [];
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === "POST") {
       if (pending) return pending;
-      return new Response(JSON.stringify(failure ? { error: { code: "conflict", message: "Source row already exists with different data." } } : { id: "import-job-one", inserted: 1, duplicates: 0 }), { status: failure ?? 200 });
+      return new Response(JSON.stringify(failure ? { error: { code: "conflict", message: "Source row already exists with different data." } } : { id: job, inserted: 1, duplicates: 0 }), { status: failure ?? 200 });
     }
     if (/\/(products|product-barcodes)\?/.test(String(input))) return referenceResponse ? referenceResponse((init?.headers as Headers).get("X-Organization-ID") ?? undefined) : new Response(JSON.stringify({ items: [] }));
     if (String(input).endsWith("/imports")) return new Response(JSON.stringify({ items: history }));
+    if (String(input).endsWith("/me")) return new Response(JSON.stringify(identity));
     return new Response(JSON.stringify({ items: String(input).includes("/branches") ? [{ id: branch, name: "Central" }] : [{ id: organization, role }, { id: nextOrganization, role }] }));
   });
   vi.stubGlobal("fetch", fetch);
@@ -262,7 +266,7 @@ it("prevents repeated submission while the server is reconciling", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Import reviewed rows" }));
   expect(screen.getByRole("button", { name: "Importing…" })).toBeDisabled();
   expect(screen.getByLabelText("Import source label")).toBeDisabled();
-  await act(async () => finish(new Response(JSON.stringify({ id: "job", inserted: 0, duplicates: 1 }))));
+  await act(async () => finish(new Response(JSON.stringify({ id: job, inserted: 0, duplicates: 1 }))));
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("0 inserted, 1 duplicates"));
   expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
 });

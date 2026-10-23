@@ -20,7 +20,7 @@ test.describe("CSV import presentation only (intercepted API)", () => {
         const path = new URL(route.request().url()).pathname;
         if (path.endsWith("/imports") && historyDenied) { await route.fulfill({ status: 403, json: { error: { code: "forbidden", message: "Presentation-only branch restriction" } } }); return; }
         let body: unknown = { items: [] };
-        if (path.endsWith("/me")) body = { subject: "presentation-only" };
+        if (path.endsWith("/me")) body = { subject: "presentation-only", memberships: [{ organization_id: organization, name: "Presentation fixture", role: "inventory_operator", branch_ids: [] }] };
         if (path.endsWith("/organizations")) body = { items: [{ id: organization, name: "Presentation fixture", role: "inventory_operator" }] };
         if (path.endsWith("/branches")) body = { items: [{ id: branch, name: "Central" }] };
         if (path.endsWith("/products")) body = { items: [{ id: product, organization_id: organization, sku: reference }] };
@@ -72,6 +72,51 @@ test.describe("CSV import presentation only (intercepted API)", () => {
       await expect(page.getByRole("alert")).toContainText("not permitted");
       await expect(page.getByRole("table", { name: "Saved sales import history" })).toHaveCount(0);
       expect(submitted).toBe(1);
+    });
+  }
+});
+
+test.describe("CSV submission recovery presentation only (intercepted API)", () => {
+  test.skip(process.env.REAL_E2E === "1", "Presentation-only stubs do not verify backend or database acceptance.");
+
+  for (const width of [1280, 390]) {
+    test(`reconciles an uncertain import with its original key at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const organization = "00000000-0000-4000-8000-000000000001";
+      const job = "00000000-0000-4000-8000-000000000004";
+      await page.addInitScript((id) => sessionStorage.setItem("stocksense.organizationId", id), organization);
+      const requests: { key: string; body: string | null }[] = [];
+      await page.route("**/api/v1/**", async (route) => {
+        const path = new URL(route.request().url()).pathname;
+        if (path.endsWith("/sales/import")) {
+          requests.push({ key: route.request().headers()["idempotency-key"], body: route.request().postData() });
+          if (requests.length === 1) await route.fulfill({ status: 503, json: { error: { code: "unavailable", message: "Outcome unavailable" } } });
+          else await route.fulfill({ json: { id: job, inserted: 1, duplicates: 0 } });
+          return;
+        }
+        let body: unknown = { items: [] };
+        if (path.endsWith("/me")) body = { subject: "presentation-only", memberships: [{ organization_id: organization, name: "Presentation fixture", role: "inventory_operator", branch_ids: [] }] };
+        if (path.endsWith("/organizations")) body = { items: [{ id: organization, name: "Presentation fixture", role: "inventory_operator" }] };
+        if (path.endsWith("/branches")) body = { items: [{ id: branch, name: "Central" }] };
+        await route.fulfill({ json: body });
+      });
+      await page.goto("/sales");
+      await page.getByLabel("Import branch", { exact: true }).selectOption(branch);
+      await page.getByLabel("Import source label").fill("Recover original export");
+      await page.getByLabel("Sales CSV file").setInputFiles({ name: "sales.csv", mimeType: "text/csv", buffer: Buffer.from(`source_id,product_id,date,quantity_milli\n00001,${product},2026-01-01,0`) });
+      await page.getByRole("button", { name: "Review sales rows" }).click();
+      await page.getByRole("button", { name: "Import reviewed rows" }).evaluate((button) => { button.click(); button.click(); });
+      await expect(page.getByRole("button", { name: "Retry original import" })).toBeEnabled();
+      expect(requests).toHaveLength(1);
+      await expect(page.getByLabel("Import source label")).toBeDisabled();
+      await expect(page.getByLabel("Sales CSV file")).toBeDisabled();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await page.getByRole("button", { name: "Retry original import" }).click();
+      await expect(page.getByRole("status").filter({ hasText: "1 inserted, 0 duplicates" })).toBeVisible();
+      expect(requests).toHaveLength(2);
+      expect(requests[0].key).toMatch(/^[0-9a-f-]{36}$/i);
+      expect(requests[1]).toEqual(requests[0]);
+      await expect(page.getByRole("button", { name: "Retry original import" })).toHaveCount(0);
     });
   }
 });

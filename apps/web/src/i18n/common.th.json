@@ -1,4 +1,9 @@
 {
+  "The original import is retained until its outcome is confirmed. Retry it before starting another import.": "ระบบเก็บคำขอนำเข้าเดิมไว้จนกว่าจะยืนยันผลได้ โปรดลองคำขอเดิมอีกครั้งก่อนเริ่มนำเข้าใหม่",
+  "Retry original import": "ลองคำขอนำเข้าเดิมอีกครั้ง",
+  "Current import permission is required.": "ต้องมีสิทธิ์นำเข้าข้อมูลในปัจจุบัน",
+  "Refresh import permissions": "ตรวจสอบสิทธิ์นำเข้าอีกครั้ง",
+  "Unconfirmed import response. Retry the original import to reconcile its saved result.": "ยังยืนยันผลการนำเข้าไม่ได้ โปรดลองคำขอเดิมอีกครั้งเพื่อตรวจสอบผลที่บันทึกไว้",
   "First page": "หน้าแรก",
   "The page limit has been reached. Return to the first page to continue browsing.": "ถึงขีดจำกัดหน้ารายการแล้ว กลับไปหน้าแรกเพื่อเรียกดูต่อ",
   "Language": "ภาษา",

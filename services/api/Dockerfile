@@ -28,7 +28,7 @@ RUN CGO_ENABLED=0 go build -trimpath -o /out/api ./cmd/api && \
 FROM alpine:3.22 AS rds-trust
 RUN apk add --no-cache ca-certificates wget && \
     wget -q https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem -O /rds-ca-bundle.pem && \
-    echo 'ae9bd78cdc39b1a9153719ef8aead38d1bd50b0de2c82b3483a134c1e7ce2769  /rds-ca-bundle.pem' | sha256sum -c -
+    echo '90a6f1a7978a1b1b096dca6c57511ca48d3b8cf052f8e704baf358f34ea2f21b  /rds-ca-bundle.pem' | sha256sum -c -
 
 FROM alpine:3.22 AS lambda-artifact
 RUN apk add --no-cache zip

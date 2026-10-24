@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { OrganizationContext } from "../../app";
-import { Locations } from "../operations";
+import { LocationCreation } from "./location-creation";
 
 const organization = "00000000-0000-4000-8000-000000000001";
 const branches = Array.from({ length: 101 }, (_, index) => ({ id: `10000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`, name: `Branch ${index + 1}`, code: `B${index + 1}` }));
@@ -19,7 +19,7 @@ function mount(read: (offset: number) => unknown = (offset) => ({ items: branche
     return json({ items: [] });
   });
   vi.stubGlobal("fetch", fetcher);
-  render(<QueryClientProvider client={client}><OrganizationContext><Locations /></OrganizationContext></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><OrganizationContext><LocationCreation /></OrganizationContext></QueryClientProvider>);
   return fetcher;
 }
 

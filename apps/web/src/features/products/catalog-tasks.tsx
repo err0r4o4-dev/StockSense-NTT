@@ -10,6 +10,7 @@ import { SupplierCatalog } from "./supplier-catalog";
 import { CategoryManagementForms, useCategoryManagement } from "./product-category-management";
 import { useCategoryMetadataRead } from "./category-metadata-read";
 import { MetadataPager } from "./metadata-pager";
+import { TaskCreationPage } from "../../task-creation-page";
 
 function Categories() {
   const { organizationId } = useOrganization();
@@ -34,9 +35,8 @@ export function CatalogTasks({ view }: { view: string }) {
   if (view === "categories") return <Page title="Product categories"><Categories /></Page>;
   if (view === "supplier-terms") return <Page title="Supplier catalog terms"><SupplierCatalog /></Page>;
   const product = view === "products";
-  return <Page title={product ? "Products" : "Suppliers"}>
-    <details className="task-create"><summary><Text value={product ? "Create product" : "Create supplier"} /></summary><CatalogCreation noun={product ? "product" : "supplier"} /></details>
+  return <TaskCreationPage title={product ? "Products" : "Suppliers"} actionLabel={product ? "Add product" : "Add supplier"} creation={<CatalogCreation noun={product ? "product" : "supplier"} />}>
     <CatalogDirectory resource={product ? "products" : "suppliers"} />
     {product ? <ProductMetadata manageCategories={false} /> : <SupplierCatalog detailsOnly />}
-  </Page>;
+  </TaskCreationPage>;
 }

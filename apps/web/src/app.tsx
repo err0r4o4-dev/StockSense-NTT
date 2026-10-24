@@ -210,7 +210,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </div>
       <div className="workspace-header-subbar">
         <div className="workspace-location">
-          <button ref={drawer.trigger} className="icon-button menu" aria-controls="primary-sidebar" aria-expanded={navigationVisible} title={tr(navigationVisible ? "Close navigation" : "Open navigation")} aria-label={tr(navigationVisible ? "Close navigation" : "Open navigation")} onClick={() => drawer.mobile ? (open ? closeNavigation() : setOpen(true)) : setCollapsed((value) => !value)}>{navigationVisible ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}</button>
+          <button ref={drawer.trigger} className="icon-button menu" aria-controls="primary-sidebar" aria-expanded={navigationVisible} title={tr(navigationVisible ? "Close navigation" : "Open navigation")} aria-label={tr(navigationVisible ? "Close navigation" : "Open navigation")} onClick={() => drawer.mobile ? (open ? closeNavigation() : setOpen(true)) : setCollapsed((value) => !value)}><Menu aria-hidden="true" /></button>
           <RouteContext />
         </div>
         <WorkspaceHelp />
@@ -231,8 +231,16 @@ export function Shell({ children }: { children: ReactNode }) {
 export function Dashboard() {
   const { t: tr, locale } = useI18n(); const { organizationId } = useOrganization(); const query = useQuery({ queryKey: ["dashboard", organizationId], enabled: Boolean(organizationId), queryFn: () => apiRequest<Item>("/dashboard", { organizationId }) }); if (!organizationId) return <Page title={tr("Dashboard")}><p role="status"><Text value="Select an organization to view its dashboard." /></p></Page>; if (query.isPending) return <Page title={tr("Dashboard")}><div className="state"><Text value="Loading dashboard…" /></div></Page>; if (query.isError) return <Page title={tr("Dashboard")}><ErrorState error={query.error} retry={() => void query.refetch()} /></Page>; const data = query.data; const metrics = Object.entries(data).filter(([, value]) => typeof value === "number"); const series = Array.isArray(data.sales_series) ? data.sales_series as Array<Record<string, unknown>> : []; return <Page title={tr("Dashboard")} description={tr("Live operating signals from the API. No metrics are calculated in this browser.")}><div className="metrics">{metrics.length ? metrics.map(([key, value]) => <article className="metric" key={key}><span>{tr(key.replaceAll("_", " "))}</span><strong>{formatNumber(value as number, locale)}</strong></article>) : <EmptyState title={tr("No dashboard metrics yet")}><Text value="The dashboard will show measures when the API provides them." /></EmptyState>}</div><SalesTrend series={series} /></Page>; }
 
-export function Page({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
-  const { t: tr } = useI18n(); return <section className="page"><div className="page-title"><h1 tabIndex={-1}>{tr(title)}</h1>{description && <p>{tr(description)}</p>}</div>{children}</section>; }
+export function Page({ title, description, actions, children }: { title: string; description?: string; actions?: ReactNode; children: ReactNode }) {
+  const { t: tr } = useI18n();
+  const heading = <><h1 tabIndex={-1}>{tr(title)}</h1>{description && <p>{tr(description)}</p>}</>;
+  return <section className="page">
+    <div className={actions ? "page-title page-title-with-actions" : "page-title"}>
+      {actions ? <><div className="page-title-copy">{heading}</div><div className="page-actions">{actions}</div></> : heading}
+    </div>
+    {children}
+  </section>;
+}
 
 function OrganizationCatalog() {
   const { t: tr } = useI18n();

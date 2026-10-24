@@ -23,6 +23,7 @@ export async function openTask(page: Page, path: string, discard = false) {
 }
 
 export async function openCreation(page: Page) {
-  const details = page.locator("details.task-create");
-  if (await details.getAttribute("open") === null) await details.locator("summary").click();
+  const trigger = page.locator(".page-actions .task-create-trigger");
+  if (await trigger.getAttribute("aria-expanded") !== "true") await trigger.click();
+  await expect(page.locator(".task-create")).toBeVisible();
 }

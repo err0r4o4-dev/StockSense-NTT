@@ -1,4 +1,9 @@
 {
+  "Add product": "เพิ่มสินค้า",
+  "Add supplier": "เพิ่มผู้จำหน่าย",
+  "Add branch": "เพิ่มสาขา",
+  "Add location": "เพิ่มสถานที่จัดเก็บ",
+  "Hide form": "ซ่อนแบบฟอร์ม",
   "Workspace help": "วิธีใช้งานพื้นที่ทำงาน",
   "Use the menu button to expand or collapse navigation.": "กดปุ่มเมนูเพื่อเปิดหรือยุบเมนูนำทาง",
   "Search menus and tasks, or press Ctrl+K / ⌘K.": "ค้นหาเมนูและงาน หรือกด Ctrl+K / ⌘K",

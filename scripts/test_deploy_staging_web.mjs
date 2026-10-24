@@ -66,6 +66,33 @@ test('records actual byte hashes and gives mutable branding a revalidating cache
   assert.match(release.files[0].sha256, /^[a-f0-9]{64}$/);
 });
 
+test('publishes self-hosted TrueType fonts with the correct MIME type and revalidating cache before index', async (t) => {
+  const root = await fixture(t);
+  const fontKey = 'fonts/noto-sans-thai-400.ttf';
+  const fontBytes = await readFile(new URL('../apps/web/public/fonts/noto-sans-thai-400.ttf', import.meta.url));
+  await mkdir(path.join(root, 'fonts'));
+  await writeFile(path.join(root, fontKey), fontBytes);
+  const release = await collectRelease(root, target, sha);
+  const font = release.files.find((file) => file.key === fontKey);
+  assert.equal(font.contentType, 'font/ttf');
+  assert.equal(font.bytes, fontBytes.length);
+  assert.equal(font.cacheControl, 'no-cache,max-age=0,must-revalidate');
+
+  const aws = awsBoundary({ head: (key) => {
+    const file = release.files.find((entry) => entry.key === key);
+    return { ContentLength: file.bytes, ContentType: file.contentType, CacheControl: file.cacheControl,
+      ChecksumSHA256: Buffer.from(file.sha256, 'hex').toString('base64'), Metadata: { sha256: file.sha256, 'source-sha': sha } };
+  } });
+  await deployRelease(release, { run: aws.run });
+  const fontPut = aws.calls.findIndex((args) => args[1] === 'put-object' && args.includes(fontKey));
+  const fontHead = aws.calls.findIndex((args) => args[1] === 'head-object' && args.includes(fontKey));
+  const indexPut = aws.calls.findIndex((args) => args[1] === 'put-object' && args.includes('index.html'));
+  assert.ok(fontPut >= 0 && fontPut < fontHead && fontHead < indexPut);
+  assert.equal(aws.calls[fontPut][aws.calls[fontPut].indexOf('--content-type') + 1], 'font/ttf');
+  assert.equal(aws.calls[fontPut][aws.calls[fontPut].indexOf('--cache-control') + 1], 'no-cache,max-age=0,must-revalidate');
+  assert.deepEqual(await readFile(aws.calls[fontPut][aws.calls[fontPut].indexOf('--body') + 1]), fontBytes);
+});
+
 test('refuses missing entrypoint assets and accidentally bundled secrets or source maps', async (t) => {
   const root = await fixture(t);
   await writeFile(path.join(root, 'index.html'), '<script src="/assets/missing.js"></script>');

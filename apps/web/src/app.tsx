@@ -9,7 +9,8 @@ import { cloneElement, createContext, isValidElement, useCallback, useContext, u
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Boxes, Menu, ShieldAlert, X } from "lucide-react";
+import { Boxes, Building2, ChevronDown, LogOut, Menu, PlusCircle, ShieldAlert, UserRound, X } from "lucide-react";
+import { Link } from "react-router-dom";
 import { TaskNavigation, RouteContext } from "./task-navigation";
 import { CatalogTasks } from "./features/products/catalog-tasks";
 import { z } from "zod";
@@ -73,12 +74,15 @@ function OrganizationPicker() {
   const [creating, setCreating] = useState(false);
   const orgs = useQuery({ queryKey: ["organizations"], queryFn: () => list<Item>("/organizations", "") });
   return <section className="organization">
-    <label htmlFor="organization"><Text value="Organization" /></label>
-    <select id="organization" value={organizationId} onChange={(event) => setOrganizationId(event.target.value)}>
+    <div className="organization-field">
+      <Building2 aria-hidden="true" className="organization-icon" size={23} />
+      <label htmlFor="organization"><Text value="Organization" /></label>
+      <select id="organization" value={organizationId} onChange={(event) => setOrganizationId(event.target.value)}>
       <option value=""><Text value="Choose an organization" /></option>
       {orgs.data?.items.map((org) => <option key={String(org.id)} value={String(org.id)}>{String(org.name ?? org.id)}{org.role ? ` (${String(org.role)})` : ""}</option>)}
-    </select>
-    <button className="organization-toggle" aria-expanded={creating} aria-controls="organization-create" onClick={() => setCreating(!creating)}><Text value="New organization" /></button>
+      </select>
+    </div>
+    <button className="organization-toggle" aria-expanded={creating} aria-controls="organization-create" onClick={() => setCreating(!creating)}><PlusCircle aria-hidden="true" size={21} /><Text value="New organization" /></button>
     {creating && <div id="organization-create"><CreateForm title={tr("Create organization")} action="/organizations" onSuccess={() => setCreating(false)} schema={z.object({ name: z.string().min(2, "Enter an organization name."), currency: z.string().length(3, "Use a 3-letter currency code.") })}>
       {(register, errors) => <><Field label={tr("Organization name")} error={errors.name?.message as string}><input className={fieldClass} {...register("name")} /></Field><Field label={tr("Currency")} error={errors.currency?.message as string}><input className={fieldClass} placeholder="THB" {...register("currency")} /></Field></>}
     </CreateForm></div>}
@@ -105,7 +109,32 @@ export function Shell({ children }: { children: ReactNode }) {
       queryClient.getMutationCache().clear();
     },
   });
-  return <div className="app-shell"><a className="skip-link" href="#main"><Text value="Skip to content" /></a>{open && drawer.mobile && <div className="navigation-backdrop" aria-hidden="true" onClick={closeNavigation} />}<aside ref={drawer.aside} id="primary-sidebar" inert={drawer.mobile && !open} className={open ? "sidebar open" : "sidebar"}><div className="brand"><img className="brand-mark" src="/brand/stocksense-mark.svg" alt="" width={40} height={55} /><div><strong><Text value="StockSense" /></strong><small><Text value="Inventory intelligence" /></small></div></div><button className="icon-button close" aria-label={tr("Close navigation")} onClick={() => setOpen(false)}><X /></button><TaskNavigation onNavigate={() => setOpen(false)} /><button className="logout" disabled={logout.isPending} onClick={() => logout.mutate()}>{logout.isPending ? tr("Signing out…") : tr("Sign out")}</button>{logout.isError && <p role="alert"><Text value="Unable to sign out. Please try again." /></p>}</aside><div className="content" inert={drawer.mobile && open}><header><button ref={drawer.trigger} className="icon-button menu" aria-controls="primary-sidebar" aria-expanded={open} aria-label={tr("Open navigation")} onClick={() => setOpen(true)}><Menu /></button><div><p className="page-context">{organizationId ? tr("Organization context active") : tr("Choose an organization to work safely")}</p></div><OrganizationPicker /><LanguageSelect /></header><NavigationGuard key={organizationId} /><main id="main" tabIndex={-1}><RouteContext />{children}</main></div></div>;
+  return <div className="app-shell">
+    <a className="skip-link" href="#main"><Text value="Skip to content" /></a>
+    {open && drawer.mobile && <div className="navigation-backdrop" aria-hidden="true" onClick={closeNavigation} />}
+    <aside ref={drawer.aside} id="primary-sidebar" inert={drawer.mobile && !open} className={open ? "sidebar open" : "sidebar"}>
+      <div className="brand"><img className="brand-mark" src="/brand/stocksense-mark.svg" alt="" width={40} height={55} /><div><strong><Text value="StockSense" /></strong><small><Text value="Inventory intelligence" /></small></div></div>
+      <button className="icon-button close" aria-label={tr("Close navigation")} onClick={closeNavigation}><X /></button>
+      <TaskNavigation onNavigate={closeNavigation} />
+      <button className="logout" disabled={logout.isPending} onClick={() => logout.mutate()}><LogOut aria-hidden="true" size={19} />{logout.isPending ? tr("Signing out…") : tr("Sign out")}</button>
+      {logout.isError && <p role="alert"><Text value="Unable to sign out. Please try again." /></p>}
+    </aside>
+    <div className="content" inert={drawer.mobile && open}>
+      <header className="workspace-header">
+        <div className="workspace-location">
+          <button ref={drawer.trigger} className="icon-button menu" aria-controls="primary-sidebar" aria-expanded={open} aria-label={tr("Open navigation")} onClick={() => setOpen(true)}><Menu /></button>
+          <RouteContext />
+        </div>
+        <OrganizationPicker />
+        <div className="workspace-utilities">
+          <LanguageSelect />
+          <Link className="account-link" to="/settings" aria-label={tr("Account settings")}><UserRound aria-hidden="true" size={21} /><ChevronDown aria-hidden="true" size={15} /></Link>
+        </div>
+      </header>
+      <NavigationGuard key={organizationId} />
+      <main id="main" tabIndex={-1}>{children}</main>
+    </div>
+  </div>;
 }
 
 export function Dashboard() {

@@ -6,6 +6,10 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 
 ## Open delivery work
 
+### Reference workspace theme
+- [x] Apply the user-selected mint/emerald design to the shell, navigation, header and shared operational surfaces, with local licensed Thai fonts; preserve login and existing workflow behavior.
+- [x] Verify EN/TH at six desktop/mobile widths, organization controls and drawer/keyboard behavior; 85 focused unit tests, 4 submenu browser tests, bundle 3/3, lint/typecheck/build and independent review pass. Existing bundle warning and real-device/authentication limits are recorded in `docs/ux/workspace-theme.md`; `DESIGN.md` and `.impeccable/design.json` capture the resulting theme.
+
 ### GitHub staging frontend deployment
 - [x] Add a manual develop-only frontend release workflow, an isolated OIDC delivery stack and asset-first publication with version/commit evidence. Source verified by full infra 36/36, publisher 11 passed/1 Windows symlink skip, and independent review after exact-repository trust/checksum regressions.
 - [x] Verify denied identities/targets, publication failure recovery, cache headers and release integrity; full web 1,310/1,310, lint/typecheck/build, contracts and bundle 3/3 pass; strict delivery/staging/legacy synth pass. Existing >500 kB bundle/CDK feature-flag notices remain; signed-user acceptance is separate.

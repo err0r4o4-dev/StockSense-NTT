@@ -52,5 +52,7 @@
   "Create location": "สร้างสถานที่",
   "Plan simulations do not change stock.": "การจำลองแผนไม่เปลี่ยนยอดสต็อกจริง",
   "Document created. Open the list to continue.": "สร้างเอกสารแล้ว เปิดรายการเพื่อดำเนินการต่อ",
-  "An earlier operation for another document must be reconciled first.": "มีคำขอเดิมของเอกสารอื่นที่ยังไม่ทราบผล กรุณาตรวจสอบผลคำขอเดิมก่อน"
+  "An earlier operation for another document must be reconciled first.": "มีคำขอเดิมของเอกสารอื่นที่ยังไม่ทราบผล กรุณาตรวจสอบผลคำขอเดิมก่อน",
+  "Go to dashboard": "ไปแดชบอร์ด",
+  "Account settings": "ตั้งค่าบัญชี"
 }

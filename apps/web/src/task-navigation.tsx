@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { navigation, navigationContext } from "./navigation";
 import { useI18n } from "./i18n/provider";
 
@@ -41,7 +41,7 @@ export function RouteContext() {
   }, [pathname]);
   if (!area) return null;
   return <nav className="breadcrumbs" aria-label={t("Breadcrumb")}>
-    <span aria-current={task ? undefined : "page"}>{t(area.label)}</span>
+    {task ? <Link to={area.path}>{t(area.label)}</Link> : <span aria-current="page">{t(area.label)}</span>}
     {task && <><ChevronRight aria-hidden="true" size={16} /><span aria-current="page">{t(task.label)}</span></>}
   </nav>;
 }

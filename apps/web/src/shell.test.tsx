@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
@@ -88,4 +88,73 @@ it("searches workspace navigation and updates the breadcrumb after choosing a re
   expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent("Inventory");
   expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent("Stock movements");
   expect(search).toHaveValue("");
+});
+
+it.each(["Control", "Meta"])("focuses workspace search with %s+K and dismisses results with Escape", async (modifier) => {
+  renderSessionShell();
+  const user = userEvent.setup();
+  await user.keyboard(`{${modifier}>}k{/${modifier}}`);
+  const search = screen.getByRole("searchbox", { name: "Search workspace" });
+  expect(search).toHaveFocus();
+  expect(search).toHaveAttribute("aria-expanded", "true");
+  await user.keyboard("{Escape}");
+  expect(search).toHaveAttribute("aria-expanded", "false");
+});
+
+it("keeps the keyboard shortcut out of an organization creation field", async () => {
+  renderSessionShell();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "New organization" }));
+  const name = screen.getByLabelText("Organization name");
+  await user.click(name);
+  await user.keyboard("{Control>}k{/Control}");
+  expect(name).toHaveFocus();
+});
+
+it("reopens dismissed search results with the shortcut while search is already focused", async () => {
+  renderSessionShell();
+  const user = userEvent.setup();
+  const search = screen.getByRole("searchbox");
+  await user.click(search);
+  await user.keyboard("{Escape}");
+  expect(search).toHaveAttribute("aria-expanded", "false");
+  await user.keyboard("{Control>}k{/Control}");
+  expect(search).toHaveFocus();
+  expect(search).toHaveAttribute("aria-expanded", "true");
+});
+
+it("offers breadcrumb links back to the parent workspace", async () => {
+  renderSessionShell();
+  const user = userEvent.setup();
+  await user.type(screen.getByRole("searchbox"), "product categories");
+  await user.click(screen.getByRole("link", { name: /Product categories/ }));
+  const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+  await user.click(within(breadcrumb).getByRole("link", { name: "Catalog" }));
+  expect(breadcrumb).not.toHaveTextContent("Product categories");
+  expect(breadcrumb.querySelector('[aria-current="page"]')).toHaveTextContent("Catalog");
+});
+
+it("opens header help and restores focus when Escape closes it", async () => {
+  renderSessionShell();
+  const user = userEvent.setup();
+  const help = screen.getByRole("button", { name: "Workspace help" });
+  await user.click(help);
+  expect(help).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByRole("region", { name: "Workspace help" })).toBeVisible();
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("region", { name: "Workspace help" })).not.toBeInTheDocument();
+  expect(help).toHaveFocus();
+});
+
+it("dismisses header help when clicking outside it", async () => {
+  renderSessionShell();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Workspace help" }));
+  await user.click(screen.getByRole("searchbox"));
+  expect(screen.queryByRole("region", { name: "Workspace help" })).not.toBeInTheDocument();
+});
+
+it("identifies notifications as unavailable without presenting unread counts", () => {
+  renderSessionShell();
+  expect(screen.getByRole("button", { name: "Notifications are not available yet" })).toHaveAttribute("aria-disabled", "true");
 });

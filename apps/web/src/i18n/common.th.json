@@ -1,4 +1,10 @@
 {
+  "Workspace help": "วิธีใช้งานพื้นที่ทำงาน",
+  "Use the menu button to expand or collapse navigation.": "กดปุ่มเมนูเพื่อเปิดหรือยุบเมนูนำทาง",
+  "Search menus and tasks, or press Ctrl+K / ⌘K.": "ค้นหาเมนูและงาน หรือกด Ctrl+K / ⌘K",
+  "Choose an organization before working with its data.": "เลือกองค์กรก่อนเริ่มใช้งานข้อมูลขององค์กรนั้น",
+  "Use the breadcrumb links to return to a parent workspace.": "กดลิงก์เส้นทางด้านบนเพื่อย้อนกลับไปยังหมวดงานก่อนหน้า",
+  "Notifications are not available yet": "การแจ้งเตือนยังไม่เปิดใช้งาน",
   "The original import is retained until its outcome is confirmed. Retry it before starting another import.": "ระบบเก็บคำขอนำเข้าเดิมไว้จนกว่าจะยืนยันผลได้ โปรดลองคำขอเดิมอีกครั้งก่อนเริ่มนำเข้าใหม่",
   "Retry original import": "ลองคำขอนำเข้าเดิมอีกครั้ง",
   "Current import permission is required.": "ต้องมีสิทธิ์นำเข้าข้อมูลในปัจจุบัน",

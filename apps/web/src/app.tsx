@@ -2,6 +2,7 @@ import { useNavigationDrawer } from "./use-navigation-drawer";
 import { NavigationGuard } from "./navigation-guard";
 import { formatNumber, formatDate, type Locale } from "./i18n/core";
 import { LanguageSelect } from "./i18n/language-select";
+import { WorkspaceHelp } from "./workspace-help";
 import { ErrorText } from "./i18n/error-text";
 import { useI18n } from "./i18n/provider";
 import { Text } from "./i18n/text";
@@ -9,7 +10,7 @@ import { cloneElement, createContext, isValidElement, useCallback, useContext, u
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Boxes, Building2, ChevronDown, LogOut, Menu, PlusCircle, Search, ShieldAlert, UserRound, X } from "lucide-react";
+import { Bell, Boxes, Building2, ChevronDown, LogOut, Menu, PlusCircle, Search, ShieldAlert, UserRound, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { TaskNavigation, RouteContext } from "./task-navigation";
 import { navigation } from "./navigation";
@@ -82,13 +83,13 @@ function OrganizationPicker() {
   return <section className="organization">
     <div className="organization-field">
       <Building2 aria-hidden="true" className="organization-icon" size={23} />
-      <label htmlFor="organization"><Text value="Organization" /></label>
+      <label className="visually-hidden" htmlFor="organization"><Text value="Organization" /></label>
       <select id="organization" value={organizationId} onChange={(event) => setOrganizationId(event.target.value)}>
       <option value=""><Text value="Choose an organization" /></option>
       {orgs.data?.items.map((org) => <option key={String(org.id)} value={String(org.id)}>{String(org.name ?? org.id)}{org.role ? ` (${String(org.role)})` : ""}</option>)}
       </select>
     </div>
-    <button className="organization-toggle" aria-expanded={creating} aria-controls="organization-create" onClick={() => setCreating(!creating)}><PlusCircle aria-hidden="true" size={21} /><Text value="New organization" /></button>
+    <button className="organization-toggle" aria-label={tr("New organization")} title={tr("New organization")} aria-expanded={creating} aria-controls="organization-create" onClick={() => setCreating(!creating)}><PlusCircle aria-hidden="true" size={21} /></button>
     {creating && <div id="organization-create"><CreateForm title={tr("Create organization")} action="/organizations" onSuccess={() => setCreating(false)} schema={z.object({ name: z.string().min(2, "Enter an organization name."), currency: z.string().length(3, "Use a 3-letter currency code.") })}>
       {(register, errors) => <><Field label={tr("Organization name")} error={errors.name?.message as string}><input className={fieldClass} {...register("name")} /></Field><Field label={tr("Currency")} error={errors.currency?.message as string}><input className={fieldClass} placeholder="THB" {...register("currency")} /></Field></>}
     </CreateForm></div>}
@@ -112,7 +113,20 @@ function WorkspaceSearch() {
       if (!searchRef.current?.contains(event.target as Node)) setOpen(false);
     };
     document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
+    const shortcut = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "k") return;
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.closest("[inert], dialog[open]") || (!searchRef.current?.contains(target) && target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")))) return;
+      if (searchRef.current?.closest("[inert]")) return;
+      event.preventDefault();
+      searchRef.current?.querySelector("input")?.focus();
+      setOpen(true);
+    };
+    document.addEventListener("keydown", shortcut);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", shortcut);
+    };
   }, []);
 
   const entries = workspaceSearchEntries.map((entry) => ({
@@ -146,6 +160,7 @@ function WorkspaceSearch() {
         }
       }} />
       {query && <button type="button" className="workspace-search-clear" aria-label={tr("Clear workspace search")} onClick={() => { setQuery(""); setOpen(true); }}><X aria-hidden="true" size={16} /></button>}
+      {!query && <kbd className="workspace-search-shortcut" aria-hidden="true">Ctrl K / ⌘K</kbd>}
     </div>
     {open && <div id={`${searchId}-results`} className="workspace-search-results" aria-label={tr(normalizedQuery ? "Search results" : "Quick access")}>
       <p className="workspace-search-heading">{tr(normalizedQuery ? "Search results" : "Quick access")}</p>
@@ -181,6 +196,25 @@ export function Shell({ children }: { children: ReactNode }) {
   });
   return <div className={collapsed ? "app-shell nav-collapsed" : "app-shell"}>
     <a className="skip-link" href="#main"><Text value="Skip to content" /></a>
+    <header className="workspace-header" inert={drawer.mobile && open}>
+      <div className="workspace-header-main">
+        <Link className="workspace-brand" to="/dashboard" aria-label={tr("Go to dashboard")}><img className="brand-mark" alt="" width={40} height={55} src="/brand/stocksense-mark.svg" /><span><strong><Text value="StockSense" /></strong><small><Text value="Inventory intelligence" /></small></span></Link>
+        <WorkspaceSearch />
+        <OrganizationPicker />
+        <div className="workspace-utilities">
+          <button type="button" className="icon-button notifications-unavailable" aria-disabled="true" aria-label={tr("Notifications are not available yet")} title={tr("Notifications are not available yet")}><Bell aria-hidden="true" size={22} /><span className="notification-tooltip" aria-hidden="true">{tr("Notifications are not available yet")}</span></button>
+          <Link className="account-link" to="/settings" aria-label={tr("Account settings")}><UserRound aria-hidden="true" size={21} /><ChevronDown aria-hidden="true" size={15} /></Link>
+        </div>
+        <div className="workspace-language"><LanguageSelect /></div>
+      </div>
+      <div className="workspace-header-subbar">
+        <div className="workspace-location">
+          <button ref={drawer.trigger} className="icon-button menu" aria-controls="primary-sidebar" aria-expanded={navigationVisible} aria-label={tr(navigationVisible ? "Close navigation" : "Open navigation")} onClick={() => drawer.mobile ? (open ? closeNavigation() : setOpen(true)) : setCollapsed((value) => !value)}><Menu aria-hidden="true" /></button>
+          <RouteContext />
+        </div>
+        <WorkspaceHelp />
+      </div>
+    </header>
     {open && drawer.mobile && <div className="navigation-backdrop" aria-hidden="true" onClick={closeNavigation} />}
     <aside ref={drawer.aside} id="primary-sidebar" inert={(drawer.mobile && !open) || (!drawer.mobile && collapsed)} className={open ? "sidebar open" : "sidebar"}>
       <button className="icon-button close" aria-label={tr("Close navigation")} onClick={closeNavigation}><X /></button>
@@ -189,21 +223,6 @@ export function Shell({ children }: { children: ReactNode }) {
       {logout.isError && <p role="alert"><Text value="Unable to sign out. Please try again." /></p>}
     </aside>
     <div className="content" inert={drawer.mobile && open}>
-      <header className="workspace-header">
-        <div className="workspace-header-main">
-          <button ref={drawer.trigger} className="icon-button menu" aria-controls="primary-sidebar" aria-expanded={navigationVisible} aria-label={tr(navigationVisible ? "Close navigation" : "Open navigation")} onClick={() => drawer.mobile ? (open ? closeNavigation() : setOpen(true)) : setCollapsed((value) => !value)}>{navigationVisible ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}</button>
-          <Link className="workspace-brand" to="/dashboard" aria-label={tr("Go to dashboard")}><img className="brand-mark" alt="" width={40} height={55} src="/brand/stocksense-mark.svg" /><span><strong><Text value="StockSense" /></strong><small><Text value="Inventory intelligence" /></small></span></Link>
-          <WorkspaceSearch />
-          <div className="workspace-utilities">
-            <LanguageSelect />
-            <Link className="account-link" to="/settings" aria-label={tr("Account settings")}><UserRound aria-hidden="true" size={21} /><ChevronDown aria-hidden="true" size={15} /></Link>
-          </div>
-        </div>
-        <div className="workspace-header-subbar">
-          <div className="workspace-location"><RouteContext /></div>
-          <OrganizationPicker />
-        </div>
-      </header>
       <NavigationGuard key={organizationId} />
       <main id="main" tabIndex={-1}>{children}</main>
     </div>

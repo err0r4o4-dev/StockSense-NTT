@@ -10,11 +10,13 @@ OWN-WORLD: Deep emerald actions, blue-black text, mint selection fills, a near-w
 
 STORY: Users choose their organization, recognize the current navigation group and task, then read or edit the operational record. All empty, permission, error and recovery states retain their real meaning.
 
-FIRST VIEWPORT: At desktop width, a compact 224–248px light sidebar carries the logo, expanded task navigation and sign-out. The white header meets the top and sidebar with no outer gap or rounded corners; it contains the current area/task breadcrumb without a dashboard home icon, organization selection/creation, language and an account link. The category title sits above a compact white category form. On mobile the rail becomes the existing accessible drawer and header controls wrap without clipping.
+FIRST VIEWPORT: The approved follow-up reference uses a full-width two-row header while preserving the project's mint/emerald palette. The 72px white main row carries the approved logo, navigation search, organization selection/creation, an explicitly unavailable notification bell, account and language. The 52px pale mint row starts with the navigation toggle replacing the home icon, followed by parent/current breadcrumbs and help. The compact 224–248px light sidebar starts below the desktop header and retains expanded task navigation and sign-out. The category title and form retain their existing presentation. Mobile keeps the accessible drawer and rearranges controls without clipping.
 
 NAVIGATION CONTROL: The compact menu button is available in the header at every viewport. On desktop it collapses the fixed rail and lets the content/ribbon use the full width; activating it again restores the rail. On mobile it opens the existing drawer, backdrop and focus trap, with the same accessible expanded state.
 
 INTERACTION FLOW: The user lands on the current route with its parent group open and the active task highlighted. On desktop, the header menu toggles the rail without changing the route or submenu state. On mobile, the menu opens the drawer, the user selects a task, and the drawer closes after navigation; Escape or the backdrop closes it without changing the route. Direct links and browser Back restore the matching parent group and active task.
+
+HEADER FLOW: Ctrl/Cmd+K focuses the existing menu/task search and can reopen dismissed results while search remains focused; it leaves other editable fields and the open drawer alone. Selecting a result uses the existing guarded navigation. Breadcrumbs link parent workspaces through existing routes; the header logo links to the dashboard. Organization creation remains available through the plus control, with its existing form and API behavior. Help opens usage instructions and closes on outside click, blur or Escape, restoring focus for Escape. The bell states that notifications are not available yet; no notification service or unread count is simulated.
 
 FORM: User-selected screenshot; no direction tournament. Implement the existing React surfaces directly; no generated comp or shipping raster is needed. Signature: the folded brand ribbon continues as a subtle mint workspace backdrop. Verify the result through local browser captures and explicit geometry checks.
 
@@ -22,13 +24,25 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 ## Acceptance
 
-- Match the reference's light sidebar, white header/panels, mint ribbon background and emerald actions; apply the user's subsequent compact sizing and flush header refinement.
+- Match the approved header structure across the full viewport, with organization on the main row and linked breadcrumbs/help below; retain the light sidebar, white panels, mint ribbon background, emerald actions and compact navigation sizing.
 - Preserve organization creation/selection, breadcrumbs, EN/TH, sign-out, drawer focus/keyboard behavior and task routes.
 - Verify 1672/1440/1024/768/390/320px with local presentation fixtures; document real-device and authentication limits.
 
 ## Verification
 
-Current compact refinement:
+Current full-width reference header:
+
+- Follow-up placement: moved the existing navigation button from the main row to the breadcrumb row and removed the home icon/link. Updated responsive grid tracks to reclaim its old column. The browser placement check failed first (button y=14 before breadcrumb y=72), then all 12 viewport/language combinations passed, including desktop collapse and mobile focus/Tab/Escape behavior. Focused shell/submenu 48/48, full web 1,319/1,319, lint, typecheck and build passed. The browser harness now waits for the lazy page heading before measuring scroll clearance. The existing bundle warning remains.
+
+- `npm test`: 1,319 tests passed in 76 files. New behavior was verified failing first for shortcuts, breadcrumb navigation and help; a further regression covers reopening search while its input is focused.
+- `npm run lint`, `npm run typecheck`, `npm run build`: passed. Build retains the existing >500kB chunk warning. An initial combined command timed out; the separate checks completed successfully.
+- `node --test scripts/test_web_bundle.mjs`: 3 passed. `git diff --check`: passed.
+- `node .local/verify/reference-header/verify.cjs`: 12 EN/TH combinations passed at 1672/1440/1024/768/390/320px, including full-width geometry, rail alignment/collapse, brand/search containment with long organization names, no overflow, organization selection/creation, account navigation, linked breadcrumbs, search shortcut/navigation, help and notification tooltip containment. Drawer tests cover initial focus, inert header, shortcut isolation, Tab wrap, Escape and return focus. A scroll test verifies the desktop header does not obscure route headings. Desktop and mobile screenshots were inspected.
+- Browser checks caught and resolved intrinsic grid sizing that squeezed tablet search/branding and caused narrow English overflow; the notification tooltip is now bounded and wraps. Screenshots reset scroll before capture to avoid Chromium full-page rendering of the offscreen fixed skip link.
+- `impeccable.cmd detect --json` on the changed UI sources exited 2 with the retained Inter warning and 52 palette/type/radius advisories. The user's palette and typeface are preserved; this is not a clean design-detector claim. Raw output: `.local/verify/reference-header/design-scan.json`.
+- Evidence: `.local/verify/reference-header/verification.json`, `unit-tests.log`, `1672-TH.png`, `390-TH.png`, `320-TH.png`. Presentation uses local Chromium touch emulation with intercepted identity/API fixtures and blocked remote font requests. Real authentication, operational mutations, physical devices and Safari were not tested by this header task.
+
+Earlier compact refinement (superseded header placement/home-link requirements):
 
 - Removed the dashboard home anchor and home icon from `RouteContext`; the breadcrumb now starts at the current area and keeps only the task separator when a task is present.
 - Reduced desktop nested navigation rows to 36px, header controls to 36–40px, and the header to a compact 52px minimum. The 960px-and-below layout restores 44px controls and nested links for touch use.

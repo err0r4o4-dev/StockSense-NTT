@@ -136,11 +136,13 @@ The workspace pairs a quiet mint and blue-gray base with emerald actions; the am
 - **Field label** (700, 14px, 1.6): operational form labels.
 - **Navigation** (500, 14px, 1.5): top-level menus; nested tasks use 13px in compact rows.
 - **Input** (400, 15px): operational fields; 16px on narrow screens to preserve comfortable mobile entry.
-- **Organization label** (400, 11px, 1.5): compact label inside the organization selector.
+- **Organization label:** visually hidden accessible label; the selected organization occupies one line beside its building icon.
 
 ## Layout
 
-At widths above 960px, the fixed navigation rail uses a width clamped from 224px to 248px (16vw preferred); the content area offsets by that width. The header menu button is visible at every viewport: on desktop it collapses the rail, removes the content offset and lets the ribbon begin at the viewport edge, while a second activation restores the rail. The page is capped at 1440px, with 28px vertical padding and responsive horizontal padding (`clamp(20px, 2.4vw, 36px)`). The white header has no outer margin or corner radius: it meets the top, the sidebar and the right edge, with sticky top 0 on desktop. It uses 6px by 16px inner padding and a compact 52px minimum height. At 960px and below, the rail becomes a drawer up to `min(264px, 88vw)`, content fills the viewport, and header controls return to 44px touch targets. At 560px and below, breadcrumbs hide, the organization selector and creation action share a row, and page padding becomes 20px by 16px.
+The full-width header sits above both the navigation rail and the content. Above 960px it is sticky at top 0, with a 72px main row and 52px breadcrumb row. The white main row contains the approved logo, navigation search, organization selector/creation, unavailable notification bell, account link and TH/EN controls. The pale mint second row starts with the navigation toggle in place of the home icon, followed by parent/current breadcrumbs and help. It has no outer margin or corner radius. The sidebar starts below the 124px header, uses a width clamped from 224px to 248px (16vw preferred), and scrolls within the remaining viewport height. Desktop collapse changes only the rail and content offset; the header stays full width. The page remains capped at 1440px with 28px vertical padding and responsive horizontal padding (`clamp(20px, 2.4vw, 36px)`).
+
+At 960px and below, the header scrolls with the page, the rail becomes a full-height drawer up to `min(264px, 88vw)`, and the header/content become inert while it is open. Search and organization controls share a second main row on tablets; explicit utility columns prevent long organization names from squeezing the brand or search. At 560px and below, search spans its own row, organization/creation share a row with language, breadcrumbs remain available, and page padding becomes 20px by 16px. Utility and language controls have 44px mobile targets. The search shortcut respects other editing fields and the drawer focus trap. Organization creation opens below its selector without changing the desktop header height.
 
 The CSS is imported after `styles.css`, so `shell-theme.css` overrides shared presentation under `.app-shell`. Keep `packages/design-tokens/tokens.css` as the base token source and preserve its root values for surfaces outside this scope.
 
@@ -174,6 +176,8 @@ Use gently rounded controls (8–10px), compact nested navigation rows (32px des
 
 ### Navigation
 The pale rail carries dark blue-gray labels and line icons. Current top-level items and the active nested task use the pale mint selection fill with emerald emphasis; the nested task keeps a compact box and a short, rounded primary rail marker. Desktop nested links use a compact 32px row with no extra inter-row gap; narrow screens restore 44px links and the application's drawer behavior. The header menu button exposes the same navigation state through `aria-expanded`; desktop collapse applies `inert` to the off-canvas rail while mobile uses the existing drawer focus management.
+
+Breadcrumb parent links use existing routes and retain unsaved-change navigation protection; the header logo remains the dashboard link. Ctrl/Cmd+K focuses navigation/task search, and Escape dismisses its results. Help is a small EN/TH disclosure with outside-click, blur and Escape dismissal. The bell is explicitly unavailable (`aria-disabled`) with an explanatory hover/focus label and no invented unread badge; it does not imply a connected notification service. The account uses the existing generic user icon rather than an inferred name or initial.
 
 ## Do's and Don'ts
 

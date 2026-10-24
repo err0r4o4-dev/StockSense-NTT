@@ -22,7 +22,7 @@ concurrency:
 jobs:
   build:
     name: Test and build without AWS credentials
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.component == 'api' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     timeout-minutes: 35
     permissions:
       contents: read
@@ -85,7 +85,9 @@ jobs:
           DATABASE_URL: postgres://stocksense:isolated-ci-only@127.0.0.1:5432/stocksense?sslmode=disable
           STOCKSENSE_TEST_DATABASE_URL: postgres://stocksense:isolated-ci-only@127.0.0.1:5432/stocksense?sslmode=disable
         run: |
-          docker run --rm --network host -e DATABASE_URL -e STOCKSENSE_TEST_DATABASE_URL \
+          docker run --rm --network host --user "$(id -u):$(id -g)" \
+            -e GOCACHE=/tmp/stocksense-go-build -e GOPATH=/tmp/stocksense-go-path \
+            -e DATABASE_URL -e STOCKSENSE_TEST_DATABASE_URL \
             -v "$PWD/source:/workspace" -w /workspace/services/api golang:1.27 \
             sh -ec 'test -z "$(gofmt -l .)"; go vet ./...; go build ./...; go run ./cmd/migrate; go test -race ./...'
       - name: Build selected immutable artifact
@@ -166,7 +168,6 @@ jobs:
           role-session-name: backend-artifact-${{ github.run_id }}
           role-duration-seconds: 1800
           aws-region: ap-southeast-1
-          allowed-account-ids: '163362228763'
           unset-current-credentials: true
       - name: Publish and verify immutable storage; enforce image scan gate
         env:

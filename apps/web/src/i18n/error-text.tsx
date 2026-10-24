@@ -1,0 +1,18 @@
+import { ApiError } from "../lib/api";
+import { useI18n } from "./provider";
+
+const safeErrors: Record<string, string> = {
+  forbidden: "Permission required",
+  unauthorized: "Your session is unavailable. Sign in again to inspect account details.",
+  validation_error: "Check the entered values and saved references before trying again.",
+  conflict: "This record has changed. Refresh its saved state before trying again.",
+  not_found: "The requested record is unavailable.",
+  request_failed: "The request could not be completed.",
+};
+
+export function ErrorText({ error }: { error: unknown }) {
+  const { t } = useI18n();
+  const message = error instanceof ApiError ? safeErrors[error.code] ?? "The request could not be completed."
+    : error instanceof Error ? error.message : "The request could not be completed.";
+  return <>{t(message)}</>;
+}

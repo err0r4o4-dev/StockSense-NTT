@@ -1,0 +1,31 @@
+.inventory-count-history .count-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.inventory-count-history .count-row {
+  min-width: 0;
+}
+
+.inventory-count-history .count-row > div:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  width: 100%;
+}
+
+.inventory-count-history summary {
+  cursor: pointer;
+  padding: .75rem 0;
+}
+
+.inventory-count-history .count-actions {
+  flex-wrap: wrap;
+}
+.inventory-count-inputs {
+  border: 0;
+  display: grid;
+  gap: .85rem;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}

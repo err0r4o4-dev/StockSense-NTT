@@ -1,0 +1,4 @@
+[
+  { "ParameterKey": "MigrationDatabaseUrlSecretArn", "ParameterValue": "<separate-owner-url-secret-arn>" },
+  { "ParameterKey": "MigrationImageDigest", "ParameterValue": "sha256:<reviewed-64-hex-digest>" }
+]

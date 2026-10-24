@@ -1,0 +1,207 @@
+name: Ubuntu race and PostgreSQL verification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  race-postgres:
+    name: Isolated Go race and PostgreSQL acceptance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: services/api
+    env:
+      CGO_ENABLED: '1'
+      CC: gcc
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGDATABASE: stocksense_race
+      PGPASSWORD: ${{ secrets.STOCKSENSE_CI_POSTGRES_PASSWORD }}
+      PGCONNECT_TIMEOUT: '5'
+      PGOPTIONS: '-c statement_timeout=30000 -c lock_timeout=10000'
+      MIGRATIONS_PATH: file://migrations
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: stocksense_race
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ${{ secrets.STOCKSENSE_CI_POSTGRES_PASSWORD }}
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d stocksense_race"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        timeout-minutes: 3
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        timeout-minutes: 5
+        with:
+          go-version: '1.27.2'
+          cache: false
+      - uses: actions/setup-python@v5
+        timeout-minutes: 3
+        with:
+          python-version: '3.12'
+      - name: Verify native race toolchain and isolated database
+        timeout-minutes: 2
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: |
+          set -euo pipefail
+          test -n "$PGPASSWORD" || { echo 'Dedicated CI database secret is required'; exit 1; }
+          test "$(uname -m)" = x86_64
+          timeout 10s go version
+          timeout 10s gcc --version
+          test "$(timeout 10s go env GOOS GOARCH CGO_ENABLED CC | tr '\n' ' ')" = 'linux amd64 1 gcc '
+          test "$(timeout 10s gcc -dumpmachine)" = x86_64-linux-gnu
+          timeout 10s psql --version
+          timeout 15s psql -X -v ON_ERROR_STOP=1 -c 'SELECT current_database(), current_user, version()'
+          timeout 10s python - <<'PY'
+          import os
+          from pathlib import Path
+          from urllib.parse import quote
+
+          password = quote(os.environ['PGPASSWORD'], safe='')
+          database_url = f"postgres://postgres:{password}@127.0.0.1:{os.environ['PGPORT']}/stocksense_race?sslmode=disable&connect_timeout=5"
+          print('::add-mask::' + database_url.replace('%', '%25'))
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as output:
+              output.write(f"PGPORT={os.environ['PGPORT']}\n")
+              for name in ('DATABASE_URL', 'MIGRATION_DATABASE_URL', 'STOCKSENSE_TEST_DATABASE_URL'):
+                  output.write(f'{name}={database_url}\n')
+              output.write(f"GOCACHE={Path(os.environ['RUNNER_TEMP']) / 'stocksense-go-build'}\n")
+          PY
+      - name: Check formatting, vet and build
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          formatting=$(timeout 30s gofmt -l .)
+          test -z "$formatting"
+          timeout --kill-after=15s 240s go vet ./...
+          timeout --kill-after=15s 90s go build ./...
+      - name: Apply migrations and verify clean source version
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          timeout --kill-after=15s 180s go run ./cmd/migrate
+          latest=$(find migrations -maxdepth 1 -name '*.up.sql' -printf '%f\n' | sort | tail -n 1 | cut -d_ -f1)
+          test -n "$latest"
+          expected="$((10#$latest))|f"
+          actual=$(timeout 15s psql -X -At -v ON_ERROR_STOP=1 -c 'SELECT version, dirty FROM schema_migrations')
+          test "$actual" = "$expected"
+          echo "Fresh isolated database migrated cleanly through $((10#$latest))"
+      - name: Run complete Go race and PostgreSQL suite
+        timeout-minutes: 11
+        run: |
+          set -euo pipefail
+          timeout --kill-after=15s 600s go test -race ./... -count=1 -timeout=240s -json >"$RUNNER_TEMP/stocksense-race.jsonl" 2>"$RUNNER_TEMP/stocksense-race.stderr.log"
+      - name: Repeat concurrent final transfer approval
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          timeout --kill-after=15s 180s go test -race ./internal/application -run '^TestConcurrentFinalTransferApprovalRecordsOneDecisionAndReservation$' -count=12 -timeout=150s -json >"$RUNNER_TEMP/stocksense-concurrency.jsonl" 2>"$RUNNER_TEMP/stocksense-concurrency.stderr.log"
+      - name: Require security, integration and CSV acceptance evidence
+        if: ${{ always() }}
+        timeout-minutes: 1
+        run: |
+          timeout 30s python - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          application = 'stocksense/services/api/internal/application'
+          required = {
+              'TestPostgresOperationalWorkflow',
+              'TestPostgresConcurrentStockMutation',
+              'TestConcurrentReplenishmentsCannotOverspend',
+              'TestConcurrentReplenishmentConfirmCancelHasOneTerminalEffect',
+              'TestApprovalPolicyLifecycleVersionsAndSnapshots',
+              'TestApprovalPolicyLifecycleRuntimeGrants',
+              'TestApprovalPolicyLifecycleGuardsAndAuthorization',
+              'TestApprovalPolicyLifecycleMigrationRollbackGuards',
+              'TestApprovalPolicyLifecycleActiveMatching',
+              'TestApprovalPolicyLifecycleConcurrentVersionGuard',
+              'TestApprovalHistoryReadsFilterAndPaginateWithoutCrossingBranchesOrTenants',
+              'TestApprovalDecisionConcurrencyGuardsRejectStaleVersionAndStep',
+              'TestCatalogMetadataRLSFailsClosedWithoutTenant',
+              'TestRuntimeRoleCompletesOperationalWorkflow',
+              'TestTransferApprovalPolicyEvaluationAndPendingApproval',
+              'TestTransferApprovalRejectionDoesNotReserveStock',
+              'TestTransferCancellationReleasesReservedStock',
+              'TestTransferMultiStepApprovalAndDistinctApprovers',
+              'TestDamagedTransferReceiptOnlyAcceptedIncreasesDestinationStock',
+              'TestConcurrentFinalTransferApprovalRecordsOneDecisionAndReservation',
+              'TestTransferAuthorityAndExpiryRemainValidThroughStockLocks',
+              'TestTransferDecisionGuardsAndDispatchRevalidateAuthority',
+              'TestTransferBranchRestrictionsApplyToEveryRoleAndMutation',
+              'TestLegacyReservedTransferCannotBypassApproval',
+              'TestSalesImportRequiresExplicitExactQuantity',
+              'TestSalesImportBatchReconciliationIsAtomic',
+          }
+          source_tests = set()
+          for source in Path('internal/application').glob('*_test.go'):
+              source_tests.update(re.findall(r'^func (Test\w+)\(t \*testing\.T\)', source.read_text(encoding='utf-8'), re.MULTILINE))
+          required.update(source_tests)
+          allowed_skips = {
+              (application, 'TestLiveWorkerForecastRiskAndSimulation'),
+              ('stocksense/services/api/tests/e2e', 'TestBrowserFixture'),
+          }
+          required.discard('TestLiveWorkerForecastRiskAndSimulation')
+          temporary = Path(os.environ['RUNNER_TEMP'])
+          passed = set()
+          failures = []
+          skips = []
+          repetitions = 0
+          for filename in ('stocksense-race.jsonl', 'stocksense-concurrency.jsonl'):
+              path = temporary / filename
+              if not path.exists():
+                  failures.append(f'Missing result file: {filename}')
+                  continue
+              for line in path.read_text(encoding='utf-8').splitlines():
+                  event = json.loads(line)
+                  key = (event.get('Package'), event.get('Test'))
+                  if event['Action'] == 'fail':
+                      failures.append(f'{key[0]}:{key[1] or "package"}')
+                  if event['Action'] == 'skip' and key[1]:
+                      skips.append(f'{key[0]}:{key[1]}')
+                      if key not in allowed_skips:
+                          failures.append(f'Unexpected skipped test: {key[0]}:{key[1]}')
+                  if event['Action'] == 'pass' and key[0] == application:
+                      if filename == 'stocksense-race.jsonl':
+                          passed.add(key[1])
+                      elif key[1] == 'TestConcurrentFinalTransferApprovalRecordsOneDecisionAndReservation':
+                          repetitions += 1
+          missing = sorted(required - passed)
+          if repetitions != 12:
+              failures.append(f'Expected 12 concurrent approval passes, observed {repetitions}')
+          summary = {
+              'status': 'failed' if failures or missing else 'passed',
+              'missing_required_passes': missing,
+              'missing_source_tests': sorted(required - source_tests),
+              'failures': failures,
+              'intentional_skips': skips,
+              'concurrent_approval_passes': repetitions,
+              'scope': 'Go race/PostgreSQL; excludes live worker, browser and full CSV UI acceptance',
+          }
+          (temporary / 'stocksense-race-summary.json').write_text(json.dumps(summary, indent=2) + '\n', encoding='utf-8')
+          print(json.dumps(summary, indent=2))
+          raise SystemExit(1 if failures or missing else 0)
+          PY
+      - name: Retain credential-free acceptance summary
+        if: ${{ always() }}
+        timeout-minutes: 2
+        uses: actions/upload-artifact@v4
+        with:
+          name: ubuntu-race-postgres-summary
+          path: ${{ runner.temp }}/stocksense-race-summary.json
+          if-no-files-found: error
+          retention-days: 7

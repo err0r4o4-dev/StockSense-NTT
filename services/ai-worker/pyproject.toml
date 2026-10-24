@@ -1,0 +1,29 @@
+[project]
+name = "stocksense-ai-worker"
+version = "0.1.0"
+description = "Internal, stateless demand forecasting service for StockSense"
+requires-python = ">=3.12"
+dependencies = [
+  "lightgbm>=4.5,<5",
+  "numpy>=2.1,<3",
+  "pandas>=2.2,<3",
+  "pydantic>=2.9,<3",
+  "scikit-learn>=1.5,<2",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[dependency-groups]
+dev = ["pytest>=8.3,<9"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "../../data/synthetic/src"]
+
+[tool.uv]
+package = true

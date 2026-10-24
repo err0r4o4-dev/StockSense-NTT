@@ -1,0 +1,4665 @@
+openapi: 3.0.3
+info:
+  title: StockSense API
+  version: 0.1.0
+  description: Authoritative HTTP contract derived from Go handlers and migrations.
+servers:
+  - url: /
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/me:
+    get:
+      operationId: getMe
+      responses:
+        '200':
+          $ref: '#/components/responses/Me'
+        '401':
+          $ref: '#/components/responses/Error'
+  /api/v1/organizations:
+    get:
+      operationId: listOrganizations
+      responses:
+        '200':
+          $ref: '#/components/responses/OrganizationList'
+        '401':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createOrganization
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/OrganizationInput'
+      responses:
+        '200':
+          $ref: '#/components/responses/Organization'
+        '201':
+          $ref: '#/components/responses/Organization'
+        '401':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+  /api/v1/branches:
+    get:
+      $ref: '#/components/x-list/Branches'
+    post:
+      $ref: '#/components/x-mutation/CreateBranch'
+  /api/v1/locations:
+    get:
+      $ref: '#/components/x-list/Locations'
+    post:
+      $ref: '#/components/x-mutation/CreateLocation'
+  /api/v1/products:
+    get:
+      $ref: '#/components/x-list/Products'
+    post:
+      $ref: '#/components/x-mutation/CreateProduct'
+  /api/v1/products/{id}:
+    get:
+      operationId: getProduct
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+      responses:
+        '200':
+          description: Current tenant-owned product.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: updateProduct
+      description: Update SKU, display name and safety stock with row-locked expected-value checks. Product identity, base unit, metadata and operational history are preserved. Stale values or duplicate tenant SKU return 409. This is not a monotonic version token; intervening changes that restore identical values are indistinguishable.
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductUpdateInput'
+      responses:
+        '200':
+          description: Updated product; base unit is unchanged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+  /api/v1/products/{id}/archive:
+    post:
+      $ref: '#/components/x-mutation/ArchiveProduct'
+  /api/v1/products/{id}/restore:
+    post:
+      $ref: '#/components/x-mutation/RestoreProduct'
+  /api/v1/suppliers:
+    get:
+      $ref: '#/components/x-list/Suppliers'
+    post:
+      $ref: '#/components/x-mutation/CreateSupplier'
+  /api/v1/suppliers/{id}:
+    get:
+      operationId: getSupplier
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+      responses:
+        '200':
+          description: Current tenant-owned supplier.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Supplier'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: updateSupplier
+      description: 'Update name and lead time with an expected-value concurrency guard. Preserves saved purchase-order supplier snapshots. Catalog authority and idempotency required; stale expected values return 409. This is not a monotonic version token: intervening changes that restore identical values are indistinguishable.'
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupplierUpdateInput'
+      responses:
+        '200':
+          description: Updated supplier.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Supplier'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+  /api/v1/suppliers/{id}/archive:
+    post:
+      $ref: '#/components/x-mutation/ArchiveSupplier'
+  /api/v1/suppliers/{id}/restore:
+    post:
+      $ref: '#/components/x-mutation/RestoreSupplier'
+  /api/v1/supplier-products:
+    get:
+      $ref: '#/components/x-list/SupplierProducts'
+    post:
+      $ref: '#/components/x-mutation/UpsertSupplierProduct'
+  /api/v1/approval-policies:
+    get:
+      $ref: '#/components/x-list/ApprovalPolicies'
+    post:
+      $ref: '#/components/x-mutation/CreateApprovalPolicy'
+  /api/v1/approval-policies/{id}:
+    patch:
+      $ref: '#/components/x-mutation/ReplaceApprovalPolicy'
+  /api/v1/approval-policies/{id}/deactivate:
+    post:
+      $ref: '#/components/x-mutation/DeactivateApprovalPolicy'
+  /api/v1/approval-policies/{id}/reactivate:
+    post:
+      $ref: '#/components/x-mutation/ReactivateApprovalPolicy'
+  /api/v1/approvals:
+    get:
+      $ref: '#/components/x-list/Approvals'
+  /api/v1/memberships:
+    get:
+      $ref: '#/components/x-list/Memberships'
+    post:
+      $ref: '#/components/x-mutation/UpsertMembership'
+  /api/v1/transfer-policies:
+    get:
+      $ref: '#/components/x-list/TransferPolicies'
+    post:
+      $ref: '#/components/x-mutation/UpsertTransferPolicy'
+  /api/v1/inventory:
+    get:
+      $ref: '#/components/x-list/Inventory'
+  /api/v1/inventory/adjustments:
+    post:
+      $ref: '#/components/x-mutation/CreateAdjustment'
+  /api/v1/inventory/counts:
+    get:
+      $ref: '#/components/x-list/StockCounts'
+    post:
+      $ref: '#/components/x-mutation/CreateStockCount'
+  /api/v1/inventory/counts/{id}/apply:
+    post:
+      $ref: '#/components/x-mutation/ApplyStockCount'
+  /api/v1/inventory/counts/{id}/cancel:
+    post:
+      $ref: '#/components/x-mutation/CancelStockCount'
+  /api/v1/inventory/snapshots:
+    post:
+      $ref: '#/components/x-mutation/CreateSnapshot'
+  /api/v1/inventory/movements:
+    get:
+      $ref: '#/components/x-list/Movements'
+  /api/v1/imports:
+    get:
+      $ref: '#/components/x-list/Imports'
+  /api/v1/sales/import:
+    post:
+      $ref: '#/components/x-mutation/ImportSales'
+  /api/v1/dashboard:
+    get:
+      $ref: '#/components/x-get/Dashboard'
+  /api/v1/audit:
+    get:
+      $ref: '#/components/x-list/Audit'
+  /api/v1/receipts:
+    get:
+      $ref: '#/components/x-list/Receipts'
+  /api/v1/forecasts:
+    get:
+      $ref: '#/components/x-list/Forecasts'
+    post:
+      $ref: '#/components/x-mutation/CreateForecast'
+  /api/v1/forecast-explanations:
+    post:
+      $ref: '#/components/x-mutation/CreateForecastExplanation'
+  /api/v1/risks:
+    get:
+      $ref: '#/components/x-get/Risks'
+  /api/v1/recommendations:
+    get:
+      $ref: '#/components/x-get/Recommendations'
+  /api/v1/simulations:
+    post:
+      $ref: '#/components/x-mutation/CreateSimulation'
+  /api/v1/purchase-orders:
+    get:
+      $ref: '#/components/x-list/PurchaseOrders'
+    post:
+      $ref: '#/components/x-mutation/CreatePurchaseOrder'
+  /api/v1/purchase-orders/{id}/submit:
+    post:
+      $ref: '#/components/x-mutation/PurchaseAction'
+  /api/v1/purchase-orders/{id}/approve:
+    post:
+      $ref: '#/components/x-mutation/ApprovalDecision'
+  /api/v1/purchase-orders/{id}/reject:
+    post:
+      $ref: '#/components/x-mutation/ApprovalDecision'
+  /api/v1/purchase-orders/{id}/release:
+    post:
+      $ref: '#/components/x-mutation/PurchaseAction'
+  /api/v1/purchase-orders/{id}/cancel:
+    post:
+      $ref: '#/components/x-mutation/PurchaseAction'
+  /api/v1/purchase-orders/{id}/receive:
+    post:
+      $ref: '#/components/x-mutation/ReceivePurchaseOrder'
+  /api/v1/purchase-orders/{id}/request-changes:
+    post:
+      $ref: '#/components/x-mutation/RequestPurchaseOrderChanges'
+  /api/v1/transfers:
+    get:
+      $ref: '#/components/x-list/Transfers'
+    post:
+      $ref: '#/components/x-mutation/CreateTransfer'
+  /api/v1/transfers/{id}/dispatch:
+    post:
+      $ref: '#/components/x-mutation/TransferDispatch'
+  /api/v1/transfers/{id}/receive:
+    post:
+      $ref: '#/components/x-mutation/ReceiveTransfer'
+  /api/v1/transfers/{id}/submit:
+    post:
+      $ref: '#/components/x-mutation/TransferSubmit'
+  /api/v1/transfers/{id}/approve:
+    post:
+      $ref: '#/components/x-mutation/TransferApprove'
+  /api/v1/transfers/{id}/reject:
+    post:
+      $ref: '#/components/x-mutation/TransferReject'
+  /api/v1/transfers/{id}/cancel:
+    post:
+      $ref: '#/components/x-mutation/TransferCancel'
+  /api/v1/product-categories:
+    get:
+      $ref: '#/components/x-list/ProductCategories'
+    post:
+      $ref: '#/components/x-mutation/CreateProductCategory'
+  /api/v1/product-categories/{id}:
+    patch:
+      $ref: '#/components/x-mutation/RenameProductCategory'
+  /api/v1/products/{id}/metadata:
+    patch:
+      $ref: '#/components/x-mutation/AssignProductCategory'
+  /api/v1/product-barcodes:
+    get:
+      $ref: '#/components/x-list/ProductBarcodes'
+    post:
+      $ref: '#/components/x-mutation/CreateProductBarcode'
+  /api/v1/product-units:
+    get:
+      $ref: '#/components/x-list/ProductUnits'
+    post:
+      $ref: '#/components/x-mutation/CreateProductUnit'
+  /api/v1/purchase-orders/{id}:
+    patch:
+      $ref: '#/components/x-mutation/EditPurchaseOrder'
+  /api/v1/purchase-orders/{id}/recall:
+    post:
+      $ref: '#/components/x-mutation/RecallPurchaseOrder'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: A verified Cognito access token. The server also accepts its BFF session cookie.
+  parameters:
+    Organization:
+      name: X-Organization-ID
+      in: header
+      required: true
+      schema:
+        $ref: '#/components/schemas/UUID'
+    Idempotency:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 100
+    Offset:
+      name: offset
+      in: query
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 100000
+        default: 0
+    PurchaseOrderStatus:
+      name: status
+      in: query
+      schema:
+        type: string
+        enum:
+          - draft
+          - pending_approval
+          - approved
+          - rejected
+          - released
+          - partially_received
+          - completed
+          - cancelled
+    PurchaseOrderID:
+      name: purchase_order_id
+      in: query
+      schema:
+        $ref: '#/components/schemas/UUID'
+    ID:
+      name: id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/UUID'
+    TransferOrderID:
+      name: transfer_order_id
+      in: query
+      schema:
+        $ref: '#/components/schemas/UUID'
+      description: Optional transfer approval-history filter.
+  requestBodies:
+    OrganizationInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OrganizationInput'
+          example:
+            name: North Store
+            currency: THB
+    BranchInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/BranchInput'
+          example:
+            name: Sukhumvit
+            code: BKK-01
+    LocationInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/LocationInput'
+          example:
+            branch_id: 00000000-0000-0000-0000-000000000001
+            name: Backroom
+            kind: backroom
+    ProductInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProductInput'
+          example:
+            sku: RICE-5KG
+            name: Rice 5kg
+            unit: bag
+            safety_stock_milli: 1000
+    SupplierInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SupplierInput'
+          example:
+            name: Example Supply
+            lead_time_days: 2
+    SupplierProductInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SupplierProductInput'
+          example:
+            supplier_id: 00000000-0000-0000-0000-000000000001
+            product_id: 00000000-0000-0000-0000-000000000002
+            unit_cost_minor: 12500
+            moq_milli: 1000
+            pack_milli: 1000
+    ApprovalPolicyInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApprovalPolicyInput'
+          example:
+            name: Two authorities
+            min_amount_minor: 0
+            branch_id: 00000000-0000-0000-0000-000000000001
+            expires_after_hours: 24
+            require_distinct_approvers: true
+            steps:
+              - approver_role: purchasing_manager
+                allow_self_approval: false
+              - approver_role: organization_admin
+                allow_self_approval: false
+    ApprovalPolicyEditInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApprovalPolicyEditInput'
+          example:
+            name: Updated approval
+            min_amount_minor: 0
+            approver_role: purchasing_manager
+            version: 1
+    PolicyVersionInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PolicyVersionInput'
+          example:
+            version: 1
+    MembershipInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MembershipInput'
+          example:
+            subject: cognito-subject
+            role: viewer
+            branch_ids: []
+    AdjustmentInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AdjustmentInput'
+          example:
+            location_id: 00000000-0000-0000-0000-000000000001
+            product_id: 00000000-0000-0000-0000-000000000002
+            quantity_milli: 1000
+            reason: Opening count
+    SalesImportInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SalesImportInput'
+          example:
+            source: erp-export
+            rows:
+              - source_id: sale-001
+                branch_id: 00000000-0000-0000-0000-000000000001
+                product_id: 00000000-0000-0000-0000-000000000002
+                date: '2026-10-18'
+                quantity_milli: 1000
+    ForecastInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ForecastInput'
+          example:
+            branch_id: 00000000-0000-0000-0000-000000000001
+            product_id: 00000000-0000-0000-0000-000000000002
+    SimulationInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SimulationInput'
+          example:
+            branch_id: 00000000-0000-0000-0000-000000000001
+            product_id: 00000000-0000-0000-0000-000000000002
+            transfer_milli: 1000
+            purchase_milli: 2000
+            arrival_day: 2
+            transfer_arrival_day: 1
+            purchase_arrival_day: 2
+            safety_stock_milli: 1000
+            supplier_id: 00000000-0000-0000-0000-000000000003
+            source_location_id: 00000000-0000-0000-0000-000000000004
+    PurchaseOrderInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PurchaseOrderInput'
+          example:
+            supplier_id: 00000000-0000-0000-0000-000000000001
+            location_id: 00000000-0000-0000-0000-000000000002
+            expected_date: '2026-10-21'
+            items:
+              - product_id: 00000000-0000-0000-0000-000000000003
+                quantity_milli: 1000
+    TransferInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TransferInput'
+          example:
+            source_location_id: 00000000-0000-0000-0000-000000000001
+            destination_location_id: 00000000-0000-0000-0000-000000000002
+            expected_date: '2026-10-20'
+            items:
+              - product_id: 00000000-0000-0000-0000-000000000003
+                quantity_milli: 1000
+    ItemsInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ItemsInput'
+          example:
+            items:
+              - product_id: 00000000-0000-0000-0000-000000000003
+                quantity_milli: 1000
+    StockCountInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/StockCountInput'
+          example:
+            location_id: 00000000-0000-0000-0000-000000000001
+            reason: Cycle count
+            items:
+              - product_id: 00000000-0000-0000-0000-000000000002
+                counted_milli: 1000
+    SnapshotInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SnapshotInput'
+          example:
+            source: warehouse-wms
+            snapshot_id: inventory-2026-10-19T00:00:00Z
+            location_id: 00000000-0000-0000-0000-000000000001
+            observed_at: '2026-10-19T00:00:00Z'
+            items:
+              - product_id: 00000000-0000-0000-0000-000000000002
+                counted_milli: 1000
+    EmptyInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            maxProperties: 0
+          example: {}
+    DecisionRequest:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/DecisionRequest'
+          example:
+            version: 2
+            step_index: 0
+    RequestChangesInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/RequestChangesInput'
+          example:
+            reason: Reduce quantity after reviewing demand.
+            version: 2
+            step_index: 0
+    ReceiptInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ReceiptInput'
+          example:
+            items:
+              - product_id: 00000000-0000-0000-0000-000000000003
+                quantity_milli: 800
+                rejected_milli: 200
+                rejection_reason: Damaged cartons
+    CatalogLifecycleInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CatalogLifecycleInput'
+          example:
+            expected_version: 1
+    PurchaseOrderEditInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PurchaseOrderEditInput'
+          example:
+            supplier_id: 00000000-0000-0000-0000-000000000001
+            location_id: 00000000-0000-0000-0000-000000000002
+            expected_date: '2026-10-21'
+            version: 2
+            items:
+              - product_id: 00000000-0000-0000-0000-000000000003
+                quantity_milli: 1000
+    RecallInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/RecallInput'
+          example:
+            version: 3
+            reason: Delivery schedule changed.
+    ProductCategoryInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProductCategoryInput'
+          example:
+            name: Pantry
+    ProductMetadataInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProductMetadataInput'
+          example:
+            category_id: 00000000-0000-0000-0000-000000000001
+    ProductBarcodeInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProductBarcodeInput'
+          example:
+            product_id: 00000000-0000-0000-0000-000000000001
+            barcode: '8850000000000'
+    ProductUnitInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProductUnitInput'
+          example:
+            product_id: 00000000-0000-0000-0000-000000000001
+            name: Case
+            conversion_milli: 12000
+    TransferPolicyInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TransferPolicyInput'
+          example:
+            source_branch_id: 00000000-0000-0000-0000-000000000001
+            destination_branch_id: 00000000-0000-0000-0000-000000000002
+            lead_time_days: 1
+            cost_minor: 200
+  responses:
+    Error:
+      description: Error envelope.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Me:
+      description: Caller and memberships.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Me'
+    Organization:
+      description: Organization.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Organization'
+    OrganizationList:
+      description: Organization list.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OrganizationList'
+  schemas:
+    UUID:
+      type: string
+      format: uuid
+    Milli:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 1000000000000
+    PositiveMilli:
+      type: integer
+      format: int64
+      minimum: 1
+      maximum: 1000000000000
+    Minor:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 1000000000
+    Date:
+      type: string
+      format: date
+    Timestamp:
+      type: string
+      format: date-time
+    Role:
+      type: string
+      enum:
+        - organization_admin
+        - purchasing_manager
+        - branch_manager
+        - inventory_operator
+        - viewer
+    DecisionRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - version
+        - step_index
+      properties:
+        reason:
+          type: string
+          maxLength: 2000
+        version:
+          type: integer
+          minimum: 1
+          description: Required optimistic concurrency guard; the current order version must match.
+        step_index:
+          type: integer
+          minimum: 0
+          description: Required optimistic concurrency guard; the current approval step must match.
+    RequestChangesInput:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+        - version
+        - step_index
+      properties:
+        reason:
+          type: string
+          maxLength: 2000
+        version:
+          type: integer
+          minimum: 1
+          description: Required optimistic concurrency guard; the current order version must match.
+        step_index:
+          type: integer
+          minimum: 0
+          description: Required optimistic concurrency guard; the current approval step must match.
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+    OrganizationInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          default: THB
+    Organization:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - currency
+        - role
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        name:
+          type: string
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        role:
+          type: string
+          enum:
+            - organization_admin
+    OrganizationList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Organization'
+    Membership:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - organization_id
+        - name
+        - role
+        - branch_ids
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        organization_id:
+          $ref: '#/components/schemas/UUID'
+        name:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        branch_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/UUID'
+    Me:
+      type: object
+      additionalProperties: false
+      required:
+        - subject
+        - memberships
+      properties:
+        subject:
+          type: string
+        memberships:
+          type: array
+          items:
+            $ref: '#/components/schemas/Membership'
+    BranchInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - code
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        code:
+          type: string
+          minLength: 1
+          maxLength: 40
+    Branch:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - code
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        name:
+          type: string
+        code:
+          type: string
+    LocationInput:
+      type: object
+      additionalProperties: false
+      required:
+        - branch_id
+        - name
+        - kind
+      properties:
+        branch_id:
+          $ref: '#/components/schemas/UUID'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        kind:
+          type: string
+          enum:
+            - shelf
+            - backroom
+            - warehouse
+    Location:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - organization_id
+        - branch_id
+        - name
+        - kind
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        organization_id:
+          $ref: '#/components/schemas/UUID'
+        branch_id:
+          $ref: '#/components/schemas/UUID'
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+            - shelf
+            - backroom
+            - warehouse
+        branch_name:
+          type: string
+    ProductInput:
+      type: object
+      additionalProperties: false
+      required:
+        - sku
+        - name
+      properties:
+        sku:
+          type: string
+          minLength: 1
+          maxLength: 80
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        unit:
+          type: string
+          minLength: 1
+          maxLength: 30
+          default: unit
+        safety_stock_milli:
+          $ref: '#/components/schemas/Milli'
+    ProductUpdateInput:
+      type: object
+      additionalProperties: false
+      required:
+        - sku
+        - name
+        - safety_stock_milli
+        - expected_sku
+        - expected_name
+        - expected_safety_stock_milli
+      properties:
+        sku:
+          type: string
+          minLength: 1
+          maxLength: 80
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        safety_stock_milli:
+          $ref: '#/components/schemas/Milli'
+        expected_sku:
+          type: string
+          minLength: 1
+          maxLength: 80
+        expected_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        expected_safety_stock_milli:
+          $ref: '#/components/schemas/Milli'
+    Product:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - organization_id
+        - sku
+        - name
+        - unit
+        - safety_stock_milli
+        - archived_at
+        - lifecycle_version
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        organization_id:
+          $ref: '#/components/schemas/UUID'
+        sku:
+          type: string
+        name:
+          type: string
+        unit:
+          type: string
+        safety_stock_milli:
+          $ref: '#/components/schemas/Milli'
+        archived_at:
+          $ref: '#/components/schemas/Timestamp'
+          nullable: true
+        lifecycle_version:
+          type: integer
+          format: int64
+          minimum: 1
+        category_id:
+          $ref: '#/components/schemas/UUID'
+          nullable: true
+    SupplierInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - lead_time_days
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        lead_time_days:
+          type: integer
+          minimum: 0
+          maximum: 365
+    Supplier:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - organization_id
+        - name
+        - lead_time_days
+        - archived_at
+        - lifecycle_version
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        organization_id:
+          $ref: '#/components/schemas/UUID'
+        name:
+          type: string
+        lead_time_days:
+          type: integer
+        archived_at:
+          $ref: '#/components/schemas/Timestamp'
+          nullable: true
+        lifecycle_version:
+          type: integer
+          format: int64
+          minimum: 1
+    SupplierUpdateInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - lead_time_days
+        - expected_name
+        - expected_lead_time_days
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        lead_time_days:
+          type: integer
+          minimum: 0
+          maximum: 365
+        expected_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        expected_lead_time_days:
+          type: integer
+          minimum: 0
+          maximum: 365
+    SupplierProductInput:
+      type: object
+      additionalProperties: false
+      required:
+        - supplier_id
+        - product_id
+        - unit_cost_minor
+        - moq_milli
+        - pack_milli
+      properties:
+        supplier_id:
+          $ref: '#/components/schemas/UUID'
+        product_id:
+          $ref: '#/components/schemas/UUID'
+        unit_cost_minor:
+          $ref: '#/components/schemas/Minor'
+        moq_milli:
+          $ref: '#/components/schemas/PositiveMilli'
+        pack_milli:
+          $ref: '#/components/schemas/PositiveMilli'
+    SupplierProduct:
+      type: object
+      description: Persisted supplier-product terms. List rows additionally include display names and SKU; id aliases product_id, so use the supplier/product pair as identity.
+      additionalProperties: false
+      required:
+        - organization_id
+        - supplier_id
+        - product_id
+        - unit_cost_minor
+        - moq_milli
+        - pack_milli
+        - id
+      properties:
+        organization_id:
+          $ref: '#/components/schemas/UUID'
+        supplier_id:
+          $ref: '#/components/schemas/UUID'
+        product_id:
+          $ref: '#/components/schemas/UUID'
+        unit_cost_minor:
+          $ref: '#/components/schemas/Minor'
+        moq_milli:
+          $ref: '#/components/schemas/PositiveMilli'
+        pack_milli:
+          $ref: '#/components/schemas/PositiveMilli'
+        product_name:
+          type: string
+          readOnly: true
+        supplier_name:
+          type: string
+          readOnly: true
+        sku:
+          type: string
+          readOnly: true
+        id:
+          $ref: '#/components/schemas/UUID'
+    ApprovalPolicyInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - min_amount_minor
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        min_amount_minor:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9000000000000000
+        approver_role:
+          type: string
+          enum:
+            - organization_admin
+            - purchasing_manager
+            - branch_manager
+          description: Legacy single-step input. Required when steps is omitted.
+        allow_self_approval:
+          type: boolean
+          description: Legacy single-step input; defaults to false when omitted.
+        branch_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Omit or use null for organization-wide scope; branch-restricted administrators must supply an authorized branch.
+        expires_after_hours:
+          type: integer
+          minimum: 1
+          maximum: 720
+          default: 24
+        require_distinct_approvers:
+          type: boolean
+          default: true
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/ApprovalStepInput'
+    ApprovalPolicyEditInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - min_amount_minor
+        - version
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        min_amount_minor:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9000000000000000
+        approver_role:
+          type: string
+          enum:
+            - organization_admin
+            - purchasing_manager
+            - branch_manager
+          description: Legacy single-step input. Required when steps is omitted.
+        allow_self_approval:
+          type: boolean
+          description: Legacy single-step input; defaults to false when omitted.
+        branch_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Omit or use null for organization-wide scope; branch-restricted administrators must supply an authorized branch.
+        expires_after_hours:
+          type: integer
+          minimum: 1
+          maximum: 720
+          default: 24
+        require_distinct_approvers:
+          type: boolean
+          default: true
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/ApprovalStepInput'
+        version:
+          type: integer
+          minimum: 1
+          description: Required current policy version. Missing, null or invalid values return 422; stale values return 409.
+      description: Full replacement of the create fields. Omitted optional fields reset to create defaults. Does not change active state or already-submitted purchase-order snapshots.
+    PolicyVersionInput:
+      type: object
+      additionalProperties: false
+      required:
+        - version
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: Required current policy version. Missing, null or invalid values return 422; stale values return 409.
+    ApprovalStepInput:
+      type: object
+      additionalProperties: false
+      required:
+        - approver_role
+        - allow_self_approval
+      properties:
+        approver_role:
+          type: string
+          enum:
+            - organization_admin
+            - purchasing_manager
+            - branch_manager
+        allow_self_approval:
+          type: boolean
+    ApprovalPolicy:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - organization_id
+        - name
+        - min_amount_minor
+        - approver_role
+        - allow_self_approval
+        - expires_after_hours
+        - require_distinct_approvers
+        - version
+        - active
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        organization_id:
+          $ref: '#/components/schemas/UUID'
+        name:
+          type: string
+        min_amount_minor:
+          type: integer
+          format: int64
+        approver_role:
+          type: string
+        allow_self_approval:
+          type: boolean
+        branch_id:
+          $ref: '#/components/schemas/UUID'
+          nullable: true
+        steps:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/ApprovalStepInput'
+        expires_after_hours:
+          type: integer
+          minimum: 1
+          maximum: 720
+        require_distinct_approvers:
+          type: boolean
+        version:
+          type: integer
+          minimum: 1
+          default: 1
+        active:
+          type: boolean
+          default: true
+          description: Only active matching policies can be selected for new submissions. Existing submitted snapshots remain unchanged.
+      description: Shared purchase-order and transfer approval policy. The policy must match the document organization, authorized branch scope, and minimum known valuation. A non-draft transfer without a matching active policy or known valuation is rejected with 409; a matching transfer snapshots the policy and enters pending_approval without reserving stock.
+    MembershipInput:
+      type: object
+      additionalProperties: false
+      required:
+        - subject
+        - role
+      properties:
+        subject:
+          type: string
+          minLength: 1
+        role:
+          $ref: '#/components/schemas/Role'
+        branch_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/UUID'
+    MembershipRecord:
+      type: object
+      additionalProperties: false
+      required:
+        - organization_id
+        - subject
+        - role
+        - branch_ids
+      properties:
+        organization_id:
+          $ref: '#/components/schemas/UUID'
+        subject:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        branch_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/UUID'
+    ImportJob:
+      type: object
+      additionalProperties: false
+      description: An atomically committed sales import. New jobs record submitted_count = row_count + duplicate_count. All three lifecycle values are null together for historical jobs whose original counts and completion time were not recorded.
+      required:
+        - id
+        - organization_id
+        - source
+        - row_count
+        - submitted_count
+        - duplicate_count
+        - status
+        - actor
+        - created_at
+        - completed_at
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        organization_id:
+          $ref: '#/components/schemas/UUID'
+        source:
+          type: string
+        row_count:
+          type: integer
+          minimum: 0
+          maximum: 10000
+          description: Rows inserted by this job; retained for compatibility.
+        submitted_count:
+          type: integer
+          minimum: 1
+          maximum: 10000
+          nullable: true
+        duplicate_count:
+          type: integer
+          minimum: 0
+          maximum: 10000
+          nullable: true
+        status:
+          type: string
+          enum:
+            - committed
+        actor:
+          type: string
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Server processing completion time, at or after created_at. Null for legacy jobs.
+    SalesImportResult:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - inserted
+        - duplicates
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        inserted:
+          type: integer
+          minimum: 0
+        duplicates:
+          type: integer
+          minimum: 0
+    LineItem:
+      type: object
+      additionalProperties: false
+      required:
+        - product_id
+        - quantity_milli
+      properties:
+        product_id:
+          $ref: '#/components/schemas/UUID'
+        quantity_milli:
+          $ref: '#/components/schemas/PositiveMilli'
+    ItemsInput:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/LineItem'
+    AdjustmentInput:
+      type: object
+      additionalProperties: false
+      required:
+        - location_id
+        - product_id
+        - quantity_milli
+        - reason
+      properties:
+        location_id:
+          $ref: '#/components/schemas/UUID'
+        product_id:
+          $ref: '#/components/schemas/UUID'
+        quantity_milli:
+          type: integer
+          format: int64
+          minimum: -1000000000000
+          maximum: 1000000000000
+          not:
+            const: 0
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    CountedItem:
+      type: object
+      additionalProperties: false
+      required:
+        - product_id
+        - counted_milli
+      properties:
+        product_id:
+          $ref: '#/components/schemas/UUID'
+        counted_milli:
+          $ref: '#/components/schemas/Milli'
+    StockCountInput:
+      type: object
+      additionalProperties: false
+      required:
+        - location_id
+        - reason
+        - items
+      properties:
+        location_id:
+          $ref: '#/components/schemas/UUID'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/CountedItem'
+    SnapshotInput:
+      type: object
+      additionalProperties: false
+      required:
+        - source
+        - snapshot_id
+        - location_id
+        - observed_at
+        - items
+      properties:
+        source:
+          type: string
+          minLength: 1
+          maxLength: 200
+        snapshot_id:
+          type: string
+          minLength: 1
+          maxLength: 200
+        location_id:
+          $ref: '#/components/schemas/UUID'
+        observed_at:
+          $ref: '#/components/schemas/Timestamp'
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/CountedItem'
+    SalesRow:
+      type: object
+      additionalProperties: false
+      required:
+        - source_id
+        - branch_id
+        - product_id
+        - date
+        - quantity_milli
+      properties:
+        source_id:
+          type: string
+          minLength: 1
+          maxLength: 200
+        branch_id:
+          $ref: '#/components/schemas/UUID'
+        product_id:
+          $ref: '#/components/schemas/UUID'
+        date:
+          $ref: '#/components/schemas/Date'
+        quantity_milli:
+          $ref: '#/components/schemas/Milli'
+    SalesImportInput:
+      type: object
+      additionalProperties: false
+      required:
+        - source
+        - rows
+      properties:
+        source:
+          type: string
+          minLength: 1
+        rows:
+          type: array
+          minItems: 1
+          maxItems: 10000
+          items:
+            $ref: '#/components/schemas/SalesRow'
+    ForecastInput:
+      type: object
+      additionalProperties: false
+      required:
+        - branch_id
+        - product_id
+      properties:
+        branch_id:
+          $ref: '#/components/schemas/UUID'
+        product_id:
+          $ref: '#/components/schemas/UUID'
+    ForecastPoint:
+      type: object
+      additionalProperties: false
+      required:
+        - date
+        - quantity_milli
+      properties:
+        date:
+          $ref: '#/components/schemas/Date'
+        quantity_milli:
+          $ref: '#/components/schemas/Milli'
+    ForecastResult:
+      type: object
+      additionalProperties: false
+      required:
+        - model
+        - model_version
+        - metrics
+        - points
+        - training_rows
+        - generated_at
+        - limitations
+      properties:
+        model:
+          type: string
+          minLength: 1
+        model_version:
+          type: string
+          minLength: 1
+        metrics:
+          type: object
+          additionalProperties:
+            type: number
+            nullable: true
+        points:
+          type: array
+          minItems: 7
+          maxItems: 7
+          items:
+            $ref: '#/components/schemas/ForecastPoint'
+        training_rows:
+          type: integer
+          minimum: 0
+        generated_at:
+          $ref: '#/components/schemas/Timestamp'
+        limitations:
+          type: array
+          items:
+            type: string
+    ForecastRun:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - organization_id
+        - branch_id
+        - product_id
+        - result
+        - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        organization_id:
+          $ref: '#/components/schemas/UUID'
+        branch_id:
+          $ref: '#/components/schemas/UUID'
+        product_id:
+          $ref: '#/components/schemas/UUID'
+        result:
+          $ref: '#/components/schemas/ForecastResult'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        product_name:
+          type: string
+        branch_name:
+          type: string
+    Arrival:
+      type: object
+      additionalProperties: false
+      required:
+        - day
+        - quantity_milli
+      properties:
+        day:
+          type: integer
+          minimum: 0
+        quantity_milli:
+          $ref: '#/components/schemas/Milli'
+    Projection:
+      type: object
+      additionalProperties: false
+      required:
+        - daily_milli
+        - first_stockout_day
+        - shortage_milli
+        - ending_milli
+        - safety_stock_milli
+      properties:
+        daily_milli:
+          type: array
+          items:
+            type: integer
+            format: int64
+        first_stockout_day:
+          type: integer
+          minimum: -1
+        shortage_milli:
+          $ref: '#/components/schemas/Milli'
+        ending_milli:
+          type: integer
+          format: int64
+        safety_stock_milli:
+          $ref: '#/components/schemas/Milli'
+    Risk:
+      type: object
+      additionalProperties: false
+      required:
+        - branch_id
+        - product_id
+        - forecast_id
+        - product_name
+        - on_hand_milli
+        - reserved_milli
+        - safety_stock_milli
+        - demand_milli
+        - arrivals
+        - projection
+        - severity
+        - reason
+        - evaluated_at
+      properties:
+        branch_id:
+          $ref: '#/components/schemas/UUID'
+        product_id:
+          $ref: '#/components/schemas/UUID'
+        forecast_id:
+          $ref: '#/components/schemas/UUID'
+        product_name:
+          type: string
+        on_hand_milli:
+          $ref: '#/components/schemas/Milli'
+        reserved_milli:
+          $ref: '#/components/schemas/Milli'
+        safety_stock_milli:
+          $ref: '#/components/schemas/Milli'
+        demand_milli:
+          type: array
+          items:
+            $ref: '#/components/schemas/Milli'
+        arrivals:
+          type: array
+          items:
+            $ref: '#/components/schemas/Arrival'
+        projection:
+          $ref: '#/components/schemas/Projection'
+        severity:
+          type: string
+          enum:
+            - healthy
+            - warning
+            - critical
+        reason:
+          type: string
+        evaluated_at:
+          $ref: '#/components/schemas/Timestamp'
+    SimulationInput:
+      type: object
+      additionalProperties: false
+      required:
+        - branch_id
+        - product_id
+        - transfer_milli
+        - purchase_milli
+        - arrival_day
+      properties:
+        branch_id:
+          $ref: '#/components/schemas/UUID'
+        product_id:
+          $ref: '#/components/schemas/UUID'
+        transfer_milli:
+          $ref: '#/components/schemas/Milli'
+        purchase_milli:
+          $ref: '#/components/schemas/Milli'
+        arrival_day:
+          type: integer
+          minimum: 0
+          maximum: 89
+          description: Legacy shared arrival day used when a more specific arrival day is absent.
+        transfer_arrival_day:
+          type: integer
+          minimum: 0
+          maximum: 89
+        purchase_arrival_day:
+          type: integer
+          minimum: 0
+          maximum: 89
+        safety_stock_milli:
+          $ref: '#/components/schemas/Milli'
+        supplier_id:
+          $ref: '#/components/schemas/UUID'
+        source_location_id:
+          $ref: '#/components/schemas/UUID'
+    Simulation:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - organization_id
+        - branch_id
+        - product_id
+        - input
+        - result
+        - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        organization_id:
+          $ref: '#/components/schemas/UUID'
+        branch_id:
+          $ref: '#/components/schemas/UUID'
+        product_id:
+          $ref: '#/components/schemas/UUID'
+        input:
+          $ref: '#/components/schemas/SimulationInput'
+        result:
+          type: object
+          additionalProperties: false
+          required:
+            - projection
+            - baseline_projection
+            - hypothetical
+            - constraints_validated
+            - timing_policy_validated
+            - timing_feasible
+            - source_projection
+            - cost_minor
+            - limitations
+          properties:
+            projection:
+              $ref: '#/components/schemas/Projection'
+            baseline_projection:
+              $ref: '#/components/schemas/Projection'
+            hypothetical:
+              type: boolean
+              enum:
+                - true
+            constraints_validated:
+              type: boolean
+            timing_policy_validated:
+              type: boolean
+            timing_feasible:
+              type: boolean
+              nullable: true
+            source_projection:
+              $ref: '#/components/schemas/Projection'
+              nullable: true
+            cost_minor:
+              type: integer
+              format: int64
+              minimum: 0
+              maximum: 9000000000000000
+              nullable: true
+            limitations:
+              type: array
+              items:
+                type: string
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    PurchaseOrderInput:
+      type: object
+      additionalProperties: false
+      required:
+        - supplier_id
+        - location_id
+        - expected_date
+        - items
+      properties:
+        supplier_id:
+          $ref: '#/components/schemas/UUID'
+        location_id:
+          $ref: '#/components/schemas/UUID'
+        expected_date:
+          $ref: '#/components/schemas/Date'
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/LineItem'
+    PurchaseOrder:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - organization_id
+        - supplier_id
+        - location_id
+        - status
+        - total_minor
+        - currency
+        - supplier_name
+        - lead_time_days
+        - expected_date
+        - created_by
+        - version
+        - allow_self_approval
+        - created_at
+        - approval_step_index
+        - require_distinct_approvers
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        organization_id:
+          $ref: '#/components/schemas/UUID'
+        supplier_id:
+          $ref: '#/components/schemas/UUID'
+        location_id:
+          $ref: '#/components/schemas/UUID'
+        status:
+          type: string
+          enum:
+            - draft
+            - pending_approval
+            - approved
+            - rejected
+            - released
+            - partially_received
+            - completed
+            - cancelled
+        total_minor:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9000000000000000
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        supplier_name:
+          type: string
+        lead_time_days:
+          type: integer
+          minimum: 0
+          maximum: 365
+        expected_date:
+          $ref: '#/components/schemas/Date'
+        created_by:
+          type: string
+        version:
+          type: integer
+          minimum: 1
+        approved_version:
+          type: integer
+          nullable: true
+        approver_role:
+          $ref: '#/components/schemas/Role'
+          nullable: true
+        allow_self_approval:
+          type: boolean
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        location_name:
+          type: string
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - organization_id
+              - purchase_order_id
+              - product_id
+              - quantity_milli
+              - received_milli
+              - unit_cost_minor
+            properties:
+              organization_id:
+                $ref: '#/components/schemas/UUID'
+              purchase_order_id:
+                $ref: '#/components/schemas/UUID'
+              product_id:
+                $ref: '#/components/schemas/UUID'
+              quantity_milli:
+                $ref: '#/components/schemas/PositiveMilli'
+              received_milli:
+                $ref: '#/components/schemas/Milli'
+              unit_cost_minor:
+                $ref: '#/components/schemas/Minor'
+        approval_steps:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/ApprovalStepInput'
+        approval_step_index:
+          type: integer
+          minimum: 0
+        approval_expires_at:
+          $ref: '#/components/schemas/Timestamp'
+          nullable: true
+        require_distinct_approvers:
+          type: boolean
+        approval_policy_id:
+          $ref: '#/components/schemas/UUID'
+          nullable: true
+    TransferInput:
+      type: object
+      additionalProperties: false
+      required:
+        - source_location_id
+        - destination_location_id
+        - items
+      properties:
+        source_location_id:
+          $ref: '#/components/schemas/UUID'
+        destination_location_id:
+          $ref: '#/components/schemas/UUID'
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/LineItem'
+        expected_date:
+          $ref: '#/components/schemas/Date'
+          description: Optional expected arrival date. The server accepts only UTC today or later.
+    Transfer:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - organization_id
+        - source_location_id
+        - destination_location_id
+        - status
+        - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        organization_id:
+          $ref: '#/components/schemas/UUID'
+        source_location_id:
+          $ref: '#/components/schemas/UUID'
+        destination_location_id:
+          $ref: '#/components/schemas/UUID'
+        approval_policy_id:
+          $ref: '#/components/schemas/UUID'
+          nullable: true
+        approval_steps:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/ApprovalStepInput'
+        approval_step_index:
+          type: integer
+          minimum: 0
+        approval_expires_at:
+          $ref: '#/components/schemas/Timestamp'
+          nullable: true
+        require_distinct_approvers:
+          type: boolean
+        approver_role:
+          $ref: '#/components/schemas/Role'
+          nullable: true
+        allow_self_approval:
+          type: boolean
+        version:
+          type: integer
+          minimum: 1
+        approved_version:
+          type: integer
+          nullable: true
+        created_by:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum:
+            - draft
+            - pending_approval
+            - approved
+            - rejected
+            - reserved
+            - in_transit
+            - partially_received
+            - completed
+            - cancelled
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        source_name:
+          type: string
+        destination_name:
+          type: string
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - organization_id
+              - transfer_order_id
+              - product_id
+              - quantity_milli
+              - received_milli
+            properties:
+              organization_id:
+                $ref: '#/components/schemas/UUID'
+              transfer_order_id:
+                $ref: '#/components/schemas/UUID'
+              product_id:
+                $ref: '#/components/schemas/UUID'
+              quantity_milli:
+                $ref: '#/components/schemas/PositiveMilli'
+              received_milli:
+                $ref: '#/components/schemas/Milli'
+        expected_date:
+          $ref: '#/components/schemas/Date'
+          nullable: true
+    InventoryBalance:
+      type: object
+      additionalProperties: false
+      required:
+        - organization_id
+        - location_id
+        - product_id
+        - on_hand_milli
+        - reserved_milli
+        - updated_at
+      properties:
+        organization_id:
+          $ref: '#/components/schemas/UUID'
+        location_id:
+          $ref: '#/components/schemas/UUID'
+        product_id:
+          $ref: '#/components/schemas/UUID'
+        on_hand_milli:
+          $ref: '#/components/schemas/Milli'
+        reserved_milli:
+          $ref: '#/components/schemas/Milli'
+        available_milli:
+          type: integer
+          format: int64
+        updated_at:
+          $ref: '#/components/schemas/Timestamp'
+        product_name:
+          type: string
+        sku:
+          type: string
+        location_name:
+          type: string
+        kind:
+          type: string
+        branch_id:
+          $ref: '#/components/schemas/UUID'
+    ReceiptLineInput:
+      type: object
+      additionalProperties: false
+      required:
+        - product_id
+      properties:
+        product_id:
+          $ref: '#/components/schemas/UUID'
+        quantity_milli:
+          $ref: '#/components/schemas/Milli'
+        accepted_milli:
+          $ref: '#/components/schemas/Milli'
+        rejected_milli:
+          $ref: '#/components/schemas/Milli'
+        rejection_reason:
+          type: string
+          maxLength: 500
+    ReceiptInput:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ReceiptLineInput'
+    GoodsReceiptItem:
+      type: object
+      additionalProperties: false
+      required:
+        - product_id
+        - accepted_milli
+        - rejected_milli
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        organization_id:
+          $ref: '#/components/schemas/UUID'
+        goods_receipt_id:
+          $ref: '#/components/schemas/UUID'
+        product_id:
+          $ref: '#/components/schemas/UUID'
+        accepted_milli:
+          $ref: '#/components/schemas/Milli'
+        rejected_milli:
+          $ref: '#/components/schemas/Milli'
+        rejection_reason:
+          type: string
+          nullable: true
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    Receipt:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - organization_id
+        - document_id
+        - document_type
+        - items
+        - actor
+        - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        organization_id:
+          $ref: '#/components/schemas/UUID'
+        document_id:
+          $ref: '#/components/schemas/UUID'
+        document_type:
+          type: string
+          enum:
+            - purchase
+            - transfer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GoodsReceiptItem'
+        actor:
+          type: string
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    ForecastExplanation:
+      type: object
+      additionalProperties: false
+      required:
+        - forecast_id
+        - explanation
+        - facts
+      properties:
+        forecast_id:
+          $ref: '#/components/schemas/UUID'
+        facts:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+            minimum: 0
+        explanation:
+          type: object
+          additionalProperties: false
+          required:
+            - fact_ids
+            - caveat_codes
+            - provider
+            - model_id
+            - prompt_version
+            - input_sha256
+            - latency_ms
+            - input_tokens
+            - output_tokens
+            - estimated_cost_usd
+            - generated_at
+          properties:
+            fact_ids:
+              type: array
+              minItems: 1
+              items:
+                type: string
+            caveat_codes:
+              type: array
+              items:
+                type: string
+            provider:
+              type: string
+              enum:
+                - bedrock
+            model_id:
+              type: string
+            prompt_version:
+              type: string
+            input_sha256:
+              type: string
+              pattern: ^[a-f0-9]{64}$
+            latency_ms:
+              type: integer
+              minimum: 0
+            input_tokens:
+              type: integer
+              minimum: 0
+            output_tokens:
+              type: integer
+              minimum: 0
+            estimated_cost_usd:
+              type: string
+            generated_at:
+              $ref: '#/components/schemas/Timestamp'
+    CatalogLifecycleInput:
+      type: object
+      additionalProperties: false
+      required:
+        - expected_version
+      properties:
+        expected_version:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Required current monotonic lifecycle version; stale values return 409.
+    ApprovalDecision:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - organization_id
+        - purchase_order_id
+        - transfer_order_id
+        - document_type
+        - actor
+        - decision
+        - document_version
+        - step_index
+        - reason
+        - created_at
+        - status
+        - location_id
+        - location_name
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        organization_id:
+          $ref: '#/components/schemas/UUID'
+        purchase_order_id:
+          $ref: '#/components/schemas/UUID'
+          nullable: true
+        transfer_order_id:
+          $ref: '#/components/schemas/UUID'
+          nullable: true
+        document_type:
+          type: string
+          enum:
+            - purchase
+            - transfer
+        actor:
+          type: string
+        decision:
+          type: string
+          enum:
+            - approve
+            - reject
+            - request_changes
+            - recall
+        document_version:
+          type: integer
+          minimum: 1
+        step_index:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+          maxLength: 2000
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        status:
+          type: string
+        location_id:
+          $ref: '#/components/schemas/UUID'
+        location_name:
+          type: string
+    PurchaseOrderEditInput:
+      type: object
+      additionalProperties: false
+      required:
+        - supplier_id
+        - location_id
+        - expected_date
+        - items
+        - version
+      properties:
+        supplier_id:
+          $ref: '#/components/schemas/UUID'
+        location_id:
+          $ref: '#/components/schemas/UUID'
+        expected_date:
+          $ref: '#/components/schemas/Date'
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/LineItem'
+        version:
+          type: integer
+          minimum: 1
+    RecallInput:
+      type: object
+      additionalProperties: false
+      required:
+        - version
+        - reason
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    ProductCategoryInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+    ProductCategory:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - organization_id
+        - name
+        - created_at
+        - updated_at
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        organization_id:
+          $ref: '#/components/schemas/UUID'
+        name:
+          type: string
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        updated_at:
+          $ref: '#/components/schemas/Timestamp'
+    ProductMetadataInput:
+      type: object
+      additionalProperties: false
+      required:
+        - category_id
+      properties:
+        category_id:
+          $ref: '#/components/schemas/UUID'
+          nullable: true
+    ProductBarcodeInput:
+      type: object
+      additionalProperties: false
+      required:
+        - product_id
+        - barcode
+      properties:
+        product_id:
+          $ref: '#/components/schemas/UUID'
+        barcode:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^\S+$
+    ProductBarcode:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - organization_id
+        - product_id
+        - barcode
+        - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        organization_id:
+          $ref: '#/components/schemas/UUID'
+        product_id:
+          $ref: '#/components/schemas/UUID'
+        barcode:
+          type: string
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    ProductUnitInput:
+      type: object
+      additionalProperties: false
+      required:
+        - product_id
+        - name
+        - conversion_milli
+      properties:
+        product_id:
+          $ref: '#/components/schemas/UUID'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 30
+        conversion_milli:
+          $ref: '#/components/schemas/PositiveMilli'
+    ProductUnit:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - organization_id
+        - product_id
+        - name
+        - conversion_milli
+        - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        organization_id:
+          $ref: '#/components/schemas/UUID'
+        product_id:
+          $ref: '#/components/schemas/UUID'
+        name:
+          type: string
+        conversion_milli:
+          $ref: '#/components/schemas/PositiveMilli'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    TransferPolicyInput:
+      type: object
+      additionalProperties: false
+      required:
+        - source_branch_id
+        - destination_branch_id
+        - lead_time_days
+        - cost_minor
+      properties:
+        source_branch_id:
+          $ref: '#/components/schemas/UUID'
+        destination_branch_id:
+          $ref: '#/components/schemas/UUID'
+        lead_time_days:
+          type: integer
+          minimum: 0
+          maximum: 89
+        cost_minor:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9000000000000000
+    TransferPolicy:
+      type: object
+      additionalProperties: false
+      required:
+        - organization_id
+        - source_branch_id
+        - destination_branch_id
+        - lead_time_days
+        - cost_minor
+        - updated_at
+      properties:
+        organization_id:
+          $ref: '#/components/schemas/UUID'
+        source_branch_id:
+          $ref: '#/components/schemas/UUID'
+        destination_branch_id:
+          $ref: '#/components/schemas/UUID'
+        lead_time_days:
+          type: integer
+          minimum: 0
+          maximum: 89
+        cost_minor:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9000000000000000
+        updated_at:
+          $ref: '#/components/schemas/Timestamp'
+        source_name:
+          type: string
+        destination_name:
+          type: string
+    StockCountItem:
+      type: object
+      additionalProperties: false
+      required:
+        - organization_id
+        - stock_count_id
+        - product_id
+        - counted_milli
+        - expected_on_hand_milli
+        - expected_reserved_milli
+        - balance_updated_at
+        - variance_milli
+      properties:
+        organization_id:
+          $ref: '#/components/schemas/UUID'
+        stock_count_id:
+          $ref: '#/components/schemas/UUID'
+        product_id:
+          $ref: '#/components/schemas/UUID'
+        counted_milli:
+          $ref: '#/components/schemas/Milli'
+        expected_on_hand_milli:
+          $ref: '#/components/schemas/Milli'
+        expected_reserved_milli:
+          $ref: '#/components/schemas/Milli'
+        balance_updated_at:
+          $ref: '#/components/schemas/Timestamp'
+        variance_milli:
+          type: integer
+          format: int64
+        sku:
+          type: string
+        product_name:
+          type: string
+    StockCount:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - organization_id
+        - location_id
+        - actor
+        - reason
+        - status
+        - created_at
+        - items
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        organization_id:
+          $ref: '#/components/schemas/UUID'
+        location_id:
+          $ref: '#/components/schemas/UUID'
+        actor:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+          enum:
+            - draft
+            - applied
+            - cancelled
+        source:
+          type: string
+          nullable: true
+        snapshot_id:
+          type: string
+          nullable: true
+        request_hash:
+          type: string
+          nullable: true
+        observed_at:
+          $ref: '#/components/schemas/Timestamp'
+          nullable: true
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        applied_at:
+          $ref: '#/components/schemas/Timestamp'
+          nullable: true
+        location_name:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockCountItem'
+    Movement:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - organization_id
+        - location_id
+        - product_id
+        - quantity_milli
+        - reason
+        - actor
+        - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        organization_id:
+          $ref: '#/components/schemas/UUID'
+        location_id:
+          $ref: '#/components/schemas/UUID'
+        product_id:
+          $ref: '#/components/schemas/UUID'
+        quantity_milli:
+          type: integer
+          format: int64
+        reason:
+          type: string
+        reference_id:
+          $ref: '#/components/schemas/UUID'
+          nullable: true
+        actor:
+          type: string
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        sku:
+          type: string
+        product_name:
+          type: string
+        location_name:
+          type: string
+    AuditEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - organization_id
+        - actor
+        - action
+        - resource_id
+        - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        organization_id:
+          $ref: '#/components/schemas/UUID'
+        actor:
+          type: string
+        action:
+          type: string
+        resource_id:
+          type: string
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    Plan:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - transfer_milli
+        - purchase_milli
+        - cost_minor
+        - lead_time_days
+        - reason
+      properties:
+        name:
+          type: string
+        transfer_milli:
+          $ref: '#/components/schemas/Milli'
+        purchase_milli:
+          $ref: '#/components/schemas/Milli'
+        cost_minor:
+          type: integer
+          format: int64
+          minimum: 0
+        lead_time_days:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+    CandidatePlan:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - transfer_milli
+        - purchase_milli
+        - cost_minor
+        - lead_time_days
+        - reason
+        - transfer_lead_time_days
+        - projection
+        - timing_feasible
+        - rank
+      properties:
+        name:
+          type: string
+        transfer_milli:
+          $ref: '#/components/schemas/Milli'
+        purchase_milli:
+          $ref: '#/components/schemas/Milli'
+        cost_minor:
+          type: integer
+          format: int64
+          minimum: 0
+        lead_time_days:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+        supplier_id:
+          $ref: '#/components/schemas/UUID'
+        supplier_name:
+          type: string
+        source_location_id:
+          $ref: '#/components/schemas/UUID'
+        source_branch_id:
+          $ref: '#/components/schemas/UUID'
+        source_name:
+          type: string
+        transfer_lead_time_days:
+          type: integer
+          minimum: 0
+          maximum: 89
+        projection:
+          $ref: '#/components/schemas/Projection'
+        source_projection:
+          $ref: '#/components/schemas/Projection'
+        timing_feasible:
+          type: boolean
+        rank:
+          type: integer
+          minimum: 1
+    Recommendation:
+      type: object
+      additionalProperties: false
+      required:
+        - product_id
+        - branch_id
+        - forecast_id
+        - supplier_name
+        - plans
+        - limitations
+      properties:
+        product_id:
+          $ref: '#/components/schemas/UUID'
+        branch_id:
+          $ref: '#/components/schemas/UUID'
+        forecast_id:
+          $ref: '#/components/schemas/UUID'
+        supplier_name:
+          type: string
+          enum:
+            - Compared replenishment plans
+        plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidatePlan'
+        limitations:
+          type: array
+          items:
+            type: string
+  x-list:
+    Branches:
+      operationId: listBranches
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Branch list.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Branch'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    Locations:
+      operationId: listLocations
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Successful list response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Location'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    Products:
+      operationId: listProducts
+      description: Organization-wide read permission, including branch-restricted readers. Results are scoped to the selected organization and ordered by sku, then id. Category and search filters apply before limit/offset. Valid foreign or nonexistent category UUIDs return an empty list. Duplicate, empty or invalid category_id and malformed query encoding return 422. No total or next_offset is returned; concurrent changes may shift pages.
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Existing case-insensitive SKU/name ILIKE substring search. Percent and underscore retain PostgreSQL wildcard semantics; backslash retains pattern escaping. Omitted/empty search matches all authorized products.
+        - name: category_id
+          in: query
+          required: false
+          schema:
+            oneOf:
+              - type: string
+                format: uuid
+              - type: string
+                enum:
+                  - none
+          description: Omitted returns all authorized products. A UUID selects an existing product category; none selects products with no category. Supply at most one nonempty value. Foreign and nonexistent UUIDs both return an empty list.
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - active
+              - archived
+              - all
+            default: active
+          description: Filters records before search/category predicates and pagination. Omitted defaults to active; archived records remain readable by explicit archived/all selection and detail routes.
+      responses:
+        '200':
+          description: Successful list response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    Suppliers:
+      operationId: listSuppliers
+      description: Organization-wide read permission, including branch-restricted readers. Results are scoped to the selected organization and ordered by name, then id. Optional search filters before limit/offset; changes may shift pages. A duplicate search parameter or invalid UTF-8/null characters return 422. No total or next_offset is returned.
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+          description: Optional literal case-insensitive substring of the supplier name using database lowercase rules. Leading/trailing Unicode whitespace is ignored. Percent, underscore and backslash are ordinary characters; omitted/empty/whitespace-only search returns all authorized suppliers. Maximum 200 Unicode characters after trimming.
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - active
+              - archived
+              - all
+            default: active
+          description: Filters records before search/category predicates and pagination. Omitted defaults to active; archived records remain readable by explicit archived/all selection and detail routes.
+      responses:
+        '200':
+          description: Successful list response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Supplier'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    SupplierProducts:
+      operationId: listSupplierProducts
+      description: Paginated tenant supplier-product terms in stable SKU/product/supplier order. Optional filters must identify tenant-owned resources. The id field aliases product_id; supplier_id and product_id together identify terms.
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+        - in: query
+          name: supplier_id
+          schema:
+            $ref: '#/components/schemas/UUID'
+          description: Optional single tenant-owned supplier UUID.
+        - in: query
+          name: product_id
+          schema:
+            $ref: '#/components/schemas/UUID'
+          description: Optional single tenant-owned product UUID.
+      responses:
+        '200':
+          description: Saved catalog terms and next offset; null means there are no further records.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                  - next_offset
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SupplierProduct'
+                  next_offset:
+                    type: integer
+                    minimum: 0
+                    nullable: true
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    ApprovalPolicies:
+      operationId: listApprovalPolicies
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Successful paginated list response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                  - next_offset
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ApprovalPolicy'
+                  next_offset:
+                    type: integer
+                    minimum: 0
+                    nullable: true
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    Memberships:
+      operationId: listMemberships
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+      responses:
+        '200':
+          description: Successful list response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MembershipRecord'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    Movements:
+      operationId: listInventoryMovements
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Successful list response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Movement'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    Imports:
+      operationId: listImports
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+      responses:
+        '200':
+          description: Successful list response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ImportJob'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    Audit:
+      operationId: listAuditEvents
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Successful list response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AuditEvent'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    Receipts:
+      operationId: listReceipts
+      description: Lists tenant-owned receipts and nested accepted/rejected line quantities. Memberships with a nonempty branch scope receive 403; branch-filtered receipt history is not supported.
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+        - name: document_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: document_type
+          in: query
+          schema:
+            type: string
+            enum:
+              - purchase
+              - transfer
+      responses:
+        '200':
+          description: Paginated goods receipts with persisted line quantities.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                  - next_offset
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Receipt'
+                  next_offset:
+                    type: integer
+                    minimum: 0
+                    nullable: true
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    Inventory:
+      operationId: listInventory
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Inventory balance list.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/InventoryBalance'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    Forecasts:
+      operationId: listForecasts
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+      responses:
+        '200':
+          description: Forecast run list.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ForecastRun'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    PurchaseOrders:
+      operationId: listPurchaseOrders
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/PurchaseOrderStatus'
+      responses:
+        '200':
+          description: Successful paginated list response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                  - next_offset
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PurchaseOrder'
+                  next_offset:
+                    type: integer
+                    minimum: 0
+                    nullable: true
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    Transfers:
+      operationId: listTransfers
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Transfer list.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                  - next_offset
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Transfer'
+                  next_offset:
+                    type: integer
+                    minimum: 0
+                    nullable: true
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    Approvals:
+      operationId: listApprovalHistory
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/PurchaseOrderID'
+        - $ref: '#/components/parameters/TransferOrderID'
+      responses:
+        '200':
+          description: Successful paginated list response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                  - next_offset
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ApprovalDecision'
+                  next_offset:
+                    type: integer
+                    minimum: 0
+                    nullable: true
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    ProductCategories:
+      operationId: listProductCategories
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Successful list response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProductCategory'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    ProductBarcodes:
+      operationId: listProductBarcodes
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+        - name: product_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Successful list response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProductBarcode'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    ProductUnits:
+      operationId: listProductUnits
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+        - name: product_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Successful list response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProductUnit'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    TransferPolicies:
+      operationId: listTransferPolicies
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+      responses:
+        '200':
+          description: Successful list response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TransferPolicy'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    StockCounts:
+      operationId: listStockCounts
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Successful list response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StockCount'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+  x-get:
+    Dashboard:
+      operationId: getDashboard
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+      responses:
+        '200':
+          description: Dashboard aggregate.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - product_count
+                  - branch_count
+                  - total_on_hand_milli
+                  - open_purchase_orders
+                  - movement_count
+                  - evaluated_at
+                properties:
+                  product_count:
+                    type: integer
+                  branch_count:
+                    type: integer
+                  total_on_hand_milli:
+                    $ref: '#/components/schemas/Milli'
+                  open_purchase_orders:
+                    type: integer
+                  movement_count:
+                    type: integer
+                  evaluated_at:
+                    $ref: '#/components/schemas/Timestamp'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    Risks:
+      operationId: listRisks
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - name: branch_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: product_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Risk list.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Risk'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    Recommendations:
+      operationId: listRecommendations
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - name: branch_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: product_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Recommendation list.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Recommendation'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+  x-mutation:
+    CreateBranch:
+      operationId: createBranch
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/BranchInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branch'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    CreateLocation:
+      operationId: createLocation
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/LocationInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Location'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    CreateProduct:
+      operationId: createProduct
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/ProductInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    CreateSupplier:
+      operationId: createSupplier
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/SupplierInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Supplier'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    UpsertSupplierProduct:
+      operationId: upsertSupplierProduct
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/SupplierProductInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierProduct'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    CreateApprovalPolicy:
+      operationId: createApprovalPolicy
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/ApprovalPolicyInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalPolicy'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    ReplaceApprovalPolicy:
+      operationId: replaceApprovalPolicy
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/ApprovalPolicyEditInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalPolicy'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: Organization administrators only, within authorized policy branch scope. Locks and checks version, increments it on success, and preserves submitted purchase-order snapshots. Mutations are idempotent with the same request key and payload.
+    DeactivateApprovalPolicy:
+      operationId: deactivateApprovalPolicy
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/PolicyVersionInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalPolicy'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: Organization administrators only, within authorized policy branch scope. Locks and checks version, increments it on success, and preserves submitted purchase-order snapshots. Mutations are idempotent with the same request key and payload. Removes the policy from future matching; submission returns 409 if no other active policy matches.
+    ReactivateApprovalPolicy:
+      operationId: reactivateApprovalPolicy
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/PolicyVersionInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalPolicy'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: Organization administrators only, within authorized policy branch scope. Locks and checks version, increments it on success, and preserves submitted purchase-order snapshots. Mutations are idempotent with the same request key and payload. Restores the policy for future matching without deleting history.
+    RequestPurchaseOrderChanges:
+      operationId: requestPurchaseOrderChanges
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/RequestChangesInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    UpsertMembership:
+      operationId: upsertMembership
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/MembershipInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MembershipRecord'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    UpsertTransferPolicy:
+      operationId: upsertTransferPolicy
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/TransferPolicyInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferPolicy'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    CreateAdjustment:
+      operationId: createAdjustment
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/AdjustmentInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryBalance'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    CreateStockCount:
+      operationId: createStockCount
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/StockCountInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockCount'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    ApplyStockCount:
+      operationId: applyStockCount
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/EmptyInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockCount'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    CancelStockCount:
+      operationId: cancelStockCount
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/EmptyInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockCount'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    CreateSnapshot:
+      operationId: createInventorySnapshot
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/SnapshotInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockCount'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    ImportSales:
+      operationId: importSales
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/SalesImportInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesImportResult'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    CreateForecast:
+      operationId: createForecast
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/ForecastInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForecastRun'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    CreateForecastExplanation:
+      operationId: createForecastExplanation
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/ForecastInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForecastExplanation'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '502':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    CreateSimulation:
+      operationId: createSimulation
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/SimulationInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Simulation'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    CreatePurchaseOrder:
+      operationId: createPurchaseOrder
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/PurchaseOrderInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    EditPurchaseOrder:
+      operationId: editPurchaseOrder
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/PurchaseOrderEditInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    RecallPurchaseOrder:
+      operationId: recallPurchaseOrder
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/RecallInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    CreateProductCategory:
+      operationId: createProductCategory
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/ProductCategoryInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductCategory'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    RenameProductCategory:
+      operationId: renameProductCategory
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/ProductCategoryInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductCategory'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    AssignProductCategory:
+      operationId: assignProductCategory
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/ProductMetadataInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    CreateProductBarcode:
+      operationId: createProductBarcode
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/ProductBarcodeInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductBarcode'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    CreateProductUnit:
+      operationId: createProductUnit
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/ProductUnitInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductUnit'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    PurchaseAction:
+      operationId: purchaseOrderAction
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/EmptyInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    ApprovalDecision:
+      operationId: purchaseOrderDecision
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/DecisionRequest'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    ReceivePurchaseOrder:
+      operationId: receivePurchaseOrder
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/ReceiptInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    CreateTransfer:
+      operationId: createTransfer
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/TransferInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: 'Creates a transfer. `draft: true` creates a draft and never reserves stock. Otherwise the transfer requires a matching active approval policy and known valuation, snapshots that policy, and enters `pending_approval`; a missing policy or valuation returns 409. Stock is reserved atomically only after final approval.'
+    TransferSubmit:
+      operationId: submitTransfer
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/EmptyInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: Submits a draft transfer. It requires a matching active approval policy and known valuation, snapshots the policy, and enters `pending_approval`; otherwise it returns 409. It does not reserve stock.
+    TransferApprove:
+      operationId: approveTransfer
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/DecisionRequest'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: Records an approval decision using the current version and approval step. Final approval atomically reserves stock and returns `approved`; insufficient stock returns 409.
+    TransferReject:
+      operationId: rejectTransfer
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/DecisionRequest'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: Records a rejection decision using the current version and approval step and returns the rejected transfer. Pending transfers have no stock reservation.
+    TransferCancel:
+      operationId: cancelTransfer
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/EmptyInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    TransferDispatch:
+      operationId: dispatchTransfer
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/EmptyInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    ReceiveTransfer:
+      operationId: receiveTransfer
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/ReceiptInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    ArchiveProduct:
+      operationId: archiveProduct
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/CatalogLifecycleInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: Catalog archive for the tenant-owned product. Locks the row, checks expected_version, increments lifecycle_version exactly once, preserves the UUID and historical references, and records the idempotent audit/outbox mutation.
+    RestoreProduct:
+      operationId: restoreProduct
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/CatalogLifecycleInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: Catalog restore for the tenant-owned product. Locks the row, checks expected_version, increments lifecycle_version exactly once, preserves the UUID and historical references, and records the idempotent audit/outbox mutation.
+    ArchiveSupplier:
+      operationId: archiveSupplier
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/CatalogLifecycleInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Supplier'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: Catalog archive for the tenant-owned supplier. Locks the row, checks expected_version, increments lifecycle_version exactly once, preserves the UUID and historical references, and records the idempotent audit/outbox mutation.
+    RestoreSupplier:
+      operationId: restoreSupplier
+      parameters:
+        - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        $ref: '#/components/requestBodies/CatalogLifecycleInput'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Supplier'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: Catalog restore for the tenant-owned supplier. Locks the row, checks expected_version, increments lifecycle_version exactly once, preserves the UUID and historical references, and records the idempotent audit/outbox mutation.

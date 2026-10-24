@@ -1,0 +1,214 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    env:
+      MIGRATION_DATABASE_URL: postgres://stocksense:stocksense-ci-only@localhost:5432/stocksense?sslmode=disable
+      DATABASE_URL: postgres://stocksense:stocksense-ci-only@localhost:5432/stocksense?sslmode=disable
+      STOCKSENSE_TEST_DATABASE_URL: postgres://stocksense:stocksense-ci-only@localhost:5432/stocksense?sslmode=disable
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: stocksense
+          POSTGRES_USER: stocksense
+          POSTGRES_PASSWORD: stocksense-ci-only
+        options: >-
+          --health-cmd "pg_isready -U stocksense -d stocksense"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+        ports: ['5432:5432']
+    defaults:
+      run:
+        working-directory: services/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: services/api/go.mod
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go build ./...
+      - run: go run ./cmd/migrate
+        env:
+          DATABASE_URL: ${{ env.MIGRATION_DATABASE_URL }}
+      - run: go test -race ./...
+
+  node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test --workspace @stocksense/infra
+      - run: npm run build --workspace @stocksense/infra
+      - run: npm run synth --workspace @stocksense/infra
+      - run: npm run lint
+        if: hashFiles('apps/web/package.json') != ''
+      - run: npm run typecheck
+        if: hashFiles('apps/web/package.json') != ''
+      - run: npm run build --workspace @stocksense/web
+        if: hashFiles('apps/web/package.json') != ''
+      - run: npm run test --workspace @stocksense/web
+        if: hashFiles('apps/web/package.json') != ''
+      - run: npm run contracts -- --check
+        if: hashFiles('scripts/generate-contracts.mjs') != ''
+      - run: node --test scripts/test_generate_contracts.mjs
+        timeout-minutes: 1
+      - run: node --test scripts/test_deploy_staging_web.mjs
+        timeout-minutes: 1
+      - name: Verify production entry and deferred feature graph
+        run: node --test scripts/test_web_bundle.mjs
+        timeout-minutes: 1
+
+  worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+        working-directory: services/ai-worker
+        if: hashFiles('services/ai-worker/pyproject.toml', 'services/ai-worker/pytest.ini', 'services/ai-worker/tox.ini') != ''
+      - run: uv run pytest
+        working-directory: services/ai-worker
+        if: hashFiles('services/ai-worker/pyproject.toml', 'services/ai-worker/pytest.ini', 'services/ai-worker/tox.ini') != ''
+
+  synthetic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+        working-directory: data/synthetic
+        if: hashFiles('data/synthetic/pyproject.toml') != ''
+      - run: uv run pytest
+        working-directory: data/synthetic
+        if: hashFiles('data/synthetic/pyproject.toml') != ''
+
+  integration:
+    name: Real integration and browser E2E
+    runs-on: ubuntu-latest
+    env:
+      TEST_DATABASE_URL: postgres://stocksense:stocksense-ci-only@localhost:5432/stocksense?sslmode=disable
+      E2E_DATABASE_URL: postgres://stocksense:stocksense-ci-only@localhost:5432/stocksense_e2e?sslmode=disable
+      AI_WORKER_TOKEN: ci-test-worker-token
+      STOCKSENSE_TEST_WORKER_URL: http://127.0.0.1:8090
+      API_PROXY_TARGET: http://127.0.0.1:8080
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: stocksense
+          POSTGRES_USER: stocksense
+          POSTGRES_PASSWORD: stocksense-ci-only
+        options: >-
+          --health-cmd "pg_isready -U stocksense -d stocksense"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+        ports: ['5432:5432']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: services/api/go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v5
+      - run: npm ci
+      - run: uv sync --frozen
+        working-directory: services/ai-worker
+      - name: Create isolated browser database
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE stocksense_e2e'
+      - name: Migrate integration databases
+        working-directory: services/api
+        run: |
+          DATABASE_URL="$TEST_DATABASE_URL" go run ./cmd/migrate
+          DATABASE_URL="$E2E_DATABASE_URL" go run ./cmd/migrate
+      - name: Provision restricted browser runtime role in job-only database
+        env:
+          POSTGRES_RUNTIME_PASSWORD: stocksense-ci-runtime-only
+        run: psql "$E2E_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f infra/local/runtime-role.sql
+      - name: Start real forecasting worker
+        working-directory: services/ai-worker
+        run: |
+          uv run python -m ai_worker.server >"$RUNNER_TEMP/ai-worker.log" 2>&1 &
+          echo $! >"$RUNNER_TEMP/ai-worker.pid"
+      - name: Wait for forecasting worker
+        run: |
+          for attempt in {1..30}; do
+            if curl --fail --silent --show-error http://127.0.0.1:8090/healthz >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/ai-worker.log"
+          exit 1
+      - name: Run real PostgreSQL, worker, and race integration tests
+        working-directory: services/api
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+          STOCKSENSE_TEST_DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+        run: go test -race ./...
+      - name: Start test-only external Cognito BFF fixture
+        working-directory: services/api
+        env:
+          STOCKSENSE_E2E: '1'
+          STOCKSENSE_TEST_DATABASE_URL: ${{ env.E2E_DATABASE_URL }}
+          STOCKSENSE_E2E_RUNTIME_DATABASE_URL: postgres://stocksense_runtime:stocksense-ci-runtime-only@localhost:5432/stocksense_e2e?sslmode=disable
+        run: |
+          go test ./tests/e2e -run TestBrowserFixture -count=1 -timeout 20m >"$RUNNER_TEMP/bff-fixture.log" 2>&1 &
+          echo $! >"$RUNNER_TEMP/bff-fixture.pid"
+      - name: Wait for real BFF fixture
+        run: |
+          for attempt in {1..30}; do
+            if curl --fail --silent --show-error http://127.0.0.1:8080/readyz >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/bff-fixture.log"
+          exit 1
+      - name: Install Chromium for browser integration
+        working-directory: apps/web
+        run: npx playwright install --with-deps chromium
+      - name: Run real browser BFF workflow
+        working-directory: apps/web
+        env:
+          REAL_E2E: '1'
+        run: npm run test:e2e
+      - name: Stop integration processes
+        if: always()
+        run: |
+          for pid_file in "$RUNNER_TEMP/bff-fixture.pid" "$RUNNER_TEMP/ai-worker.pid"; do
+            if [ -f "$pid_file" ]; then
+              kill "$(cat "$pid_file")" 2>/dev/null || true
+            fi
+          done
+      - name: Upload integration diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-diagnostics
+          path: |
+            ${{ runner.temp }}/ai-worker.log
+            ${{ runner.temp }}/bff-fixture.log
+            apps/web/test-results
+            apps/web/playwright-report
+          if-no-files-found: ignore

@@ -1,0 +1,25 @@
+# Receiving attempt recovery — 2026-10-21
+
+Status: frontend reliability correction COMPLETED_LOCAL; real receiving/idempotency/authorization reacceptance EXTERNAL_VERIFICATION_PENDING. No phase newly complete; production NOT READY.
+
+## Implemented
+
+The receiving-only forms extracted into `apps/web/src/features/goods-receipt-form.tsx` preserve immutable numeric input and one Idempotency-Key per attempt. Both purchase and transfer receiving use their existing POST routes and server-owned transactions. Network/5xx/retry_required, malformed/mismatched successful HTTP responses and ambiguous outcomes retain the attempt, lock editing and offer an explicit same-operation retry. A definitive first422 validation_error or409 conflict permits correction; any prior uncertainty prevents later errors from discarding that key. There is no automatic retry, abandon-and-replace control or fabricated saved receipt.
+
+Session-memory query-cache recovery is organization/noun scoped. Pending mutation guards prevent overlapping requests across remounts; late completions remain scoped to the original attempt. A matching successful document response resets a mounted form and invalidates saved documents, receipt/inventory/movement/count/dashboard queries. Late success after leaving remains recoverable for explicit reconciliation. Recovery does not survive a full reload; UI tells users to inspect saved receipts before submitting again. Existing session-gate cache clearing remains unchanged.
+
+Current validated idle stock-role membership is required to display controls. Both send and mutation execution recheck live query-cache authority;401/403 quarantines receiving until explicit access refresh while retaining recovery. This is a UX safeguard, not authorization: Go still validates membership, branches, stock, outstanding quantities and scope-bound idempotency. Other create/submit/release/cancel/dispatch workflow mutations are intentionally unchanged.
+
+The raw digit validation, zero/positive-total/rejection-reason constraints and numeric request payload remain intact. Full-width receiving forms preserve readable saved document IDs and recovery text instead of stretching the narrow action grid. No API/schema/migration or primary stock business logic changed.
+
+## Evidence
+
+- RED `.local/verify/20261021T025417-946bd94d`:12failed/2passed across14 tests on old receiving behavior. Existing permission case initially passed vacuously and was subsequently exercised against actual recovery controls.
+- First integration run `.local/verify/20261021T025629-3cb0d1c3`:48failed/30passed because tests captured a heading before asynchronous permission resolution mounted its form. Recovery tests now await form availability; quantity-only tests seed an explicit valid membership fixture while permission tests fetch theirs. Next run `.local/verify/20261021T025731-c21b028a`:2failed/76passed due immediate assertions preceding query observer notification; await actual revocation UI. Focused GREEN then passed; later variants and late-completion checks added.
+- Final `verify_local.py command --name receipt-recovery-final --timeout 85 -- node node_modules/vitest/vitest.mjs run --root apps/web`: `.local/verify/20261021T030309-c9fd214d`,597passed/36files. Recovery suite38 cases includes exact same-key/body retries, first versus subsequent definitive errors, network/malformed/retry_required, response identity/status validation, tenant recovery, pending double submission/remount, live cache rechecks, access revocation/quarantine/refresh and late success/401/403. Matching200 fixtures test client state only, not real database persistence; existing quantity reset fixture remains.
+- Workflow browser `.local/verify/20261021T025953-e1217fba`:16passed. Final seven-spec `.local/verify/20261021T030144-3c7c27f6`:35passed/1intentional real-CSV skip, production build and supervised cleanup exit0. Intercepted receiving writes return503 then409, verify identical key/body and no claimed success at1280/390. Screenshots inspected; full-width form layout refined once and confirmed. No signed-session/backend receiving acceptance is claimed.
+- TypeScript project build and ESLint max-warnings0 from apps/web: exit0 after final tests. Production graph/source/contract16passed; `node scripts/generate-contracts.mjs --check`: current artifacts. Impeccable detector returned no findings. `git diff --check`: exit0 with line-ending warnings. Independent read-only source/delta review found no blockers; reviewer executed no tests.
+
+Go executables remain blocked by Smart App Control; no retry/bypass. No Go/PostgreSQL/race, live Cognito, remote Actions, source transfer, push, secret inspection, installation or deployment occurred. Formal receipt branch-authority runtime/post-patch gates remain unresolved. See receipt-authority-2026-10-21.md and ubuntu-race-postgres.md. Preserve prior evidence, work and deleted root readme.md.
+
+Next: inspect remaining procurement/transfer operation recovery and receiving invariants against project specifications before selecting the next dependency-ready correction.

@@ -1,0 +1,9 @@
+.account-settings { min-width: 0; }
+.account-details { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(0, 3fr); gap: .75rem 1.5rem; margin: 1.5rem 0; }
+.account-details dt { font-weight: 600; }
+.account-details dd { margin: 0; overflow-wrap: anywhere; }
+.account-branches { padding-inline-start: 1.5rem; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .account-details { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
+  .account-details dd { margin-block-end: .75rem; }
+}

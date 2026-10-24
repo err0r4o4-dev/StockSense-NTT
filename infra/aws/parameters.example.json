@@ -1,0 +1,10 @@
+[
+  { "ParameterKey": "AppOrigin", "ParameterValue": "<approved-https-frontend-origin>" },
+  { "ParameterKey": "CognitoDomainPrefix", "ParameterValue": "<approved-globally-unique-prefix>" },
+  { "ParameterKey": "ApiArtifactBucket", "ParameterValue": "<existing-approved-artifact-bucket>" },
+  { "ParameterKey": "ApiArtifactKey", "ParameterValue": "<verified-bootstrap-zip-key>" },
+  { "ParameterKey": "DatabaseUrlSecretArn", "ParameterValue": "<restricted-runtime-database-url-secret-arn>" },
+  { "ParameterKey": "AiWorkerTokenSecretArn", "ParameterValue": "<worker-token-secret-arn>" },
+  { "ParameterKey": "SessionSecretArn", "ParameterValue": "<session-encryption-secret-arn>" },
+  { "ParameterKey": "AiWorkerUrl", "ParameterValue": "<reachable-private-worker-origin>" }
+]

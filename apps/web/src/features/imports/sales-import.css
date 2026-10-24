@@ -1,0 +1,9 @@
+.sales-import-fields { border: 0; display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 1.5rem 0; min-width: 0; padding: 0; }
+.sales-import-fields legend { font-weight: 700; margin-bottom: 1rem; }
+.sales-import-fields input, .sales-import-fields select { min-width: 0; width: 100%; }
+.sales-import-review, .sales-import-issues { border-top: 1px solid var(--ss-line); margin-top: 1.5rem; padding-top: 1rem; }
+.sales-import p, .sales-import li { line-height: 1.6; max-width: 75ch; overflow-wrap: anywhere; }
+.sales-import td { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sales-import-review .button { margin-top: 1rem; }
+.sales-import-pagination { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+@media (max-width: 640px) { .sales-import-fields { grid-template-columns: 1fr; } }

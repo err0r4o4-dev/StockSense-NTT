@@ -1,0 +1,22 @@
+{
+ "name": "stocksense",
+ "private": true,
+ "version": "0.1.0",
+ "workspaces": [
+  "apps/web",
+  "infra/aws"
+ ],
+  "scripts": {
+    "dev": "npm run dev --workspace @stocksense/web",
+    "build": "npm run build --workspace @stocksense/web",
+    "typecheck": "npm run typecheck --workspace @stocksense/web",
+    "test": "npm run test --workspace @stocksense/web",
+    "lint": "npm run lint --workspace @stocksense/web",
+    "contracts": "node scripts/generate-contracts.mjs",
+    "staging:setup": "node scripts/setup-staging.mjs",
+    "test:staging-setup": "node --test scripts/test_setup_staging.mjs"
+  },
+ "devDependencies": {
+  "swagger-ui-dist": "5.34.0"
+ }
+}

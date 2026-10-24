@@ -1,0 +1,18 @@
+[
+  {
+    "port": 5173,
+    "open": false
+  },
+  {
+    "port": 8080,
+    "open": false
+  },
+  {
+    "port": 5432,
+    "open": false
+  },
+  {
+    "port": 8000,
+    "open": false
+  }
+]

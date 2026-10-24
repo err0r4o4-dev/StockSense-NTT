@@ -28,6 +28,7 @@ Current compact refinement:
 
 - Removed the dashboard home anchor and home icon from `RouteContext`; the breadcrumb now starts at the current area and keeps only the task separator when a task is present.
 - Reduced desktop nested navigation rows to 36px, header controls to 36–40px, and the header to a compact 52px minimum. The 960px-and-below layout restores 44px controls and nested links for touch use.
+- Restyled the active nested task as a compact mint theme box with emerald text and a short, rounded primary left marker, preserving the current StockSense palette while matching the requested selected-submenu shape.
 - `node .local/verify/header-density/verify.cjs`: 12 EN/TH checks passed at 1672/1440/1024/768/390/320px, covering flush header edges, removed dashboard anchor, 14px menus, compact desktop controls, 44px mobile controls, desktop rail at most 248px, no horizontal overflow, drawer focus/Escape/restoration, organization form and account navigation. Screenshots reviewed for desktop and mobile.
 - `npm test --workspace @stocksense/web -- src/shell.test.tsx src/submenu.test.tsx`: 39 passed. `npm run lint` and `npm run build` passed, including TypeScript compilation, with the existing >500kB bundle warning. `git diff --check` passed.
 - Mechanical design scan retained the existing Inter warning and palette/radius advisories; intentional compact typography and dimensions are documented in `DESIGN.md` and its sidecar. No palette change was made.

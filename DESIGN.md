@@ -173,7 +173,7 @@ Use gently rounded controls (8–10px), compact nested navigation rows (36px des
 - **Focus:** border shifts to workspace emerald; caret uses workspace emerald.
 
 ### Navigation
-The pale rail carries dark blue-gray labels and line icons. Current top-level items use a pale mint fill and bold dark text; nested active tasks use a mint fill, emerald text, and a short emerald rail marker. Desktop nested links use a compact 36px row; narrow screens restore 44px links and the application's drawer behavior.
+The pale rail carries dark blue-gray labels and line icons. Current top-level items and the active nested task use the pale mint selection fill with emerald emphasis; the nested task keeps a compact box and a short, rounded primary rail marker. Desktop nested links use a compact 36px row; narrow screens restore 44px links and the application's drawer behavior.
 
 ## Do's and Don'ts
 

@@ -83,8 +83,8 @@
   top: 3px;
   width: 1px;
 }
-.app-shell .sidebar .navigation-children a.active { background: #dff5ed; box-shadow: none; color: #00785e; font-weight: 700; }
-.app-shell .navigation-children a.active::before { background: var(--ss-primary); width: 4px; }
+.app-shell .sidebar .navigation-children a.active { background: #e2f5ee; border-radius: 6px; box-shadow: none; color: #00785e; font-weight: 700; padding-left: 14px; }
+.app-shell .navigation-children a.active::before { background: var(--ss-primary); border-radius: 999px; height: calc(100% - 12px); left: 5px; top: 6px; width: 3px; }
 .app-shell .logout { align-items: center; background: transparent; border-top: 1px solid #deeee8; border-radius: 0; color: #415d70; display: flex; font-size: 13px; gap: 10px; min-height: 44px; text-align: left; }
 .app-shell .logout:hover { color: var(--ss-primary-deep); }
 .app-shell .icon-button { min-height: 36px; min-width: 36px; }

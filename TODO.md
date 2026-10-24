@@ -6,6 +6,11 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 
 ## Open delivery work
 
+### GitHub staging frontend deployment
+- [x] Add a manual develop-only frontend release workflow, an isolated OIDC delivery stack and asset-first publication with version/commit evidence. Source verified by full infra 36/36, publisher 9 passed/1 Windows symlink skip, and independent review after exact-repository trust/checksum regressions.
+- [x] Verify denied identities/targets, publication failure recovery, cache headers and release integrity; full web 1,310/1,310, lint/typecheck/build, contracts and bundle 3/3 pass; strict delivery/staging/legacy synth pass. Existing >500 kB bundle/CDK feature-flag notices remain; signed-user acceptance is separate.
+- [/] Configure the private GitHub repository and scoped AWS role, run the actual staging workflow and record its result and operator steps. Reviewed IAM-only diff adds one provider, one role and one scoped policy; no existing stacks are selected.
+
 ### Task-specific submenu navigation
 - [x] Add accessible EN/TH task submenus and 30 direct child routes across the existing 12 main areas; preserve branding and parent-link redirects. Verified all child routes at 1440/390/320px with active links, disclosures and keyboard/mobile behavior.
 - [x] Separate task workspaces and saved-document operations; scope receiving history by server document type while preserving current permissions and original-key recovery. Verified selection/recovery/tenant regressions; no backend, contract or database changes.

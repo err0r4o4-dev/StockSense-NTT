@@ -1,0 +1,159 @@
+name: Deploy staging web
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: 'Optional full 40-character commit SHA already on develop; blank deploys the selected develop revision.'
+        required: false
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: stocksense-staging-web
+  cancel-in-progress: false
+
+jobs:
+  verify-build:
+    name: Verify and build frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      source_sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - name: Require manual develop dispatch
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_REF: ${{ github.ref }}
+        run: |
+          if [[ "$EVENT_NAME" != workflow_dispatch || "$RELEASE_REF" != refs/heads/develop ]]; then
+            echo 'Select the develop branch when running this staging workflow.' >&2
+            exit 1
+          fi
+      - name: Check out release controls
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          path: control
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Resolve an exact commit on develop
+        id: source
+        working-directory: control
+        env:
+          REQUESTED_SHA: ${{ inputs.source_sha }}
+        run: |
+          source_sha="${REQUESTED_SHA:-$GITHUB_SHA}"
+          if [[ ! "$source_sha" =~ ^[a-f0-9]{40}$ ]]; then
+            echo 'source_sha must be a complete lowercase commit SHA.' >&2
+            exit 1
+          fi
+          git cat-file -e "${source_sha}^{commit}"
+          git merge-base --is-ancestor "$source_sha" origin/develop
+          printf 'sha=%s\n' "$source_sha" >> "$GITHUB_OUTPUT"
+      - name: Check out the source being released
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ steps.source.outputs.sha }}
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+      - name: Install locked dependencies
+        working-directory: source
+        run: npm ci
+      - name: Test the release publisher without AWS access
+        run: node --test control/scripts/test_deploy_staging_web.mjs
+      - name: Lint
+        working-directory: source
+        run: npm run lint
+      - name: Typecheck
+        working-directory: source
+        run: npm run typecheck
+      - name: Test frontend
+        working-directory: source
+        run: npm test
+      - name: Check contracts
+        working-directory: source
+        run: npm run contracts -- --check
+      - name: Build frontend
+        working-directory: source
+        run: npm run build
+      - name: Check emitted feature boundaries
+        working-directory: source
+        run: node --test scripts/test_web_bundle.mjs
+      - name: Validate the publication inventory without AWS access
+        env:
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: node control/scripts/deploy-staging-web.mjs --dist source/apps/web/dist --source-sha "$SOURCE_SHA"
+      - name: Save the verified frontend
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: staging-web-${{ steps.source.outputs.sha }}
+          path: source/apps/web/dist
+          if-no-files-found: error
+          retention-days: 14
+
+  deploy:
+    name: Publish frontend to AWS staging
+    needs: verify-build
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out the same release controls
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - name: Download the verified frontend from this run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: staging-web-${{ needs.verify-build.outputs.source_sha }}
+          path: .local/staging-web-dist
+      - name: Require the staging OIDC role
+        env:
+          ROLE_ARN: ${{ vars.STAGING_WEB_ROLE_ARN }}
+        run: |
+          if [[ ! "$ROLE_ARN" =~ ^arn:aws:iam::163362228763:role/ ]]; then
+            echo 'Configure repository variable STAGING_WEB_ROLE_ARN from the delivery stack output.' >&2
+            exit 1
+          fi
+      - name: Obtain temporary AWS credentials with OIDC
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
+        with:
+          role-to-assume: ${{ vars.STAGING_WEB_ROLE_ARN }}
+          role-session-name: staging-web-${{ github.run_id }}
+          role-duration-seconds: 1800
+          aws-region: ap-southeast-1
+          allowed-account-ids: '163362228763'
+          unset-current-credentials: true
+      - name: Publish assets, then index; invalidate and verify live delivery
+        env:
+          SOURCE_SHA: ${{ needs.verify-build.outputs.source_sha }}
+        run: node scripts/deploy-staging-web.mjs --dist .local/staging-web-dist --source-sha "$SOURCE_SHA" --execute --report .local/staging-web-result.json
+      - name: Record deployment result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: staging-web-result-${{ github.run_id }}
+          path: .local/staging-web-result.json
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Show the deployed version
+        env:
+          SOURCE_SHA: ${{ needs.verify-build.outputs.source_sha }}
+        run: |
+          printf 'Deployed commit: `%s`\n\nStaging: https://d2j4h8wckxlww0.cloudfront.net\n' "$SOURCE_SHA" >> "$GITHUB_STEP_SUMMARY"

@@ -1,3 +1,4 @@
+import { Select } from "./ui/select";
 import { useNavigationDrawer } from "./use-navigation-drawer";
 import { NavigationGuard, useUnsavedChanges } from "./navigation-guard";
 import { formatNumber, formatDate, formatQuantity, type Locale } from "./i18n/core";
@@ -12,7 +13,7 @@ import { cloneElement, createContext, isValidElement, useCallback, useContext, u
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, Boxes, Building2, LoaderCircle, Menu, PlusCircle, Search, ShieldAlert, X } from "lucide-react";
+import { Bell, Boxes, Building2, LoaderCircle, Menu, PlusCircle, RotateCcw, Search, ShieldAlert, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { TaskNavigation, RouteContext } from "./task-navigation";
 import { navigation } from "./navigation";
@@ -99,15 +100,19 @@ function OrganizationPicker() {
   const { organizationId, setOrganizationId } = useOrganization();
   const [creating, setCreating] = useState(false);
   const orgs = useQuery({ queryKey: ["organizations"], queryFn: () => list<Item>("/organizations", "") });
+  const organizations = orgs.isError ? [] : orgs.data?.items ?? [];
+  const organizationError = orgs.error instanceof ApiError && [401, 403].includes(orgs.error.status) ? "Permission required" : "Choices could not be loaded. Retry the page.";
+  const roleLabel = (role: string) => { const label = tr(role); return label === role ? role.replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase()) : label; };
   return <section className="organization">
     <div className="organization-field">
       <Building2 aria-hidden="true" className="organization-icon" size={23} />
       <label className="visually-hidden" htmlFor="organization"><Text value="Organization" /></label>
-      <select id="organization" value={organizationId} onChange={(event) => setOrganizationId(event.target.value)}>
-      <option value=""><Text value="Choose an organization" /></option>
-      {orgs.data?.items.map((org) => <option key={String(org.id)} value={String(org.id)}>{String(org.name ?? org.id)}{org.role ? ` (${String(org.role)})` : ""}</option>)}
-      </select>
+      <Select id="organization" optionIcon={Building2} disabled={orgs.isPending || orgs.isError} aria-busy={orgs.isPending} title={orgs.isError ? tr(organizationError) : undefined} value={organizationId} onChange={(event) => setOrganizationId(event.target.value)}>
+      <option value="">{tr(orgs.isPending ? "Loading choices…" : orgs.isError ? organizationError : organizations.length ? "Choose an organization" : "No organizations available.")}</option>
+      {organizations.map((org) => <option key={String(org.id)} value={String(org.id)} data-description={org.role ? roleLabel(String(org.role)) : undefined}>{String(org.name ?? org.id)}</option>)}
+      </Select>
     </div>
+    {orgs.isError && <button type="button" className="icon-button" aria-label={tr("Retry loading choices")} title={tr("Retry loading choices")} onClick={() => void orgs.refetch()}><RotateCcw size={18} aria-hidden="true" /></button>}
     <button className="organization-toggle" aria-label={tr("New organization")} title={tr("New organization")} aria-expanded={creating} aria-controls="organization-create" onClick={() => setCreating(!creating)}><PlusCircle aria-hidden="true" size={21} /></button>
     {creating && <div id="organization-create"><CreateForm title={tr("Create organization")} action="/organizations" onSuccess={() => setCreating(false)} schema={z.object({ name: z.string().min(2, "Enter an organization name."), currency: z.string().length(3, "Use a 3-letter currency code.") })}>
       {(register, errors) => <><Field label={tr("Organization name")} error={errors.name?.message as string}><input className={fieldClass} {...register("name")} /></Field><Field label={tr("Currency")} error={errors.currency?.message as string}><input className={fieldClass} placeholder="THB" {...register("currency")} /></Field></>}

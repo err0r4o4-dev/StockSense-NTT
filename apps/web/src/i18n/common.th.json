@@ -329,5 +329,12 @@
   "Clear workspace search": "ล้างการค้นหาในพื้นที่ทำงาน",
   "Search results": "ผลการค้นหา",
   "Quick access": "เข้าถึงด่วน",
-  "No workspace items match that search.": "ไม่พบเมนูหรือรายการงานที่ตรงกับการค้นหา"
+  "No workspace items match that search.": "ไม่พบเมนูหรือรายการงานที่ตรงกับการค้นหา",
+  "Search loaded choices": "ค้นหาในตัวเลือกที่โหลดแล้ว",
+  "Searches loaded choices only. Load more from the field when available.": "ค้นหาเฉพาะตัวเลือกที่โหลดแล้ว หากมีปุ่มโหลดเพิ่ม ให้โหลดจากช่องเลือกนี้",
+  "No loaded choices match.": "ไม่พบตัวเลือกที่โหลดแล้วตรงกับคำค้น",
+  "No choices available.": "ไม่มีตัวเลือก",
+  "Choices": "ตัวเลือก",
+  "No organizations available.": "ไม่มีองค์กรให้เลือก",
+  "Retry loading choices": "ลองโหลดตัวเลือกอีกครั้ง"
 }

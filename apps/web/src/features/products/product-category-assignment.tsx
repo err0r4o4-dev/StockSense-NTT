@@ -1,3 +1,4 @@
+import { Select } from "../../ui/select";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -51,11 +52,11 @@ export function ProductCategoryAssignment({ organizationId, product, categories,
       void form.handleSubmit((values) => { if (!categoryChanged) { setConfirmed(false); save.submit(values); } })(event);
     }}>
       <Field label={tr("Category")} error={form.formState.errors.category?.message}>
-        <select className={fieldClass} disabled={locked || categoryChanged} {...form.register("category")}>
+        <Select className={fieldClass} disabled={locked || categoryChanged} {...form.register("category")}>
           <option value=""><Text value="No category" /></option>
           {selectedCategory && !categories.some((item) => item.id === selectedCategory) && <option value={selectedCategory}><Text value="Saved category (not on this page)" /></option>}
           {categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
+        </Select>
       </Field>
       <button className="button" disabled={locked || categoryChanged}><Text value="Save category" /></button>
     </form>

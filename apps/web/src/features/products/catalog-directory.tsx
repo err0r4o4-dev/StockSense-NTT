@@ -1,3 +1,4 @@
+import { Select } from "../../ui/select";
 import { useId, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
@@ -74,9 +75,9 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
     <p className="field-help"><Text value="Find and manage products or suppliers." /></p>
     {!organizationId ? <p><Text value="Select an organization to browse the catalog directory." /></p> : <>
       <label htmlFor={`${searchID}-status`}>{tr("Catalog status")}</label>
-      <select id={`${searchID}-status`} className="input" value={status} onChange={(event) => { setStatus(event.target.value as CatalogStatus); setOffset(0); }}>
+      <Select id={`${searchID}-status`} className="input" value={status} onChange={(event) => { setStatus(event.target.value as CatalogStatus); setOffset(0); }}>
         <option value="active">{tr("Active records")}</option><option value="archived">{tr("Archived records")}</option><option value="all">{tr("All records")}</option>
-      </select>
+      </Select>
       {resource === "products" && <CatalogCategoryFilter organizationId={organizationId} value={category} onChange={(value) => { setCategory(value); setOffset(0); }} />}
       <form data-navigation-safe className="catalog-directory-search" noValidate onSubmit={(event) => {
         event.preventDefault();

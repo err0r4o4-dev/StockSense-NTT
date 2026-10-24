@@ -6,6 +6,11 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 
 ## Open delivery work
 
+### StockSense dropdowns
+- [x] Build the shared native-form-compatible dropdown; verify preview/commit/cancel, search of loaded choices, disabled/re-enabled options, controlled validation, refs, RHF reset and unsaved-change detection.
+- [x] Migrate all 22 production select sites across 16 files; translate organization roles separately and preserve reference permissions/paging. Independent source review found no defects.
+- [x] Verify full web regressions including dropdown draft protection: `npm test` 1,372/1,372 across 82 files; `npm run typecheck`, `npm run lint`, `npm run build`, `git diff --check` pass. Chromium presentation/search 12/12 passes at 320–1920px in EN/TH, including synthesized touch and reduced motion. Browser fixtures only; existing bundle-size/design advisories remain. Evidence: `docs/ux/dropdowns.md`.
+
 ### Workspace search overlap
 - [x] Fix the desktop header stacking boundary so the sidebar cannot cover search results. Verified RED before the CSS fix; `node .local/verify/search-stacking/run.cjs` passes 7 Chromium tests across 320–1920px in EN/TH, including pointer coverage, keyboard navigation and mobile drawer behavior (intercepted API fixtures only). `npm test` 1,358/1,358, `npm run lint`, `npm run build` and `git diff --check` pass; existing bundle-size/design advisories remain.
 

@@ -1,3 +1,4 @@
+import { Select } from "../ui/select";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Search, RotateCcw } from "lucide-react";
@@ -25,10 +26,10 @@ export function InventoryFilters({ onApply }: { onApply: (filter: InventoryFilte
     <Field label="Search stock" error={errors.search?.message}><input type="search" className="input" placeholder={t("Product name or SKU")} {...register("search")} /></Field>
     <ReferenceSelect resource="branches" label={t("Branch (all by default)")} name="branch_id" register={register} paginated validatePage={validateChoices} />
     <ReferenceSelect resource="locations" label={t("Location (all by default)")} name="location_id" register={register} paginated validatePage={validateChoices} />
-    <Field label="Sort stock"><select className="input" {...register("sort")}>
+    <Field label="Sort stock"><Select className="input" {...register("sort")}>
       <option value="sku">{t("SKU")}</option><option value="name">{t("Product name")}</option>
       <option value="available_asc">{t("Available: low to high")}</option><option value="available_desc">{t("Available: high to low")}</option><option value="updated_desc">{t("Recently updated")}</option>
-    </select></Field>
+    </Select></Field>
     <div className="filter-actions"><button type="submit" className="button"><Search size={17} aria-hidden="true" />{t("Apply filters")}</button><button type="button" className="secondary-button" onClick={() => { reset(emptyInventoryFilter); onApply(emptyInventoryFilter); }}><RotateCcw size={16} aria-hidden="true" />{t("Clear filters")}</button></div>
     <p className="field-help filter-help">{t("Search and filters cover all stock records you can access. Leave branch and location blank to include all.")}</p>
   </form>;

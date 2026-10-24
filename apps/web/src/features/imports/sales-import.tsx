@@ -1,3 +1,4 @@
+import { Select } from "../../ui/select";
 import { Link } from "react-router-dom";
 import { ErrorText } from "../../i18n/error-text";
 import { useI18n } from "../../i18n/provider";
@@ -121,13 +122,13 @@ function ImportWorkspace({ organizationId, subject, historyLink }: { organizatio
     <fieldset className="sales-import-fields" disabled={recovery.locked || !recovery.allowed}>
       <legend><Text value="Import context" /></legend>
       <ReferenceSelect resource="branches" label={tr("Import branch")} name="branch_id" register={form.register} paginated />
-      <Field label={tr("Product reference type")}><select className={fieldClass} value={referenceKind} onChange={(event) => {
+      <Field label={tr("Product reference type")}><Select className={fieldClass} value={referenceKind} onChange={(event) => {
         const next = event.target.value as ProductReferenceKind;
         referenceKindRef.current = next;
         setReferenceKind(next);
         setReview(undefined);
         if (parsed) setMapping({ ...mapping, product_id: parsed.headers.indexOf(next === "uuid" ? "product_id" : next) });
-      }}><option value="uuid"><Text value="Saved product UUID" /></option><option value="sku"><Text value="Exact saved SKU" /></option><option value="barcode"><Text value="Exact saved barcode" /></option></select></Field>
+      }}><option value="uuid"><Text value="Saved product UUID" /></option><option value="sku"><Text value="Exact saved SKU" /></option><option value="barcode"><Text value="Exact saved barcode" /></option></Select></Field>
       <Field label={tr("Import source label")}><input className={fieldClass} value={source} maxLength={200} onChange={(event) => { setSource(event.target.value); }} /></Field>
       <Field label={tr("Sales CSV file")}><input className={`${fieldClass} sales-file-input`} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => void readFile(event.target.files?.[0])} /></Field>
       <p className="sales-file-state" aria-live="polite">
@@ -146,10 +147,10 @@ function ImportWorkspace({ organizationId, subject, historyLink }: { organizatio
       <p>{fileName}{"sheet" in parsed && parsed.sheet ? ` · ${parsed.sheet}` : ""}: {parsed.records.length} {" "}<Text value="data rows ready for review." /></p>
       <fieldset className="sales-import-fields" disabled={recovery.locked || !recovery.allowed}>
         <legend><Text value="Column mapping" /></legend>
-        {salesFields.map((field) => <Field key={field} label={tr("{p0} column", { p0: tr(field === "product_id" && referenceKind !== "uuid" ? referenceKind === "sku" ? "Product SKU" : "Product barcode" : labels[field]) })}><select className={fieldClass} value={mapping[field]} onChange={(event) => { setMapping({ ...mapping, [field]: Number(event.target.value) }); setReview(undefined); }}>
+        {salesFields.map((field) => <Field key={field} label={tr("{p0} column", { p0: tr(field === "product_id" && referenceKind !== "uuid" ? referenceKind === "sku" ? "Product SKU" : "Product barcode" : labels[field]) })}><Select className={fieldClass} value={mapping[field]} onChange={(event) => { setMapping({ ...mapping, [field]: Number(event.target.value) }); setReview(undefined); }}>
           <option value={-1}><Text value="Choose a CSV column" /></option>
           {parsed.headers.map((header, index) => <option key={index} value={index}>{header}</option>)}
-        </select></Field>)}
+        </Select></Field>)}
       </fieldset>
       <button className="secondary-button" disabled={recovery.locked || !recovery.allowed || reading || !referencesReady} onClick={reviewRows}><Text value="Review sales rows" /></button>
     </>}

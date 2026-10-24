@@ -1,3 +1,4 @@
+import { Select } from "../ui/select";
 import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -82,7 +83,7 @@ function DefaultReferenceSelect<T extends FieldValues>({
 
   return (
     <><Field label={label} error={error ?? (query.isPending ? undefined : help)}>
-      <select
+      <Select
         className={fieldClass}
         disabled={disabled || query.isPending || query.isError || (!options.length && !current)}
         {...registration}
@@ -96,7 +97,7 @@ function DefaultReferenceSelect<T extends FieldValues>({
             {resourceLabel(item)}
           </option>
         ))}
-      </select>
+      </Select>
     </Field>
     {query.isPending && <p className="field-help" role="status"><Text value="Loading choices…" /></p>}
     {query.isError && <button type="button" className="button" onClick={() => void query.refetch()}><Text value="Retry loading" />{" "}{resource}</button>}
@@ -224,7 +225,7 @@ function PaginatedReferenceSelect<T extends FieldValues>({
   return (
     <div className="reference-select-group" style={{ display: "grid", gap: "0.5rem" }}>
       <Field label={label} error={error ?? help}>
-        <select
+        <Select
           className={fieldClass}
           disabled={disabled || denied || query.isPending || (query.isError && !query.data) || (!uniqueOptions.length && !currentMissing)}
           {...registration}
@@ -252,7 +253,7 @@ function PaginatedReferenceSelect<T extends FieldValues>({
               {resourceLabel(item)}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
 
       {(denied || (query.isError && !query.data)) && (

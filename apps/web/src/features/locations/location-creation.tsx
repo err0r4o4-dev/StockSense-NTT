@@ -1,3 +1,4 @@
+import { Select } from "../../ui/select";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import { Field, fieldClass, useOrganization } from "../../app";
@@ -42,7 +43,7 @@ function CreationForm({ organizationId, noun, access }: { organizationId: string
     </> : <>
       <ReferenceSelect resource="branches" label={tr("Branch")} name="branch_id" register={form.register} error={form.formState.errors.branch_id?.message} paginated validatePage={readBranchChoicePage} disabled={fieldsLocked} current={recovery.attempt ? { id: recovery.attempt.input.branch_id } : undefined} />
       <Field label={tr("Location name")} error={form.formState.errors.name?.message}><input className={fieldClass} {...form.register("name")} disabled={fieldsLocked} /></Field>
-      <Field label={tr("Kind (shelf, backroom, warehouse)")} error={form.formState.errors.kind?.message}><select className={fieldClass} {...form.register("kind")} disabled={fieldsLocked}><option value=""><Text value="Choose a location kind" /></option>{["shelf", "backroom", "warehouse"].map((kind) => <option key={kind} value={kind}>{tr(kind)}</option>)}</select></Field>
+      <Field label={tr("Kind (shelf, backroom, warehouse)")} error={form.formState.errors.kind?.message}><Select className={fieldClass} {...form.register("kind")} disabled={fieldsLocked}><option value=""><Text value="Choose a location kind" /></option>{["shelf", "backroom", "warehouse"].map((kind) => <option key={kind} value={kind}>{tr(kind)}</option>)}</Select></Field>
     </>)}
     {recovery.working && <p role="status"><Text value="Saving branch/location. Wait for confirmation before creating another." /></p>}
     {recovery.uncertain && <div><p role="alert"><Text value="The creation outcome is unconfirmed. Retry the same request before changing the draft. Recovery remains in this session only; after a reload, inspect saved branches and locations before creating another." /></p><button type="button" className="button" disabled={!recovery.retryAllowed || recovery.working} onClick={recovery.retry}>{tr(definition.retry)}</button></div>}

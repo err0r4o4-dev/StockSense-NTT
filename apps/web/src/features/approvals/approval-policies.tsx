@@ -1,3 +1,4 @@
+import { Select } from "../../ui/select";
 import { useI18n } from "../../i18n/provider";
 import { formatNumber } from "../../i18n/core";
 import { Text } from "../../i18n/text";
@@ -83,21 +84,21 @@ function PolicyForm({ policy, onSaved, onCancel, onBusy }: {
       <ReferenceSelect resource="product-categories" label={tr("Product category (optional)")} name="category_id" register={form.register} error={errors.category_id?.message} current={policy?.category_id ? { id: policy.category_id, name: policy.category_id } : undefined} />
     </div>
     <Field label={tr("Risk condition (optional)")} error={errors.risk_level?.message}>
-      <select className={fieldClass} {...form.register("risk_level")}>
+      <Select className={fieldClass} {...form.register("risk_level")}>
         <option value=""><Text value="Any risk level (no restriction)" /></option>
         <option value="healthy"><Text value="Healthy (routine stock)" /></option>
         <option value="warning"><Text value="Warning (below safety stock)" /></option>
         <option value="critical"><Text value="Critical (projected stockout)" /></option>
-      </select>
+      </Select>
     </Field>
     <p className="field-help"><Text value="Leave fields empty to apply a policy across the organization." /></p>
     <InfoDetails summary="About approval rules"><ul><li><Text value="Higher thresholds take priority." /></li><li><Text value="Specific category, risk or branch rules break equal-threshold ties." /></li></ul></InfoDetails>
     <label className="checkbox-field"><input type="checkbox" {...form.register("require_distinct_approvers")} /><Text value="Require different people for each approval step" /></label>
     {steps.fields.map((step, index) => <fieldset className="approval-step" key={step.id}>
       <legend><Text value="Step" />{" "}{index + 1}</legend>
-      <Field label={tr("Approver role {p0}", { p0: index + 1 })} error={errors.steps?.[index]?.approver_role?.message}><select className={fieldClass} {...form.register(`steps.${index}.approver_role`)}>
+      <Field label={tr("Approver role {p0}", { p0: index + 1 })} error={errors.steps?.[index]?.approver_role?.message}><Select className={fieldClass} {...form.register(`steps.${index}.approver_role`)}>
         <option value="branch_manager"><Text value="Branch manager" /></option><option value="purchasing_manager"><Text value="Purchasing manager" /></option><option value="organization_admin"><Text value="Organization admin" /></option>
-      </select></Field>
+      </Select></Field>
       <label className="checkbox-field"><input type="checkbox" {...form.register(`steps.${index}.allow_self_approval`)} /><Text value="Allow the creator to approve step" />{" "}{index + 1}</label>
       <button type="button" className="secondary-button" disabled={steps.fields.length === 1 || mutation.isPending} onClick={() => steps.remove(index)}><Text value="Remove step" />{" "}{index + 1}</button>
     </fieldset>)}

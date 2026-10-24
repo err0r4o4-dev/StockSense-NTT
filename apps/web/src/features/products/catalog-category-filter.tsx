@@ -1,3 +1,4 @@
+import { Select } from "../../ui/select";
 import { useId, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
@@ -30,7 +31,7 @@ export function CatalogCategoryFilter({ organizationId, value, onChange }: { org
   const denied = query.error instanceof ApiError && (query.error.status === 401 || query.error.status === 403);
   return <div className="catalog-category-filter">
     <label htmlFor={id}><Text value="Filter products by category" /></label>
-    <select id={id} className="input" value={value} onChange={(event) => {
+    <Select id={id} className="input" value={value} onChange={(event) => {
       const next = event.target.value;
       if (next === "" || next === "none" || choices.some((item) => item.id === next)) onChange(next);
     }}>
@@ -38,7 +39,7 @@ export function CatalogCategoryFilter({ organizationId, value, onChange }: { org
       <option value="none"><Text value="Uncategorized products" /></option>
       {value && value !== "none" && !choices.some((item) => item.id === value) && <option value={value}><Text value="Selected category (outside this choice page)" /></option>}
       {choices.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-    </select>
+    </Select>
     <p className="field-help"><Text value="Category choices have their own pages. Changing choices pages keeps the product filter." /></p>
     <button type="button" className="secondary-button" disabled={busy} onClick={() => {
       setOffset(0);

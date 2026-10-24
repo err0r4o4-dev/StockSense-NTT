@@ -271,10 +271,10 @@ it("prevents repeated submission while the server is reconciling", async () => {
   expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
 });
 
-it("rejects Excel files explicitly instead of pretending to import them", async () => {
+it("rejects macro-enabled Excel files explicitly instead of pretending to import them", async () => {
   mount();
-  await upload("binary", "sales.xlsx");
-  expect(await screen.findByRole("alert")).toHaveTextContent("Export your spreadsheet as UTF-8 CSV");
+  await upload("binary", "sales.xlsm");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Macro-enabled Excel files are not supported");
 });
 
 it("allows inspecting mapped rows beyond the first preview page before importing", async () => {

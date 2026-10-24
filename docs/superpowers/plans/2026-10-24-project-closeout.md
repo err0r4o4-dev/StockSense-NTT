@@ -101,5 +101,5 @@
 
 - [ ] Reconcile screen, contract, and phase statuses against dated evidence.
 - [ ] Run final web, worker, Go, PostgreSQL, browser, CDK, contract-drift, and security checks in the approved environment.
-- [ ] Prioritize remaining implementation after acceptance: native Excel parsing, server import lifecycle, purchasing/supplier confirmation, settings, simulations, risk alerts, reporting, and signed POS/outbox consumers.
+- [ ] Prioritize remaining implementation after acceptance: server import lifecycle, purchasing/supplier confirmation, settings, simulations, risk alerts, reporting, and signed POS/outbox consumers. Native Excel parsing is now completed locally in `apps/web/src/features/imports/excel.ts`; backend lifecycle and external acceptance remain open.
 - [ ] Perform recovery/load/release review only after all external gates pass; preserve every unresolved limitation in the roadmap.

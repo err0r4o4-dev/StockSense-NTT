@@ -8,6 +8,7 @@ import { Field, Page, fieldClass, useOrganization } from "../../app";
 import { apiRequest, list } from "../../lib/api";
 import { ReferenceSelect } from "../reference-selects";
 import { MAX_CSV_BYTES, parseSalesCSVBytes, reviewSalesCSV, salesFields, type ParsedSalesCSV, type SalesMapping, type SalesRow } from "./csv";
+import { MAX_EXCEL_BYTES, parseSalesExcelBytes, type ParsedSalesExcel } from "./excel";
 import { loadProductReferences, resolveProductReferences, type ProductReferenceIndex, type ProductReferenceKind } from "./product-references";
 import { ImportHistory } from "./import-history";
 import { useSalesImportRecovery } from "./sales-import-recovery";
@@ -39,7 +40,7 @@ function ImportWorkspace({ organizationId, subject }: { organizationId: string; 
   const branch = form.watch("branch_id");
   const [source, setSource] = useState("");
   const [fileName, setFileName] = useState("");
-  const [parsed, setParsed] = useState<ParsedSalesCSV>();
+  const [parsed, setParsed] = useState<ParsedSalesCSV | ParsedSalesExcel>();
   const [mapping, setMapping] = useState<SalesMapping>(emptyMapping);
   const [referenceKind, setReferenceKind] = useState<ProductReferenceKind>("uuid");
   const referenceKindRef = useRef<ProductReferenceKind>("uuid");
@@ -49,7 +50,8 @@ function ImportWorkspace({ organizationId, subject }: { organizationId: string; 
   const [review, setReview] = useState<{ signature: string; subject: string; rows: SalesRow[]; issues: string[]; referenceIndex?: ProductReferenceIndex }>();
   const recovery = useSalesImportRecovery(organizationId, () => setReview(undefined));
   const readSequence = useRef(0);
-  useEffect(() => () => { readSequence.current++; }, []);
+  const readAbort = useRef<AbortController | undefined>(undefined);
+  useEffect(() => () => { readSequence.current++; readAbort.current?.abort(); }, []);
   const references = useQuery({
     queryKey: ["sales-import-references", organizationId, referenceKind],
     enabled: referenceKind !== "uuid",
@@ -68,6 +70,9 @@ function ImportWorkspace({ organizationId, subject }: { organizationId: string; 
   async function readFile(file?: File) {
     if (recovery.locked || !recovery.allowed) return;
     const sequence = ++readSequence.current;
+    readAbort.current?.abort();
+    const abort = new AbortController();
+    readAbort.current = abort;
     setParsed(undefined);
     setReview(undefined);
     setMapping(emptyMapping());
@@ -75,18 +80,20 @@ function ImportWorkspace({ organizationId, subject }: { organizationId: string; 
     setFileName(file?.name ?? "");
     setReading(false);
     if (!file) return;
-    if (!/\.csv$/i.test(file.name)) { setFileError("Export your spreadsheet as UTF-8 CSV before importing. Native Excel files are not supported yet."); return; }
-    if (file.size > MAX_CSV_BYTES) { setFileError("CSV file size must not exceed 1 MiB."); return; }
+    const isCsv = /\.csv$/i.test(file.name);
+    const isExcel = /\.xlsx$/i.test(file.name);
+    if (!isCsv && !isExcel) { setFileError("Choose a UTF-8 CSV or XLSX workbook. Macro-enabled Excel files are not supported."); return; }
+    if (file.size > (isExcel ? MAX_EXCEL_BYTES : MAX_CSV_BYTES)) { setFileError(isExcel ? "Excel file size must not exceed 4 MiB." : "CSV file size must not exceed 1 MiB."); return; }
     setReading(true);
     try {
       const buffer = await file.arrayBuffer();
       if (sequence !== readSequence.current) return;
-      const next = parseSalesCSVBytes(new Uint8Array(buffer));
+      const next = isExcel ? await parseSalesExcelBytes(new Uint8Array(buffer), { signal: abort.signal }) : parseSalesCSVBytes(new Uint8Array(buffer));
       const currentKind = referenceKindRef.current;
       setParsed(next);
       setMapping(Object.fromEntries(salesFields.map((field) => [field, next.headers.indexOf(field === "product_id" && currentKind !== "uuid" ? currentKind : field)])) as SalesMapping);
     } catch (error) {
-      if (sequence === readSequence.current) setFileError(error instanceof Error ? error.message : "Unable to read this CSV. Choose the file again.");
+      if (sequence === readSequence.current && !abort.signal.aborted) setFileError(error instanceof Error ? error.message : "Unable to read this file. Choose it again.");
     } finally { if (sequence === readSequence.current) setReading(false); }
   }
 
@@ -103,7 +110,7 @@ function ImportWorkspace({ organizationId, subject }: { organizationId: string; 
 
   return <section className="panel sales-import" aria-label={tr("Sales CSV review")}>
     <h2><Text value="Review a sales export" /></h2>
-    <p className="field-help"><Text value="Use a UTF-8 CSV with a header row, up to 1 MiB, 10,000 rows and 50 columns. Choose saved product UUIDs, exact SKUs or barcodes. Quantities are integer thousandths: 1000 means one unit; an explicit 0 records zero sales." /></p>
+    <p className="field-help"><Text value="Use a UTF-8 CSV or native XLSX workbook with a header row, up to 4 MiB for Excel or 1 MiB for CSV, 10,000 rows and 50 columns. Choose saved product UUIDs, exact SKUs or barcodes. Quantities are integer thousandths: 1000 means one unit; an explicit 0 records zero sales." /></p>
     <fieldset className="sales-import-fields" disabled={recovery.locked || !recovery.allowed}>
       <legend><Text value="Import context" /></legend>
       <ReferenceSelect resource="branches" label={tr("Import branch")} name="branch_id" register={form.register} paginated />
@@ -115,18 +122,18 @@ function ImportWorkspace({ organizationId, subject }: { organizationId: string; 
         if (parsed) setMapping({ ...mapping, product_id: parsed.headers.indexOf(next === "uuid" ? "product_id" : next) });
       }}><option value="uuid"><Text value="Saved product UUID" /></option><option value="sku"><Text value="Exact saved SKU" /></option><option value="barcode"><Text value="Exact saved barcode" /></option></select></Field>
       <Field label={tr("Import source label")}><input className={fieldClass} value={source} maxLength={200} onChange={(event) => { setSource(event.target.value); }} /></Field>
-      <Field label={tr("Sales CSV file")}><input className={fieldClass} type="file" accept=".csv,text/csv" onChange={(event) => void readFile(event.target.files?.[0])} /></Field>
+      <Field label={tr("Sales CSV file")}><input className={fieldClass} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => void readFile(event.target.files?.[0])} /></Field>
     </fieldset>
     {referenceKind !== "uuid" && <div>
       {references.isFetching && <p role="status"><Text value="Loading saved product references…" /></p>}
       {references.isError && <div role="alert"><p>{<ErrorText error={references.error} />}</p><button className="secondary-button" disabled={recovery.locked || references.isFetching} onClick={() => { setReview(undefined); void references.refetch(); }}><Text value="Retry product references" /></button></div>}
       {references.isSuccess && !references.isFetching && <><p className="field-help">{references.data.size} {" "}<Text value="exact saved references loaded. Matching preserves case and leading zeros. Review resolves each reference to a UUID; the API revalidates ownership, not the catalog snapshot." /></p><button className="secondary-button" disabled={recovery.locked} onClick={() => { setReview(undefined); void references.refetch(); }}><Text value="Refresh product references" /></button></>}
     </div>}
-    {reading && <p role="status"><Text value="Reading sales CSV…" /></p>}
+    {reading && <p role="status"><Text value="Reading sales file…" /></p>}
     {fileError && <p className="form-error" role="alert">{tr(fileError)}</p>}
-    {!parsed && !reading && !fileError && <p className="field-help"><Text value="Choose a sales CSV to map its columns. Nothing is uploaded until you confirm the reviewed rows." /></p>}
+    {!parsed && !reading && !fileError && <p className="field-help"><Text value="Choose a UTF-8 CSV or native XLSX workbook to map its columns. Nothing is uploaded until you confirm the reviewed rows." /></p>}
     {parsed && <>
-      <p>{fileName}: {parsed.records.length} {" "}<Text value="data rows ready for review." /></p>
+      <p>{fileName}{"sheet" in parsed && parsed.sheet ? ` · ${parsed.sheet}` : ""}: {parsed.records.length} {" "}<Text value="data rows ready for review." /></p>
       <fieldset className="sales-import-fields" disabled={recovery.locked || !recovery.allowed}>
         <legend><Text value="Column mapping" /></legend>
         {salesFields.map((field) => <Field key={field} label={tr("{p0} column", { p0: tr(field === "product_id" && referenceKind !== "uuid" ? referenceKind === "sku" ? "Product SKU" : "Product barcode" : labels[field]) })}><select className={fieldClass} value={mapping[field]} onChange={(event) => { setMapping({ ...mapping, [field]: Number(event.target.value) }); setReview(undefined); }}>

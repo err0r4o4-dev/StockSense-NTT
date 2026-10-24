@@ -69,7 +69,7 @@ func (session *session) validateApprovalPolicy(input *approvalPolicyInput) error
 			return invalid("Every approval step requires an authorized business role.")
 		}
 	}
-		if input.Category != nil && *input.Category != "" {
+	if input.Category != nil && *input.Category != "" {
 		if err := ids(*input.Category); err != nil {
 			return invalid("Invalid category ID.")
 		}

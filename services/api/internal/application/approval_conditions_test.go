@@ -55,7 +55,10 @@ func TestApprovalPolicyCategoryConditions(t *testing.T) {
 		t.Fatalf("create product A: %d %+v", status, prodA)
 	}
 	prodAID := prodA["id"].(string)
-	statusMetaA, metaA := fixture.call("PATCH", fmt.Sprintf("/products/%s/metadata", prodAID), map[string]any{"category_id": catAID}, ""); if statusMetaA != 200 { t.Fatalf("patch metadata A: %d %+v", statusMetaA, metaA) }
+	statusMetaA, metaA := fixture.call("PATCH", fmt.Sprintf("/products/%s/metadata", prodAID), map[string]any{"category_id": catAID}, "")
+	if statusMetaA != 200 {
+		t.Fatalf("patch metadata A: %d %+v", statusMetaA, metaA)
+	}
 
 	// Create product B in Category B
 	status, prodB := fixture.call("POST", "/products", map[string]any{"sku": "BAK-001", "name": "Bread", "unit": "loaf", "safety_stock_milli": 0}, "")

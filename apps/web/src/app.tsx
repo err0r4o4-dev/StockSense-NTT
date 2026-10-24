@@ -5,13 +5,14 @@ import { LanguageSelect } from "./i18n/language-select";
 import { ErrorText } from "./i18n/error-text";
 import { useI18n } from "./i18n/provider";
 import { Text } from "./i18n/text";
-import { cloneElement, createContext, isValidElement, useCallback, useContext, useId, useState, type ReactNode } from "react";
+import { cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Boxes, Building2, ChevronDown, LogOut, Menu, PlusCircle, ShieldAlert, UserRound, X } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Boxes, Building2, ChevronDown, LogOut, Menu, PlusCircle, Search, ShieldAlert, UserRound, X } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 import { TaskNavigation, RouteContext } from "./task-navigation";
+import { navigation } from "./navigation";
 import { CatalogTasks } from "./features/products/catalog-tasks";
 import { z } from "zod";
 import { SalesTrend } from "./features/dashboard/sales-trend";
@@ -22,6 +23,11 @@ import { ProductMetadata } from "./features/products/product-metadata";
 import { SupplierCatalog } from "./features/products/supplier-catalog";
 
 type Item = Record<string, unknown> & { id?: string; name?: string; code?: string; created_at?: string };
+
+const workspaceSearchEntries: Array<{ path: string; label: string; parent?: string; Icon: typeof navigation[number]["icon"] }> = navigation.flatMap(({ path, label, icon: Icon, tasks }) => [
+  { path, label, Icon },
+  ...tasks.map((task) => ({ path: task.path, label: task.label, parent: label, Icon })),
+]);
 
 function ErrorState({ error, retry }: { error: unknown; retry: () => void }) {
   const { t: tr } = useI18n(); const api = error as ApiError; return <div className="state error" role="alert"><ShieldAlert aria-hidden="true" /><div><strong>{api.status === 403 ? tr("Permission required") : tr("Unable to load this data")}</strong><p>{<ErrorText error={error} />}</p></div><button onClick={retry}><Text value="Retry" /></button></div>; }
@@ -89,6 +95,68 @@ function OrganizationPicker() {
   </section>;
 }
 
+function WorkspaceSearch() {
+  const { t: tr, locale } = useI18n();
+  const navigate = useNavigate();
+  const searchId = useId();
+  const searchRef = useRef<HTMLFormElement>(null);
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const closeSearch = useCallback(() => {
+    setOpen(false);
+    setQuery("");
+  }, []);
+
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      if (!searchRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, []);
+
+  const entries = workspaceSearchEntries.map((entry) => ({
+    ...entry,
+    displayLabel: tr(entry.label),
+    displayParent: entry.parent ? tr(entry.parent) : undefined,
+  }));
+  const normalizedQuery = query.trim().toLocaleLowerCase(locale === "th" ? "th-TH" : "en-US");
+  const matches = entries.filter((entry) => {
+    if (!normalizedQuery) return true;
+    return [entry.label, entry.displayLabel, entry.parent, entry.displayParent].filter(Boolean).some((value) => value!.toLocaleLowerCase(locale === "th" ? "th-TH" : "en-US").includes(normalizedQuery));
+  });
+  const visibleEntries = normalizedQuery ? matches : matches.slice(0, 8);
+
+  const goToMatch = (path: string) => {
+    navigate(path);
+    closeSearch();
+  };
+
+  return <form ref={searchRef} className="workspace-search" role="search" onSubmit={(event) => {
+    event.preventDefault();
+    if (normalizedQuery && matches.length === 1) goToMatch(matches[0].path);
+  }}>
+    <label className="visually-hidden" htmlFor={searchId}>{tr("Search workspace")}</label>
+    <div className="workspace-search-input">
+      <Search aria-hidden="true" size={18} />
+      <input id={searchId} type="search" value={query} autoComplete="off" placeholder={tr("Search navigation and tasks")} aria-controls={`${searchId}-results`} aria-expanded={open} onFocus={() => setOpen(true)} onChange={(event) => { setQuery(event.target.value); setOpen(true); }} onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          setOpen(false);
+        }
+      }} />
+      {query && <button type="button" className="workspace-search-clear" aria-label={tr("Clear workspace search")} onClick={() => { setQuery(""); setOpen(true); }}><X aria-hidden="true" size={16} /></button>}
+    </div>
+    {open && <div id={`${searchId}-results`} className="workspace-search-results" aria-label={tr(normalizedQuery ? "Search results" : "Quick access")}>
+      <p className="workspace-search-heading">{tr(normalizedQuery ? "Search results" : "Quick access")}</p>
+      {visibleEntries.length ? <ul>{visibleEntries.map((entry) => {
+        const Icon = entry.Icon;
+        return <li key={entry.path}><Link to={entry.path} onClick={() => closeSearch()}><Icon aria-hidden="true" size={17} /><span><strong>{entry.displayLabel}</strong>{entry.displayParent && <small>{entry.displayParent}</small>}</span></Link></li>;
+      })}</ul> : <p className="workspace-search-empty">{tr("No workspace items match that search.")}</p>}
+    </div>}
+  </form>;
+}
+
 export function Shell({ children }: { children: ReactNode }) {
   const { t: tr } = useI18n();
   const [open, setOpen] = useState(false);
@@ -113,7 +181,6 @@ export function Shell({ children }: { children: ReactNode }) {
     <a className="skip-link" href="#main"><Text value="Skip to content" /></a>
     {open && drawer.mobile && <div className="navigation-backdrop" aria-hidden="true" onClick={closeNavigation} />}
     <aside ref={drawer.aside} id="primary-sidebar" inert={drawer.mobile && !open} className={open ? "sidebar open" : "sidebar"}>
-      <div className="brand"><img className="brand-mark" src="/brand/stocksense-mark.svg" alt="" width={40} height={55} /><div><strong><Text value="StockSense" /></strong><small><Text value="Inventory intelligence" /></small></div></div>
       <button className="icon-button close" aria-label={tr("Close navigation")} onClick={closeNavigation}><X /></button>
       <TaskNavigation onNavigate={closeNavigation} />
       <button className="logout" disabled={logout.isPending} onClick={() => logout.mutate()}><LogOut aria-hidden="true" size={19} />{logout.isPending ? tr("Signing out…") : tr("Sign out")}</button>
@@ -121,14 +188,18 @@ export function Shell({ children }: { children: ReactNode }) {
     </aside>
     <div className="content" inert={drawer.mobile && open}>
       <header className="workspace-header">
-        <div className="workspace-location">
-          <button ref={drawer.trigger} className="icon-button menu" aria-controls="primary-sidebar" aria-expanded={open} aria-label={tr("Open navigation")} onClick={() => setOpen(true)}><Menu /></button>
-          <RouteContext />
+        <div className="workspace-header-main">
+          <button ref={drawer.trigger} className="icon-button menu" aria-controls="primary-sidebar" aria-expanded={open} aria-label={tr("Open navigation")} onClick={() => open ? closeNavigation() : setOpen(true)}>{open ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}</button>
+          <Link className="workspace-brand" to="/dashboard" aria-label={tr("Go to dashboard")}><img className="brand-mark" alt="" width={40} height={55} src="/brand/stocksense-mark.svg" /><span><strong><Text value="StockSense" /></strong><small><Text value="Inventory intelligence" /></small></span></Link>
+          <WorkspaceSearch />
+          <div className="workspace-utilities">
+            <LanguageSelect />
+            <Link className="account-link" to="/settings" aria-label={tr("Account settings")}><UserRound aria-hidden="true" size={21} /><ChevronDown aria-hidden="true" size={15} /></Link>
+          </div>
         </div>
-        <OrganizationPicker />
-        <div className="workspace-utilities">
-          <LanguageSelect />
-          <Link className="account-link" to="/settings" aria-label={tr("Account settings")}><UserRound aria-hidden="true" size={21} /><ChevronDown aria-hidden="true" size={15} /></Link>
+        <div className="workspace-header-subbar">
+          <div className="workspace-location"><RouteContext /></div>
+          <OrganizationPicker />
         </div>
       </header>
       <NavigationGuard key={organizationId} />

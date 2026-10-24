@@ -155,7 +155,7 @@ Depth is mostly tonal: white panels sit against mint, the rail uses a subtle gra
 
 ## Shapes
 
-Use gently rounded controls (8–10px), compact nested navigation rows (36px desktop, 44px on narrow screens), active navigation (8px), and larger panels (20px desktop, 16px on narrow screens). The header has square corners at every viewport so it meets the surrounding edges. Borders are light and reserved for controls, separators, and the rail edge; the workspace panels themselves have no border.
+Use gently rounded controls (8–10px), compact nested navigation rows (32px desktop, 44px on narrow screens), active navigation (8px), and larger panels (20px desktop, 16px on narrow screens). The header has square corners at every viewport so it meets the surrounding edges. Borders are light and reserved for controls, separators, and the rail edge; the workspace panels themselves have no border.
 
 ## Components
 
@@ -173,7 +173,7 @@ Use gently rounded controls (8–10px), compact nested navigation rows (36px des
 - **Focus:** border shifts to workspace emerald; caret uses workspace emerald.
 
 ### Navigation
-The pale rail carries dark blue-gray labels and line icons. Current top-level items and the active nested task use the pale mint selection fill with emerald emphasis; the nested task keeps a compact box and a short, rounded primary rail marker. Desktop nested links use a compact 36px row; narrow screens restore 44px links and the application's drawer behavior.
+The pale rail carries dark blue-gray labels and line icons. Current top-level items and the active nested task use the pale mint selection fill with emerald emphasis; the nested task keeps a compact box and a short, rounded primary rail marker. Desktop nested links use a compact 32px row with no extra inter-row gap; narrow screens restore 44px links and the application's drawer behavior.
 
 ## Do's and Don'ts
 

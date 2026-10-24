@@ -75,3 +75,17 @@ it("keeps organization creation collapsed until explicitly opened", async () => 
   await userEvent.click(toggle);
   expect(screen.queryByLabelText("Organization name")).not.toBeInTheDocument();
 });
+
+it("searches workspace navigation and updates the breadcrumb after choosing a result", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  client.setQueryData(["organizations"], { items: [] });
+  render(<QueryClientProvider client={client}><MemoryRouter><OrganizationContext><Shell><p>Operational page</p></Shell></OrganizationContext></MemoryRouter></QueryClientProvider>);
+  const search = screen.getByRole("searchbox", { name: "Search workspace" });
+  await userEvent.type(search, "stock movements");
+  const result = screen.getByRole("link", { name: /Stock movements/ });
+  expect(result).toBeVisible();
+  await userEvent.click(result);
+  expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent("Inventory");
+  expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent("Stock movements");
+  expect(search).toHaveValue("");
+});

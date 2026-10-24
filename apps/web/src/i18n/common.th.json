@@ -309,5 +309,11 @@
   "Scroll branches directory": "เลื่อนดูรายการสาขา",
   "Scroll locations directory": "เลื่อนดูรายการตำแหน่งจัดเก็บ",
   "No records on this page.": "ไม่มีข้อมูลในหน้านี้",
-  "Browse records permitted by the server. Changes can shift pages; no total count is provided.": "ดูรายการที่เซิร์ฟเวอร์อนุญาต การเปลี่ยนแปลงข้อมูลอาจทำให้รายการย้ายหน้า โดยไม่มีจำนวนรวม"
+  "Browse records permitted by the server. Changes can shift pages; no total count is provided.": "ดูรายการที่เซิร์ฟเวอร์อนุญาต การเปลี่ยนแปลงข้อมูลอาจทำให้รายการย้ายหน้า โดยไม่มีจำนวนรวม",
+  "Search workspace": "ค้นหาในพื้นที่ทำงาน",
+  "Search navigation and tasks": "ค้นหาเมนูและรายการงาน",
+  "Clear workspace search": "ล้างการค้นหาในพื้นที่ทำงาน",
+  "Search results": "ผลการค้นหา",
+  "Quick access": "เข้าถึงด่วน",
+  "No workspace items match that search.": "ไม่พบเมนูหรือรายการงานที่ตรงกับการค้นหา"
 }

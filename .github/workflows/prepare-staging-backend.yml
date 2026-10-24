@@ -22,7 +22,7 @@ concurrency:
 jobs:
   build:
     name: Test and build without AWS credentials
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.component == 'api' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     timeout-minutes: 35
     permissions:
       contents: read

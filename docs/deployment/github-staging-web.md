@@ -2,6 +2,8 @@
 
 The private repository is `err0r4o4-dev/StockSense-NTT`. The manual **Deploy staging web** workflow publishes only the React frontend to the existing staging S3 bucket and CloudFront distribution. It does not deploy Go, the Python worker, database migrations, Cognito or production. Data is not needed to deploy the frontend.
 
+Current checkpoint: AWS OIDC/role and repository variable are configured, but publishing this workflow/source and running it remain blocked on explicit push authorization. See [verified setup and pending approval](github-staging-web-2026-10-24.md). The steps below describe usage after that publication.
+
 ## Deploy a change
 
 1. Commit and push the intended frontend changes to `develop`. A push runs the existing CI; it does not publish the website. Review its results before releasing.

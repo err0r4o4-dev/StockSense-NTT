@@ -16,6 +16,8 @@
   "Account and current membership": "บัญชีและสมาชิกภาพปัจจุบัน",
   "Account details are not permitted for your current session.": "เซสชันปัจจุบันไม่มีสิทธิ์ดูรายละเอียดบัญชี",
   "Account settings": "การตั้งค่าบัญชี",
+  "Account menu": "เมนูบัญชี",
+  "Profile": "โปรไฟล์",
   "Action": "การดำเนินการ",
   "Actor": "ผู้ดำเนินการ",
   "Administrator access is enforced by the API. This is not a complete export or a stable snapshot: new events can shift offset pages. Resource references are saved request paths, not inferred record details.": "API บังคับใช้สิทธิ์ผู้ดูแลระบบ ข้อมูลนี้ไม่ใช่การส่งออกทั้งหมดหรือภาพรวมที่คงที่: เหตุการณ์ใหม่อาจทำให้รายการเลื่อนหน้าได้ การอ้างอิงทรัพยากรคือเส้นทางคำขอที่บันทึกไว้ ไม่ใช่รายละเอียดระเบียนที่อนุมานขึ้น",

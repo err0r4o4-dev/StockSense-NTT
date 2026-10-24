@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
@@ -157,4 +157,63 @@ it("dismisses header help when clicking outside it", async () => {
 it("identifies notifications as unavailable without presenting unread counts", () => {
   renderSessionShell();
   expect(screen.getByRole("button", { name: "Notifications are not available yet" })).toHaveAttribute("aria-disabled", "true");
+});
+
+it("opens profile/sign-out choices and returns focus when Escape closes the account dropdown", async () => {
+  renderSessionShell();
+  const user = userEvent.setup();
+  const trigger = screen.getByRole("button", { name: "Account menu" });
+  await user.click(trigger);
+  const panel = screen.getByRole("region", { name: "Account menu" });
+  expect(within(panel).getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/settings");
+  expect(within(panel).getByRole("button", { name: "Sign out" })).toBeEnabled();
+  await user.keyboard("{Tab}");
+  expect(within(panel).getByRole("link", { name: "Profile" })).toHaveFocus();
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("region", { name: "Account menu" })).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
+});
+
+it("closes the account dropdown after selecting profile or clicking outside", async () => {
+  renderSessionShell();
+  const user = userEvent.setup();
+  const trigger = screen.getByRole("button", { name: "Account menu" });
+  await user.click(trigger);
+  await user.click(screen.getByRole("link", { name: "Profile" }));
+  expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await user.click(trigger);
+  await user.click(screen.getByRole("searchbox"));
+  expect(trigger).toHaveAttribute("aria-expanded", "false");
+});
+
+it("keeps the account dropdown and tenant data intact until logout succeeds", async () => {
+  let resolveLogout!: (response: Response) => void;
+  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => { resolveLogout = resolve; })));
+  const client = renderSessionShell();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Select test organization" }));
+  await user.click(screen.getByRole("button", { name: "Account menu" }));
+  const panel = screen.getByRole("region", { name: "Account menu" });
+  await user.click(within(panel).getByRole("button", { name: "Sign out" }));
+  expect(within(panel).getByRole("button", { name: "Signing out…" })).toBeDisabled();
+  expect(client.getQueryData(["me"])).toEqual({ subject: "test-user" });
+  expect(client.getQueryData(["inventory", "organization"])).toBeDefined();
+  resolveLogout(new Response(null, { status: 204 }));
+  await waitFor(() => expect(client.getQueryData(["me"])).toBeNull());
+  expect(client.getQueryData(["inventory", "organization"])).toBeUndefined();
+  expect(screen.getByLabelText("Current organization")).toBeEmptyDOMElement();
+});
+
+it("shows failed dropdown logout without losing session or tenant data", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 503 })));
+  const client = renderSessionShell();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Select test organization" }));
+  await user.click(screen.getByRole("button", { name: "Account menu" }));
+  const panel = screen.getByRole("region", { name: "Account menu" });
+  await user.click(within(panel).getByRole("button", { name: "Sign out" }));
+  expect(await within(panel).findByRole("alert")).toHaveTextContent(/Unable to sign out/);
+  expect(within(panel).getByRole("button", { name: "Sign out" })).toBeEnabled();
+  expect(client.getQueryData(["me"])).toEqual({ subject: "test-user" });
+  expect(client.getQueryData(["inventory", "organization"])).toBeDefined();
 });

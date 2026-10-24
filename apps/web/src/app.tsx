@@ -3,6 +3,7 @@ import { NavigationGuard } from "./navigation-guard";
 import { formatNumber, formatDate, type Locale } from "./i18n/core";
 import { LanguageSelect } from "./i18n/language-select";
 import { WorkspaceHelp } from "./workspace-help";
+import { WorkspaceAccount } from "./workspace-account";
 import { ErrorText } from "./i18n/error-text";
 import { useI18n } from "./i18n/provider";
 import { Text } from "./i18n/text";
@@ -10,7 +11,7 @@ import { cloneElement, createContext, isValidElement, useCallback, useContext, u
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, Boxes, Building2, ChevronDown, LogOut, Menu, PlusCircle, Search, ShieldAlert, UserRound, X } from "lucide-react";
+import { Bell, Boxes, Building2, LogOut, Menu, PlusCircle, Search, ShieldAlert, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { TaskNavigation, RouteContext } from "./task-navigation";
 import { navigation } from "./navigation";
@@ -203,9 +204,9 @@ export function Shell({ children }: { children: ReactNode }) {
         <OrganizationPicker />
         <div className="workspace-utilities">
           <button type="button" className="icon-button notifications-unavailable" aria-disabled="true" aria-label={tr("Notifications are not available yet")} title={tr("Notifications are not available yet")}><Bell aria-hidden="true" size={22} /><span className="notification-tooltip" aria-hidden="true">{tr("Notifications are not available yet")}</span></button>
-          <Link className="account-link" to="/settings" aria-label={tr("Account settings")}><UserRound aria-hidden="true" size={21} /><ChevronDown aria-hidden="true" size={15} /></Link>
+          <div className="workspace-language"><LanguageSelect /></div>
         </div>
-        <div className="workspace-language"><LanguageSelect /></div>
+        <WorkspaceAccount pending={logout.isPending} failed={logout.isError} onSignOut={() => logout.mutate()} />
       </div>
       <div className="workspace-header-subbar">
         <div className="workspace-location">

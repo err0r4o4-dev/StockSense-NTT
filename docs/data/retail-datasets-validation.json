@@ -97,7 +97,7 @@
     "m5": {
       "status": "AUTHENTICATED_DOWNLOAD_BLOCKED",
       "official_api_status": 403,
-      "reason": "Official authenticated file listing succeeds; actual download is forbidden. Kaggle directs the user to competition rules. Acceptance/access requires user action.",
+      "reason": "Official SDK server response confirms RulesAcceptanceRequired; current API account user_has_entered=false",
       "measured_profile": null,
       "adapter_evidence": "fixtures only",
       "authentication": "PASS: local OAuth credentials; no secrets displayed/copied",
@@ -109,13 +109,18 @@
       "download_exit_code": 1,
       "downloaded_archives": 0,
       "rules_url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/rules",
-      "rules_acceptance": "unverified",
-      "license": "Competition-specific terms remain unverified; no redistribution assumed"
+      "rules_acceptance": "REQUIRED: verified server RulesAcceptanceRequired",
+      "license": "Subject to Competition Rules",
+      "competition_deadline": "2020-06-30 23:59:00",
+      "new_entrant_deadline": "2020-06-23 23:59:00",
+      "user_has_entered": false,
+      "terms_evidence": ".local/datasets/kaggle-diagnostics-20261024T212111Z.json",
+      "rules_content_sha256": "8e31d4739bbcfee5a85a9052aed36a491dee5700f5f0693b0502c51815b06713"
     },
     "favorita": {
       "status": "AUTHENTICATED_DOWNLOAD_BLOCKED",
       "official_api_status": 403,
-      "reason": "Official authenticated file listing succeeds; actual download is forbidden. Kaggle directs the user to competition rules. Acceptance/access requires user action.",
+      "reason": "Official SDK server response confirms RulesAcceptanceRequired; current API account user_has_entered=false",
       "measured_profile": null,
       "adapter_evidence": "fixtures only",
       "authentication": "PASS: local OAuth credentials; no secrets displayed/copied",
@@ -127,8 +132,13 @@
       "download_exit_code": 1,
       "downloaded_archives": 0,
       "rules_url": "https://www.kaggle.com/competitions/favorita-grocery-sales-forecasting/rules",
-      "rules_acceptance": "unverified",
-      "license": "Competition-specific terms remain unverified; no redistribution assumed"
+      "rules_acceptance": "REQUIRED: verified server RulesAcceptanceRequired",
+      "license": "Subject to Competition Rules",
+      "competition_deadline": "2018-01-15 23:59:00",
+      "new_entrant_deadline": "2018-01-08 23:59:00",
+      "user_has_entered": false,
+      "terms_evidence": ".local/datasets/kaggle-diagnostics-20261024T212111Z.json",
+      "rules_content_sha256": "8d0165fd0a195aa78579e745e9573b6c0c99cc548cb328283a4b6efed91bbf5d"
     }
   },
   "web_parser": {
@@ -327,5 +337,34 @@
     "default_browser_handoff": "Both official competition rules URLs sent to default browser via Start-Process; page load and acceptance unverified",
     "rules_accepted_by_agent": false,
     "data_transformed_this_retry": false
+  },
+  "kaggle_rules_diagnosis": {
+    "evidence_path": ".local/datasets/kaggle-diagnostics-20261024T212111Z.json",
+    "checked_at_utc": "2026-10-24T21:21:06.797495+00:00",
+    "official_server_reason": "RulesAcceptanceRequired for both competitions",
+    "public_ui": "Fresh isolated browser inspected both Data pages. Late Submission disabled; Competition Rules panel asks signed-out visitors to Sign In. M5 Download All opens a download-method menu; Download as zip leads signed-out visitors to login. User browser login state is unknown.",
+    "external_scrape": "Firecrawl failed with Unauthorized: Invalid token; official SDK and local public browser used instead",
+    "terms": "Official rules for both sources restrict data access/use to competition, academic/education and non-commercial purposes, and restrict redistribution to nonparticipants. No commercial or production permission is claimed."
+  },
+  "kaggle_after_user_join": {
+    "checked_at_utc": "2026-10-24T21:26:32.889412+00:00",
+    "sources": {
+      "m5": {
+        "http_status": 403,
+        "error_type": "HTTPError",
+        "rules_acceptance_required": true
+      },
+      "favorita": {
+        "http_status": 403,
+        "error_type": "HTTPError",
+        "rules_acceptance_required": true
+      }
+    },
+    "official_oauth_refresh": "PASS",
+    "evidence_path": ".local/datasets/kaggle-post-join-refresh-20261024T212634Z.json",
+    "user_report": "User clicked Join Competition",
+    "account_match": "UNVERIFIED: browser account identity cannot be inspected; public Kaggle username comparison is the next diagnostic",
+    "next_step": "Compare browser public Kaggle username with the existing CLI account without displaying credentials, then confirm completion of the final rule-acceptance dialog",
+    "rules_accepted_by_agent": false
   }
 }

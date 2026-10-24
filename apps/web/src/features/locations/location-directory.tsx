@@ -5,6 +5,7 @@ import { useOrganization } from "../../app";
 import { formatNumber } from "../../i18n/core";
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
+import { CopyValue, DetailFields, RecordDetails, TableIdentity } from "../../ui/table-content";
 import { ApiError, apiRequest } from "../../lib/api";
 import { branchChoiceSchema } from "./branch-choice-contract";
 import "./location-directory.css";
@@ -94,8 +95,8 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
         : !items.length ? <p><Text value="No records on this page." /></p> : <>
           <p aria-live="polite">{tr(label.range, { p0: formatNumber(offset + 1, locale), p1: formatNumber(offset + items.length, locale) })}</p>
           <div className="table-wrap" role="region" aria-label={tr(resource === "branches" ? "Scroll branches directory" : "Scroll locations directory")} tabIndex={0}>
-            <table aria-label={tr(label.title)}><thead><tr><th scope="col"><Text value="Name" /></th>{resource === "branches" ? <th scope="col"><Text value="Code" /></th> : <><th scope="col"><Text value="Kind" /></th><th scope="col"><Text value="Branch" /></th><th scope="col"><Text value="Branch ID" /></th></>}</tr></thead>
-              <tbody>{items.map((item) => <tr key={item.id}><td>{item.name}</td>{"code" in item ? <td>{item.code}</td> : <><td>{tr(item.kind)}</td><td>{item.branch_name}</td><td>{item.branch_id}</td></>}</tr>)}</tbody>
+            <table aria-label={tr(label.title)}><thead><tr><th scope="col"><Text value="Name" /></th>{resource === "branches" ? <th scope="col"><Text value="Code" /></th> : <><th scope="col"><Text value="Kind" /></th><th scope="col"><Text value="Branch" /></th></>}<th scope="col"><Text value="Details" /></th></tr></thead>
+              <tbody>{items.map((item) => { const fields: Array<[string, React.ReactNode]> = [["Name", item.name], ["Record ID", <CopyValue value={item.id} label="Record ID" />]]; if ("code" in item) fields.push(["Code", item.code]); else fields.push(["Kind", tr(item.kind)], ["Branch", item.branch_name], ["Branch ID", <CopyValue value={item.branch_id} label="Branch ID" />]); return <tr key={item.id}><td><TableIdentity primary={item.name} /></td>{"code" in item ? <td>{item.code}</td> : <><td>{tr(item.kind)}</td><td>{item.branch_name}</td></>}<td><RecordDetails title={resource === "branches" ? "Branch details" : "Location details"}><DetailFields fields={fields} /></RecordDetails></td></tr>; })}</tbody>
             </table>
           </div>
         </>}

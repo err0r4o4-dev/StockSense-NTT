@@ -1,9 +1,9 @@
+import { RecordTable } from "./ui/record-table";
 import { Select } from "./ui/select";
 import { ActionDialog, DialogSubmit, useActionDialog, useDialogForm } from "./ui/action-dialog";
 import { useNavigationDrawer } from "./use-navigation-drawer";
 import { NavigationGuard, useUnsavedChanges } from "./navigation-guard";
-import { formatNumber, formatDate, formatQuantity, type Locale } from "./i18n/core";
-import { StatusBadge } from "./ui/status-badge";
+import { formatNumber } from "./i18n/core";
 import { LanguageSelect } from "./i18n/language-select";
 import { WorkspaceHelp } from "./workspace-help";
 import { WorkspaceAccount } from "./workspace-account";
@@ -52,24 +52,7 @@ export function Field({ label, error, children }: { label: string; error?: strin
   return <div className="field"><label htmlFor={controlId}>{tr(label)}</label>{control ? cloneElement(control, { id: controlId, ...(description ? { "aria-describedby": description } : {}), ...(error ? { "aria-invalid": true } : {}) }) : children}{quantityHelp && <small id={`${controlId}-help`} className="quantity-entry-help">{tr("Quantity entry: 1,000 equals 1 product unit. Decimals are not accepted in this field.")}</small>}{error && <small id={errorId} role="alert">{tr(error)}</small>}</div>;
 }
 
-export function RecordTable({ items, columns, label = "Data records" }: { items: Item[]; columns: Array<[string, string]>; label?: string }) {
-  const { t: tr, locale } = useI18n();
-  return <div className="table-wrap" role="region" tabIndex={0} aria-label={tr(label)}><table>
-    <caption className="sr-only">{tr(label)}</caption>
-    <thead><tr>{columns.map(([key, title]) => <th scope="col" key={key} className={items.some((item) => typeof item[key] === "number") ? "numeric-cell" : undefined}>{tr(title)}</th>)}</tr></thead>
-    <tbody>{items.map((item, index) => <tr key={String(item.id ?? index)}>{columns.map(([key]) => <td key={key} className={typeof item[key] === "number" ? "numeric-cell" : undefined}>{typeof item[key] === "string" && ["status", "severity"].includes(key) ? <StatusBadge value={String(item[key])} /> : <RecordValue value={item[key]} locale={locale} name={key} />}</td>)}</tr>)}</tbody>
-  </table></div>;
-}
-
-function RecordValue({ value, locale, name }: { value: unknown; locale: Locale; name: string }) {
-  const { t } = useI18n();
-  if (value === null || value === undefined || value === "") return <>—</>;
-  if (typeof value === "number") return <>{Number.isSafeInteger(value) && name.endsWith("_milli") ? formatQuantity(value, locale) : formatNumber(value, locale)}</>;
-  if (typeof value === "boolean") return <>{t(value ? "Yes" : "No")}</>;
-  if (typeof value === "object") return <details className="record-details"><summary>{t("View details")}</summary><dl>{Object.entries(value).map(([key, nested]) => <div key={key}><dt>{t(key.replaceAll("_", " "))}</dt><dd><RecordValue value={nested} locale={locale} name={key} /></dd></div>)}</dl></details>;
-  if (typeof value === "string" && /(?:_at|_date)$/.test(name)) return <time dateTime={value}>{formatDate(value, locale)}</time>;
-  return <>{["kind", "role"].includes(name) ? t(String(value)) : String(value)}</>;
-}
+export { RecordTable } from "./ui/record-table";
 
 function CreateForm({ title, action, schema, children, onSuccess }: { title: string; action: string; schema: z.ZodObject<z.ZodRawShape>; children: (register: ReturnType<typeof useForm>["register"], errors: ReturnType<typeof useForm>["formState"]["errors"]) => ReactNode; onSuccess?: () => void }) {
   const { t: tr } = useI18n();

@@ -30,10 +30,12 @@ it("requests a bounded tenant page and presents full saved identities and exact 
   const summary = await screen.findByText(`Receipt ${saved.id}`);
   await userEvent.click(summary);
   const table = screen.getByRole("table", { name: `Saved lines for receipt ${saved.id}` });
-  expect(table).toHaveTextContent(product);
+  expect(table).not.toHaveTextContent(product);
   expect(within(table).getByRole("cell", { name: "1,250" })).toBeVisible();
   expect(table).toHaveTextContent("500");
   expect(table).toHaveTextContent("Saved damaged packaging");
+  await userEvent.click(within(table).getByRole("button", { name: "View details" }));
+  expect(screen.getByRole("dialog", { name: "Receipt line details" })).toHaveTextContent(product);
   expect(screen.getByText(saved.document_id)).toBeVisible();
   expect(screen.getByText(saved.actor)).toBeVisible();
   expect(screen.getByText(/Oct 20, 2026/)).toBeVisible();

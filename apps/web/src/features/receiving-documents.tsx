@@ -5,6 +5,7 @@ import { formatNumber } from "../i18n/core";
 import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
 import { InfoDetails } from "../ui/info-details";
+import { CopyValue, DetailFields, RecordDetails, ShortReference, TableIdentity } from "../ui/table-content";
 
 const quantity = z.number().int().safe().min(0).max(1_000_000_000_000);
 const line = z.object({ product_id: z.string().uuid(), quantity_milli: quantity, received_milli: quantity });
@@ -26,5 +27,5 @@ export function useReceivingDocuments(organizationId: string, noun: "purchase-or
 
 export function SavedDocumentQuantities({ items }: { items: z.infer<typeof line>[] }) {
   const { locale, t } = useI18n();
-  return <div className="table-wrap"><table aria-label={t("Saved document quantities")}><thead><tr><th><Text value="Product ID" /></th><th><Text value="Ordered (thousandths)" /></th><th><Text value="Accepted (thousandths)" /></th></tr></thead><tbody>{items.map((item) => <tr key={item.product_id}><td>{item.product_id}</td><td>{formatNumber(item.quantity_milli, locale)}</td><td>{formatNumber(item.received_milli, locale)}</td></tr>)}</tbody></table><p className="field-help"><Text value="Use saved quantities as a receipt reference." /></p><InfoDetails summary="About receipt quantities"><p><Text value="Remaining quantities, including rejected goods, are checked when saving." /></p></InfoDetails></div>;
+  return <div className="table-wrap"><table aria-label={t("Saved document quantities")}><thead><tr><th><Text value="Product" /></th><th><Text value="Ordered (thousandths)" /></th><th><Text value="Accepted (thousandths)" /></th><th><Text value="Details" /></th></tr></thead><tbody>{items.map((item) => <tr key={item.product_id}><td><TableIdentity primary={<ShortReference value={item.product_id} />} /></td><td className="numeric-cell">{formatNumber(item.quantity_milli, locale)}</td><td className="numeric-cell">{formatNumber(item.received_milli, locale)}</td><td><RecordDetails title="Document line details"><DetailFields fields={[["Product ID", <CopyValue value={item.product_id} label="Product ID" />], ["Ordered (thousandths)", formatNumber(item.quantity_milli, locale)], ["Accepted (thousandths)", formatNumber(item.received_milli, locale)]]} /></RecordDetails></td></tr>)}</tbody></table><p className="field-help"><Text value="Use saved quantities as a receipt reference." /></p><InfoDetails summary="About receipt quantities"><p><Text value="Remaining quantities, including rejected goods, are checked when saving." /></p></InfoDetails></div>;
 }

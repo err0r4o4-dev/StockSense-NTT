@@ -8,6 +8,7 @@ import { StatusBadge } from "../../ui/status-badge";
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
 import { ApiError, apiRequest } from "../../lib/api";
+import { RefreshCw } from "lucide-react";
 import { CatalogCategoryFilter } from "./catalog-category-filter";
 import { CatalogLifecycleAction } from "./catalog-lifecycle-recovery";
 import "./catalog-directory.css";
@@ -71,8 +72,12 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
   };
   const headings = resource === "products" ? ["SKU", "Name", "Unit", "Safety stock"] : ["Name", "Lead time (days)"];
   return <section className="panel catalog-directory" aria-label={tr(label.title)}>
-    <h2>{tr(label.title)}</h2>
-    <p className="field-help"><Text value="Find and manage products or suppliers." /></p>
+    <div className="section-toolbar catalog-directory-toolbar">
+      <div><h2>{tr(label.title)}</h2><p className="field-help"><Text value="Find and manage products or suppliers." /></p></div>
+      {organizationId && <button type="button" className="secondary-button" disabled={busy} onClick={refresh}>
+        <RefreshCw size={16} aria-hidden="true" />{tr(label.refresh)}
+      </button>}
+    </div>
     {!organizationId ? <p><Text value="Select an organization to browse the catalog directory." /></p> : <>
       <label htmlFor={`${searchID}-status`}>{tr("Catalog status")}</label>
       <Select id={`${searchID}-status`} className="input" value={status} onChange={(event) => { setStatus(event.target.value as CatalogStatus); setOffset(0); }}>
@@ -90,13 +95,12 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
         <input id={searchID} className="input" type="search" value={draftSearch} aria-invalid={searchError} aria-describedby={`${searchID}-help${searchError ? ` ${searchID}-error` : ""}`} onChange={(event) => { setDraftSearch(event.target.value); setSearchError(false); }} />
         <p id={`${searchID}-help`} className="field-help">{tr(resource === "products" ? "Search saved product names or SKUs." : "Search saved supplier names.")}</p>
         {searchError && <p id={`${searchID}-error`} role="alert"><Text value="Use at most 200 characters for supplier search." /></p>}
-        <div className="catalog-directory-pages">
-          <button type="submit" className="secondary-button">{tr(resource === "products" ? "Search product directory" : "Search suppliers")}</button>
-          <button type="button" className="secondary-button" disabled={!search && !draftSearch} onClick={() => { setSearch(""); setDraftSearch(""); setSearchError(false); setOffset(0); }}>{tr(resource === "products" ? "Clear product search" : "Clear supplier search")}</button>
+        <div className="catalog-directory-search-actions">
+          <button type="submit" className="button">{tr(resource === "products" ? "Search product directory" : "Search suppliers")}</button>
+          {(search || draftSearch) && <button type="button" className="secondary-button" onClick={() => { setSearch(""); setDraftSearch(""); setSearchError(false); setOffset(0); }}>{tr(resource === "products" ? "Clear product search" : "Clear supplier search")}</button>}
         </div>
       </form>
       {search && <p aria-live="polite">{tr("Search results for “{p0}”", { p0: search })}</p>}
-      <button type="button" className="secondary-button" disabled={busy} onClick={refresh}>{tr(label.refresh)}</button>
       {busy ? <p role="status">{tr(label.loading)}</p>
         : query.isError ? <div className="form-error" role="alert"><p>{denied ? tr("Permission required") : tr("Unable to load this data")}</p><button type="button" className="secondary-button" onClick={() => void query.refetch()}>{tr(label.retry)}</button></div>
           : <>

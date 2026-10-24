@@ -55,6 +55,7 @@ export type ActionDialogProps = {
   title: string;
   triggerLabel?: string;
   triggerIcon?: boolean;
+  closeLabel?: string;
   children: ReactNode;
   size?: "small" | "large";
   open?: boolean;
@@ -63,7 +64,7 @@ export type ActionDialogProps = {
   onDiscard?: () => void;
 };
 
-export function ActionDialog({ id: suppliedId, title, triggerLabel, triggerIcon = true, children, size, open, onOpenChange, initialOpen = false, onDiscard }: ActionDialogProps) {
+export function ActionDialog({ id: suppliedId, title, triggerLabel, triggerIcon = true, closeLabel, children, size, open, onOpenChange, initialOpen = false, onDiscard }: ActionDialogProps) {
   const { t } = useI18n();
   const generatedId = useId();
   const id = suppliedId ?? generatedId;
@@ -149,7 +150,7 @@ export function ActionDialog({ id: suppliedId, title, triggerLabel, triggerIcon 
           <header className="action-dialog-heading"><h2 id={`${id}-title`}>{t(title)}</h2><button type="button" className="icon-button" aria-label={t("Close dialog")} disabled={busy} onClick={close}><X size={22} aria-hidden="true" /></button></header>
           <div className="action-dialog-body" hidden={confirmDiscard}>{children}</div>
           {confirmDiscard && <section className="action-dialog-discard" role="alert"><h3>{t("Unsaved changes")}</h3><p>{t("Discard the changes in this form?")}</p><div className="action-dialog-confirm-actions"><button ref={keepEditing} type="button" className="button" onClick={() => setConfirmDiscard(false)}>{t("Keep editing")}</button><button type="button" className="secondary-button danger-text" onClick={discard}>{t("Discard changes")}</button></div></section>}
-          <footer className="action-dialog-footer" hidden={confirmDiscard}><button type="button" className="secondary-button" disabled={busy} onClick={close}>{t(uncertain ? "Close" : "Cancel")}</button><div ref={setActions} className="action-dialog-primary" /></footer>
+          <footer className="action-dialog-footer" hidden={confirmDiscard}><button type="button" className="secondary-button" disabled={busy} onClick={close}>{t(closeLabel ?? (uncertain ? "Close" : "Cancel"))}</button><div ref={setActions} className="action-dialog-primary" /></footer>
         </div>
       </Context.Provider>
     </dialog>

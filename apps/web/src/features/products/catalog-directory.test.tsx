@@ -96,6 +96,14 @@ it("submits product SKU/name search with its exact pattern and selected category
   expect(view.getByLabelText("Search product SKU or name")).toHaveValue("");
 });
 
+it("keeps the clear action out of the initial directory toolbar until a search is entered", async () => {
+  mount(async (resource) => json({ items: rows(resource) }));
+  const view = directory("products");
+  await view.findByText("Products 1–20");
+  expect(view.queryByRole("button", { name: "Clear product search" })).not.toBeInTheDocument();
+  expect(view.getByRole("button", { name: "Refresh products directory" })).toBeVisible();
+});
+
 it("preserves product search across pages/category/locale and resets it for a different tenant", async () => {
   const { fetcher } = mount(async (resource, offset, options, _search, category) => json({ items: (offset ? [row(resource, 21, new Headers(options?.headers).get("X-Organization-ID")!)] : rows(resource, 21, new Headers(options?.headers).get("X-Organization-ID")!)).map((item) => ({ ...item, category_id: category || null })) }), organization, false, async () => json({ items: [categoryRow()] }));
   const view = directory("products");

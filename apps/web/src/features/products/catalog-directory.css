@@ -1,7 +1,10 @@
 .catalog-directory { min-width: 0; }
+.catalog-directory-toolbar { margin-bottom: 1rem; }
+.catalog-directory-toolbar h2 { margin-bottom: .35rem; }
 .catalog-directory-search { margin-block: 1rem; }
 .catalog-directory-search label { display: block; margin-bottom: .5rem; }
 .catalog-directory-search input { max-width: 100%; width: 100%; }
+.catalog-directory-search-actions { align-items: center; display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
 .catalog-category-filter { margin-block: 1rem; }
 .catalog-category-filter label { display: block; margin-bottom: .5rem; }
 .catalog-category-filter select { max-width: 100%; width: 100%; }

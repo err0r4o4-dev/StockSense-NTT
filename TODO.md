@@ -6,6 +6,11 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 
 ## Open delivery work
 
+### System-wide readable data tables
+- [x] Add shared compact dates, readable identities/references and read-only detail dialogs with full-value copy; preserve exact quantities and accessible table semantics. RED→GREEN coverage verifies no network request or mutation when details open.
+- [x] Apply the table pattern to movement/audit/import history, catalog/locations/terms, counts/receipts/document lines and intelligence tables; preserve permissions, filters and paging.
+- [x] Verify web tests 1,369/1,369 across 85 files, focused table/history tests 83/83, lint, typecheck, build, bundle 3/3, contract drift and diff checks. Action-dialog Chromium 80/80 remains green. The existing operational UX browser matrix is 9/10 because one stale test attempts to click the shell account menu behind a native modal; see `docs/ux/data-tables.md`. No deployment or database changes.
+
 ### System-wide action dialogs
 - [x] Build the shared centered native dialog, dirty/pending/uncertain protection, sticky actions and dropdown integration; migrate organization and catalog/location creation launchers. Keyboard/focus, discard, async validation and immutable retry regressions pass.
 - [x] Migrate catalog, workflow/inventory, approvals/policies, import and forecast action forms; retain page tables/search/filtering, direct URLs, permissions and original mutation recovery, including after refreshed record versions.
@@ -17,7 +22,7 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 - [x] Validate all UCI files with the actual web CSV parser; exact SKU and global source-ID checks pass, estimated request maximum 934,611 bytes. Actual fallback outer holdouts and explicitly synthetic planning scenarios: `.local/datasets/uci/evaluation-v2/`.
 - [x] Document source terms, measured profiles, field mappings, safe local-only preview and runnable authenticated commands: `docs/data/retail-datasets.md` and `docs/data/retail-datasets-validation.json`. No operational import or database mutation.
 - [x] Verify the user's Kaggle login with official CLI 2.2.5: authenticated file lists succeed for M5 (5 files) and Favorita (8 files); preserve metadata/hash evidence in `.local/datasets/kaggle-access-20261024T205608Z/`. No credentials displayed or copied.
-- [?] Download/profile/validate actual M5 and Favorita data and terms: repeated authenticated downloads return 403 Forbidden; latest `.local/datasets/kaggle-retry-20261024T210124Z.json`. Rule URLs were sent to the default browser, but agent control is unavailable (no CUA browser, Chrome CDP endpoint or Playwright extension). User must accept both competitions' rules using the same account, or resolve Kaggle access if already accepted; no raw archives downloaded. Adapters currently have fixture evidence only.
+- [?] Download/profile/validate actual M5 and Favorita data: user reports Join Competition clicked; official OAuth refresh passed, but both download authorizations still return 403 `RulesAcceptanceRequired`. Evidence `.local/datasets/kaggle-post-join-refresh-20261024T212634Z.json`. Next: compare browser public Kaggle username with CLI account, then confirm final rule acceptance. No raw archives downloaded; adapters have fixture evidence only.
 - [?] Measure LightGBM versus seasonal-naive on eligible real series: UCI's longest observed run is 11 days, below 28; resume with at least 35 contiguous observed days for a separate seven-day outer holdout, potentially from authenticated Kaggle sources. Do not fill missing rows or shift dates.
 
 ### Submission readiness: deployed AI and signed workflow

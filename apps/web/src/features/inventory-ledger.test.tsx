@@ -8,6 +8,19 @@ import { Inventory } from "./operations";
 const organization = "00000000-0000-4000-8000-000000000001";
 const saved = { actor: "saved-ledger-actor", created_at: "2026-10-20T15:00:00Z", id: "00000000-0000-4000-8000-000000000010", location_id: "00000000-0000-4000-8000-000000000003", location_name: "Backroom", organization_id: organization, product_id: "00000000-0000-4000-8000-000000000004", product_name: "Rice", quantity_milli: -1250, reason: "Saved count correction", reference_id: null, sku: "00001" };
 const response = (items: unknown[]) => new Response(JSON.stringify({ items }));
+
+it("keeps immutable movement references in read-only details without adding requests", async () => {
+  const { fetcher } = mount(async () => response([saved]));
+  const table = await screen.findByRole("table", { name: "Saved inventory movements" });
+  expect(within(table).queryByText(saved.product_id)).not.toBeInTheDocument();
+  const calls = fetcher.mock.calls.length;
+  await userEvent.click(within(table).getByRole("button", { name: "View details" }));
+  const dialog = screen.getByRole("dialog", { name: "Movement details" });
+  expect(within(dialog).getByText(saved.product_id)).toBeVisible();
+  expect(within(dialog).getByText(saved.actor)).toBeVisible();
+  expect(within(dialog).getByText("-1,250")).toBeVisible();
+  expect(fetcher.mock.calls).toHaveLength(calls);
+});
 function TenantSwitch() {
   const { setOrganizationId } = useOrganization();
   return <button onClick={() => setOrganizationId("00000000-0000-4000-8000-000000000002")}>Switch ledger tenant</button>;
@@ -70,7 +83,7 @@ it.each([
 
 it.each([-9007199254740991, 9007199254740991])("preserves the exact signed safe-integer boundary %s", async (quantity) => {
   mount(async () => response([{ ...saved, quantity_milli: quantity }]));
-  expect(await screen.findByRole("cell", { name: new Intl.NumberFormat("en-US").format(quantity) })).toBeVisible();
+  expect(await screen.findByRole("cell", { name: `${quantity > 0 ? "+" : ""}${new Intl.NumberFormat("en-US").format(quantity)}` })).toBeVisible();
 });
 
 it("refetches the ledger after a successful existing inventory-adjustment response", async () => {

@@ -8,6 +8,7 @@ import { ApiError, apiRequest } from "../lib/api";
 import { countLineSchema, countResourceBase, validateCountResult } from "./inventory-count-result";
 import { formatDate, formatNumber } from "../i18n/core";
 import "./inventory-count-history.css";
+import { CopyValue, DetailFields, RecordDetails, TableDate, TableIdentity } from "../ui/table-content";
 
 const countSchema = countResourceBase.extend({
   location_name: z.string().min(1).max(500),
@@ -64,8 +65,8 @@ export function InventoryCountHistory({ organizationId, canManage, isActing, onA
                   {count.source && <span><Text value="Source:" />{" "}{count.source} {" "}<Text value="· snapshot" />{" "}{count.snapshot_id}</span>}
                   <details><summary><Text value="Inspect" />{" "}{formatNumber(count.items.length, locale)} {" "}<Text value="counted products" /></summary>
                     <div className="table-wrap" role="region" tabIndex={0} aria-label={tr("Scroll counted products for {p0}", { p0: count.id })}>
-                      <table aria-label={tr("Counted products for {p0}", { p0: count.id })}><thead><tr>{["Product SKU / name", "Counted (thousandths)", "Expected on hand", "Expected reserved", "Variance (server thousandths)", "Balance snapshot timestamp"].map((label) => <th scope="col" key={label}>{tr(label)}</th>)}</tr></thead>
-                        <tbody>{count.items.map((item) => <tr key={item.product_id}><td>{item.sku} · {item.product_name}<br />{item.product_id}</td><td>{formatNumber(item.counted_milli, locale)}</td><td>{formatNumber(item.expected_on_hand_milli, locale)}</td><td>{formatNumber(item.expected_reserved_milli, locale)}</td><td>{formatNumber(item.variance_milli, locale)}</td><td><time dateTime={item.balance_updated_at}>{formatDate(item.balance_updated_at, locale)}</time></td></tr>)}</tbody>
+                      <table aria-label={tr("Counted products for {p0}", { p0: count.id })}><thead><tr>{["Product SKU / name", "Counted (thousandths)", "Expected on hand", "Expected reserved", "Variance (server thousandths)", "Balance snapshot timestamp", "Details"].map((label) => <th scope="col" key={label}>{tr(label)}</th>)}</tr></thead>
+                        <tbody>{count.items.map((item) => <tr key={item.product_id}><td><TableIdentity primary={`${item.sku} · ${item.product_name}`} /></td><td className="numeric-cell">{formatNumber(item.counted_milli, locale)}</td><td className="numeric-cell">{formatNumber(item.expected_on_hand_milli, locale)}</td><td className="numeric-cell">{formatNumber(item.expected_reserved_milli, locale)}</td><td className="numeric-cell">{formatNumber(item.variance_milli, locale)}</td><td><TableDate value={item.balance_updated_at} /></td><td><RecordDetails title="Count line details"><DetailFields fields={[["Product SKU", item.sku], ["Product name", item.product_name], ["Product ID", <CopyValue value={item.product_id} label="Product ID" />], ["Counted (thousandths)", formatNumber(item.counted_milli, locale)], ["Expected on hand", formatNumber(item.expected_on_hand_milli, locale)], ["Expected reserved", formatNumber(item.expected_reserved_milli, locale)], ["Variance (server thousandths)", formatNumber(item.variance_milli, locale)], ["Balance snapshot timestamp", <TableDate value={item.balance_updated_at} />]]} /></RecordDetails></td></tr>)}</tbody>
                       </table>
                     </div>
                   </details>

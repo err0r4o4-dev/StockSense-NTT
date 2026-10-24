@@ -5,7 +5,8 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { ApiError, apiRequest } from "../lib/api";
-import { formatDate, formatNumber } from "../i18n/core";
+import { formatNumber } from "../i18n/core";
+import { CopyValue, DetailFields, RecordDetails, ShortReference, TableDate, TableIdentity } from "../ui/table-content";
 
 const movementsSchema = z.object({ items: z.array(z.object({
   id: z.string().uuid(), organization_id: z.string().uuid(), location_id: z.string().uuid(), product_id: z.string().uuid(),
@@ -45,8 +46,8 @@ export function InventoryLedger({ organizationId }: { organizationId: string }) 
           : <>
             {!items.length ? <p><Text value="No saved movements on this page. Refresh latest movements or return to a newer page." /></p> : <>
               <p aria-live="polite"><Text value="Movements" />{" "}{formatNumber(offset + 1, locale)}–{formatNumber(offset + items.length, locale)} {" "}<Text value="in server order. No total count is provided." /></p>
-              <div className="table-wrap" role="region" tabIndex={0} aria-label={tr("Scroll saved inventory movements")}><table aria-label={tr("Saved inventory movements")}><thead><tr>{["Saved at (server timestamp)", "Product SKU / name", "Location", "Signed quantity (thousandths)", "Saved reason", "Actor", "Reference ID", "Movement ID"].map((label) => <th scope="col" key={label}>{tr(label)}</th>)}</tr></thead><tbody>{items.map((item) => <tr key={item.id}>
-                <td><time dateTime={item.created_at}>{formatDate(item.created_at, locale)}</time></td><td>{item.sku} · {item.product_name}<br />{item.product_id}</td><td>{item.location_name}<br />{item.location_id}</td><td>{formatNumber(item.quantity_milli, locale)}</td><td>{item.reason}</td><td>{item.actor}</td><td>{item.reference_id ?? tr("No saved reference")}</td><td>{item.id}</td>
+              <div className="table-wrap" role="region" tabIndex={0} aria-label={tr("Scroll saved inventory movements")}><table aria-label={tr("Saved inventory movements")}><thead><tr>{["Saved at (server timestamp)", "Product SKU / name", "Location", "Signed quantity (thousandths)", "Saved reason", "Actor", "Details"].map((label) => <th scope="col" key={label}>{tr(label)}</th>)}</tr></thead><tbody>{items.map((item) => <tr key={item.id}>
+                <td><TableDate value={item.created_at} /></td><td><TableIdentity primary={`${item.sku} · ${item.product_name}`} secondary={<ShortReference value={item.product_id} />} /></td><td><TableIdentity primary={item.location_name} secondary={<ShortReference value={item.location_id} />} /></td><td className={item.quantity_milli < 0 ? "numeric-cell quantity-negative" : "numeric-cell quantity-positive"}>{item.quantity_milli > 0 ? "+" : ""}{formatNumber(item.quantity_milli, locale)}</td><td><span className="table-summary">{item.reason}</span></td><td><ShortReference value={item.actor} /></td><td><RecordDetails title="Movement details"><DetailFields fields={[["Saved at (server timestamp)", <TableDate value={item.created_at} />], ["Product SKU", item.sku], ["Product name", item.product_name], ["Product ID", <CopyValue value={item.product_id} label="Product ID" />], ["Location", item.location_name], ["Location ID", <CopyValue value={item.location_id} label="Location ID" />], ["Signed quantity (thousandths)", formatNumber(item.quantity_milli, locale)], ["Saved reason", item.reason], ["Actor", <CopyValue value={item.actor} label="Actor" />], ["Reference ID", <CopyValue value={item.reference_id} label="Reference ID" />], ["Movement ID", <CopyValue value={item.id} label="Movement ID" />]]} /></RecordDetails></td>
               </tr>)}</tbody></table></div>
             </>}
             <nav className="count-actions" aria-label={tr("Movement history pages")}>

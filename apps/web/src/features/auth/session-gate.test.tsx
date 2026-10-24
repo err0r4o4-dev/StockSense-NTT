@@ -8,6 +8,15 @@ import { Settings } from "../settings/account-settings";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); });
 
+it("uses an accessible loading icon while the secure session is pending", () => {
+  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><OrganizationContext><SessionGate><p>Protected operations</p></SessionGate></OrganizationContext></QueryClientProvider>);
+  const status = screen.getByRole("status", { name: "Checking secure session…" });
+  expect(status.querySelector("svg")).toBeInTheDocument();
+  expect(status.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+});
+
 it("removes the previous subject's account, role, branch and operational cache before a replacement session renders", async () => {
   const organization = "00000000-0000-4000-8000-000000000001";
   sessionStorage.setItem("stocksense.organizationId", organization);

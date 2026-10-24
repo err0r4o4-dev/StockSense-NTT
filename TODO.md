@@ -6,6 +6,9 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 
 ## Open delivery work
 
+### Workspace search overlap
+- [x] Fix the desktop header stacking boundary so the sidebar cannot cover search results. Verified RED before the CSS fix; `node .local/verify/search-stacking/run.cjs` passes 7 Chromium tests across 320–1920px in EN/TH, including pointer coverage, keyboard navigation and mobile drawer behavior (intercepted API fixtures only). `npm test` 1,358/1,358, `npm run lint`, `npm run build` and `git diff --check` pass; existing bundle-size/design advisories remain.
+
 ### Forecast model upgrade and Nova 2 Lite
 - [x] Add chronological rolling-origin model selection with explicit data provenance and no future leakage. The worker now compares seasonal-naive and LightGBM across up to three recent seven-day origins before refitting the winner.
 - [x] Prepare metadata-verified Nova 2 Lite configuration while preserving grounded facts, disabled defaults, pricing and regional-policy gates.

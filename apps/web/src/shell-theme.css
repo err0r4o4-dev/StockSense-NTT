@@ -238,6 +238,8 @@
 .app-shell .navigation-backdrop { background: rgb(16 44 56 / .35); }
 
 @media (min-width: 961px) {
+  /* Header popovers must clear the fixed sidebar's stacking context. */
+  .app-shell .workspace-header { z-index: 6; }
   .app-shell .icon-button.menu { display: inline-flex; }
   .app-shell.nav-collapsed .sidebar { pointer-events: none; transform: translateX(-100%); }
   .app-shell.nav-collapsed .content { margin-left: 0; }

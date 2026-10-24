@@ -4,8 +4,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useOrganization } from "../../app";
 import { apiRequest } from "../../lib/api";
 import { LoginScreen } from "./login";
+import { LoaderCircle } from "lucide-react";
+import { useI18n } from "../../i18n/provider";
 
 export function SessionGate({ children }: { children: ReactNode }) {
+  const { t: tr } = useI18n();
   const client = useQueryClient();
   const { setOrganizationId } = useOrganization();
   const [knownSubject, setKnownSubject] = useState<string | null>(null);
@@ -23,7 +26,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
     }
     setKnownSubject(subject || null);
   }, [client, signedOut, subjectChanged, subject, setOrganizationId]);
-  if (me.isPending) return <main className="login-page"><Text value="Checking secure session…" /></main>;
+  if (me.isPending) return <main className="login-page" role="status" aria-label={tr("Checking secure session…")}><LoaderCircle className="session-loading-icon" aria-hidden="true" size={32} /></main>;
   if (signedOut) return <LoginScreen />;
   if (subjectChanged) return <main className="login-page" role="status"><Text value="Refreshing account context…" /></main>;
   return children;

@@ -160,8 +160,10 @@ function WorkspaceSearch() {
 export function Shell({ children }: { children: ReactNode }) {
   const { t: tr } = useI18n();
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const closeNavigation = useCallback(() => setOpen(false), []);
   const drawer = useNavigationDrawer(open, closeNavigation);
+  const navigationVisible = drawer.mobile ? open : !collapsed;
   const { organizationId, setOrganizationId } = useOrganization();
   const queryClient = useQueryClient();
   const logout = useMutation({
@@ -177,10 +179,10 @@ export function Shell({ children }: { children: ReactNode }) {
       queryClient.getMutationCache().clear();
     },
   });
-  return <div className="app-shell">
+  return <div className={collapsed ? "app-shell nav-collapsed" : "app-shell"}>
     <a className="skip-link" href="#main"><Text value="Skip to content" /></a>
     {open && drawer.mobile && <div className="navigation-backdrop" aria-hidden="true" onClick={closeNavigation} />}
-    <aside ref={drawer.aside} id="primary-sidebar" inert={drawer.mobile && !open} className={open ? "sidebar open" : "sidebar"}>
+    <aside ref={drawer.aside} id="primary-sidebar" inert={(drawer.mobile && !open) || (!drawer.mobile && collapsed)} className={open ? "sidebar open" : "sidebar"}>
       <button className="icon-button close" aria-label={tr("Close navigation")} onClick={closeNavigation}><X /></button>
       <TaskNavigation onNavigate={closeNavigation} />
       <button className="logout" disabled={logout.isPending} onClick={() => logout.mutate()}><LogOut aria-hidden="true" size={19} />{logout.isPending ? tr("Signing out…") : tr("Sign out")}</button>
@@ -189,7 +191,7 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="content" inert={drawer.mobile && open}>
       <header className="workspace-header">
         <div className="workspace-header-main">
-          <button ref={drawer.trigger} className="icon-button menu" aria-controls="primary-sidebar" aria-expanded={open} aria-label={tr("Open navigation")} onClick={() => open ? closeNavigation() : setOpen(true)}>{open ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}</button>
+          <button ref={drawer.trigger} className="icon-button menu" aria-controls="primary-sidebar" aria-expanded={navigationVisible} aria-label={tr(navigationVisible ? "Close navigation" : "Open navigation")} onClick={() => drawer.mobile ? (open ? closeNavigation() : setOpen(true)) : setCollapsed((value) => !value)}>{navigationVisible ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}</button>
           <Link className="workspace-brand" to="/dashboard" aria-label={tr("Go to dashboard")}><img className="brand-mark" alt="" width={40} height={55} src="/brand/stocksense-mark.svg" /><span><strong><Text value="StockSense" /></strong><small><Text value="Inventory intelligence" /></small></span></Link>
           <WorkspaceSearch />
           <div className="workspace-utilities">

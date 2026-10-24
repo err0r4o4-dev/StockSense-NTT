@@ -140,7 +140,7 @@ The workspace pairs a quiet mint and blue-gray base with emerald actions; the am
 
 ## Layout
 
-At widths above 960px, the fixed navigation rail uses a width clamped from 224px to 248px (16vw preferred); the content area offsets by that width. The page is capped at 1440px, with 28px vertical padding and responsive horizontal padding (`clamp(20px, 2.4vw, 36px)`). The white header has no outer margin or corner radius: it meets the top, the sidebar and the right edge, with sticky top 0 on desktop. It uses 6px by 16px inner padding and a compact 52px minimum height. At 960px and below, the rail becomes a drawer up to `min(264px, 88vw)`, content fills the viewport, and header controls return to 44px touch targets. At 560px and below, breadcrumbs hide, the organization selector and creation action share a row, and page padding becomes 20px by 16px.
+At widths above 960px, the fixed navigation rail uses a width clamped from 224px to 248px (16vw preferred); the content area offsets by that width. The header menu button is visible at every viewport: on desktop it collapses the rail, removes the content offset and lets the ribbon begin at the viewport edge, while a second activation restores the rail. The page is capped at 1440px, with 28px vertical padding and responsive horizontal padding (`clamp(20px, 2.4vw, 36px)`). The white header has no outer margin or corner radius: it meets the top, the sidebar and the right edge, with sticky top 0 on desktop. It uses 6px by 16px inner padding and a compact 52px minimum height. At 960px and below, the rail becomes a drawer up to `min(264px, 88vw)`, content fills the viewport, and header controls return to 44px touch targets. At 560px and below, breadcrumbs hide, the organization selector and creation action share a row, and page padding becomes 20px by 16px.
 
 The CSS is imported after `styles.css`, so `shell-theme.css` overrides shared presentation under `.app-shell`. Keep `packages/design-tokens/tokens.css` as the base token source and preserve its root values for surfaces outside this scope.
 
@@ -173,7 +173,7 @@ Use gently rounded controls (8–10px), compact nested navigation rows (32px des
 - **Focus:** border shifts to workspace emerald; caret uses workspace emerald.
 
 ### Navigation
-The pale rail carries dark blue-gray labels and line icons. Current top-level items and the active nested task use the pale mint selection fill with emerald emphasis; the nested task keeps a compact box and a short, rounded primary rail marker. Desktop nested links use a compact 32px row with no extra inter-row gap; narrow screens restore 44px links and the application's drawer behavior.
+The pale rail carries dark blue-gray labels and line icons. Current top-level items and the active nested task use the pale mint selection fill with emerald emphasis; the nested task keeps a compact box and a short, rounded primary rail marker. Desktop nested links use a compact 32px row with no extra inter-row gap; narrow screens restore 44px links and the application's drawer behavior. The header menu button exposes the same navigation state through `aria-expanded`; desktop collapse applies `inert` to the off-canvas rail while mobile uses the existing drawer focus management.
 
 ## Do's and Don'ts
 

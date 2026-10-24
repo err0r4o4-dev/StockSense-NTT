@@ -90,7 +90,20 @@
 .app-shell .logout:hover { color: var(--ss-primary-deep); }
 .app-shell .icon-button { min-height: 36px; min-width: 36px; }
 .app-shell .icon-button.menu, .app-shell .icon-button.close { display: none; }
+.app-shell .icon-button.menu {
+  align-items: center;
+  background: #f2fcf9;
+  border: 1px solid var(--ss-line);
+  border-radius: 8px;
+  color: var(--ss-primary-deep);
+  flex: 0 0 auto;
+  justify-content: center;
+  padding: 0;
+}
+.app-shell .icon-button.menu:hover { background: #e2f5ee; }
+.app-shell .icon-button.menu svg { height: 18px; width: 18px; }
 
+.app-shell .sidebar { transition: transform .2s ease-out; }
 .app-shell .content { isolation: isolate; margin-left: var(--ss-sidebar-width); min-height: 100svh; position: relative; }
 .app-shell .content::before {
   background: url('/brand/workspace-ribbons.svg') top right / cover no-repeat;
@@ -186,6 +199,13 @@
 .app-shell tbody tr:hover { background: #f7fcfa; }
 .app-shell .navigation-backdrop { background: rgb(16 44 56 / .35); }
 
+@media (min-width: 961px) {
+  .app-shell .icon-button.menu { display: inline-flex; }
+  .app-shell.nav-collapsed .sidebar { pointer-events: none; transform: translateX(-100%); }
+  .app-shell.nav-collapsed .content { margin-left: 0; }
+  .app-shell.nav-collapsed .content::before { inset-inline-start: 0; }
+}
+
 @media (min-width: 961px) and (max-width: 1180px) {
   .app-shell .workspace-header { gap: 10px 12px; }
   .workspace-location { flex-basis: 100%; }
@@ -241,4 +261,8 @@
   .app-shell #organization-create { position: static; width: 100%; }
   .app-shell #organization-create .form-panel { box-shadow: none; }
   .app-shell .input { font-size: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell .sidebar { transition: none; }
 }

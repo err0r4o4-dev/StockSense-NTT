@@ -12,6 +12,10 @@ STORY: Users choose their organization, recognize the current navigation group a
 
 FIRST VIEWPORT: At desktop width, a compact 224–248px light sidebar carries the logo, expanded task navigation and sign-out. The white header meets the top and sidebar with no outer gap or rounded corners; it contains the current area/task breadcrumb without a dashboard home icon, organization selection/creation, language and an account link. The category title sits above a compact white category form. On mobile the rail becomes the existing accessible drawer and header controls wrap without clipping.
 
+NAVIGATION CONTROL: The compact menu button is available in the header at every viewport. On desktop it collapses the fixed rail and lets the content/ribbon use the full width; activating it again restores the rail. On mobile it opens the existing drawer, backdrop and focus trap, with the same accessible expanded state.
+
+INTERACTION FLOW: The user lands on the current route with its parent group open and the active task highlighted. On desktop, the header menu toggles the rail without changing the route or submenu state. On mobile, the menu opens the drawer, the user selects a task, and the drawer closes after navigation; Escape or the backdrop closes it without changing the route. Direct links and browser Back restore the matching parent group and active task.
+
 FORM: User-selected screenshot; no direction tournament. Implement the existing React surfaces directly; no generated comp or shipping raster is needed. Signature: the folded brand ribbon continues as a subtle mint workspace backdrop. Verify the result through local browser captures and explicit geometry checks.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
@@ -30,8 +34,9 @@ Current compact refinement:
 - Reduced desktop nested navigation rows to 36px, header controls to 36–40px, and the header to a compact 52px minimum. The 960px-and-below layout restores 44px controls and nested links for touch use.
 - Restyled the active nested task as a compact mint theme box with emerald text and a short, rounded primary left marker, preserving the current StockSense palette while matching the requested selected-submenu shape.
 - Tightened the vertical rhythm between submenu detail rows to 32px with no extra gap on desktop; mobile keeps 44px rows.
-- `node .local/verify/header-density/verify.cjs`: 12 EN/TH checks passed at 1672/1440/1024/768/390/320px, covering flush header edges, removed dashboard anchor, 14px menus, compact desktop controls, 44px mobile controls, desktop rail at most 248px, no horizontal overflow, drawer focus/Escape/restoration, organization form and account navigation. Screenshots reviewed for desktop and mobile.
-- `npm test --workspace @stocksense/web -- src/shell.test.tsx src/submenu.test.tsx`: 39 passed. `npm run lint` and `npm run build` passed, including TypeScript compilation, with the existing >500kB bundle warning. `git diff --check` passed.
+- Added the header menu toggle at desktop and mobile: desktop collapse moves the rail off-canvas, clears the content offset and starts the ribbon at the viewport edge; the second activation restores the rail. Mobile keeps 44px targets, drawer backdrop, focus trap, Escape handling and return focus.
+- `node .local/verify/header-density/verify.cjs`: 12 EN/TH checks passed at 1672/1440/1024/768/390/320px, covering flush header edges, removed dashboard anchor, 14px menus, compact desktop controls, desktop collapse/restore geometry, 44px mobile controls, desktop rail at most 248px, no horizontal overflow, drawer focus/Escape/restoration, organization form and account navigation. Screenshots reviewed for desktop and mobile.
+- `npm test --workspace @stocksense/web -- src/shell.test.tsx src/submenu.test.tsx`: 40 passed. `npm run lint` and `npm run build` passed, including TypeScript compilation, with the existing >500kB bundle warning. `git diff --check` passed.
 - Mechanical design scan retained the existing Inter warning and palette/radius advisories; intentional compact typography and dimensions are documented in `DESIGN.md` and its sidecar. No palette change was made.
 
 Original theme verification:

@@ -7,6 +7,7 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 ## Open delivery work
 
 ### Reference workspace theme
+- [x] Add an accessible header menu toggle that collapses/restores the navigation rail on desktop while preserving the mobile drawer behavior. Verified 12 EN/TH responsive browser combinations, desktop collapse/restore geometry, mobile drawer focus/Escape/return focus, focused shell/submenu tests (40), lint, typecheck, build and diff check; evidence: `docs/ux/workspace-theme.md`.
 - [x] Tighten spacing between submenu detail rows to a compact 32px desktop rhythm while keeping 44px mobile targets. Verified responsive navigation screenshots and focused shell/submenu checks; evidence: `docs/ux/workspace-theme.md`.
 - [x] Restyle the selected submenu item as a compact mint theme box with emerald text and a primary accent marker. Verified responsive navigation screenshots and the focused shell/submenu checks; evidence: `docs/ux/workspace-theme.md`.
 - [x] Remove the dashboard home icon from the breadcrumb and tighten submenu/header sizing. Verified 12 EN/TH viewport combinations, no dashboard breadcrumb anchor, compact desktop controls, 44px mobile controls, drawer behavior, 39 focused shell/submenu tests, typecheck, lint and build. Evidence: `docs/ux/workspace-theme.md`.

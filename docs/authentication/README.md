@@ -73,6 +73,37 @@ func NewPostgresSessionStore(pool *pgxpool.Pool, sessionSecret []byte) (*Postgre
 
 ## Operational limitations
 
+### Callback troubleshooting
+
+Start a fresh sign-in at `/auth/login` rather than reloading a saved
+`/auth/callback?code=...` URL. Authorization codes are short-lived and single-use.
+When Cognito returns HTTP 400 `invalid_grant`, the callback returns HTTP 400
+`login_expired`, clears the callback state cookie and tells the user to restart
+sign-in. Other token-endpoint failures remain HTTP 502 `token_exchange_failed`.
+No failure issues a session cookie, and the server does not retry a code exchange.
+
+The API logs `Cognito token exchange failed` with a bounded `reason` and HTTP
+`status` (0 if no HTTP response arrived). `invalid_client` suggests checking the
+configured public app client; `timeout` or `connection_failed` suggests checking
+container DNS, TLS and HTTPS egress. Provider descriptions, authorization codes,
+state, PKCE verifiers and tokens are excluded from these diagnostics. Inspect
+`docker compose logs --tail=50 api`; do not share gateway callback URLs, cookies
+or complete environment files.
+
+Local verification on 2026-10-24: the rebuilt API reached real Cognito using a
+new diagnostic cookie jar and an intentionally invalid code; the callback
+returned `400 login_expired`, removed state and created no session. Gateway
+`/`, `/healthz`, `/readyz` returned 200 and anonymous `/api/v1/me` returned 401.
+This verifies rejection/recovery, not a successful signed login or the exact
+cause of the original 502. A fresh user sign-in is still required.
+
+Go checks ran in an isolated offline `golang:1.27-alpine` container with read-only
+source/module mounts: `go test ./internal/platform/auth -count=1 -v` (12 passed,
+1 PostgreSQL test skipped), `go test ./... -count=1` and `go vet ./...` (exit 0;
+database/browser fixtures were not enabled). The new failure regressions first
+failed against the previous handler. Native Windows execution of the new test
+binary was blocked by Application Control; host policy was not modified.
+
 For local development/tests only, set `AllowInMemorySessions: true` to use the in-memory store. It is non-production: sessions and refresh tokens are lost at restart, do not work across replicas, and are stored only in process memory. Production must call `NewPostgresSessionStore(pool, sessionSecret)` and inject the result; migration `000002_auth` owns the `auth_sessions` table. It stores only SHA-256 session-ID hashes and AES-GCM encrypted access/refresh tokens.
 
 No AWS/Cognito credentials were available, so hosted-UI behavior and live JWKS/key rotation have not been exercised against Cognito. Use HTTPS for the public base and Cognito origins in every deployed environment so the session cookie has the `Secure` attribute.

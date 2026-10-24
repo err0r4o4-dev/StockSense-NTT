@@ -94,7 +94,7 @@ components:
 
 The signed-in workspace uses a bright mint canvas, a pale navigation rail, deep blue-black text, and emerald actions. White rounded work surfaces and a low-contrast folded ribbon backdrop give operational pages room to breathe while keeping the current organization and task easy to identify.
 
-The scope is the signed-in `.app-shell` only. The login experience retains the existing root palette and styles. These styles describe presentation; business rules, data, permissions, routes, and operational states remain defined by the application.
+The workspace scope is the signed-in `.app-shell`. Login uses its own root palette and styles: the sign-in action area has a 26px heading (22px on mobile), a pale mint identity guidance notice with a shield icon, a 56px emerald primary action (52px on mobile), a compact divider and a 52px outlined administrator action (48px on mobile). Content is capped at 400px, with 12–24px spacing. The BFF sign-in and administrator mail links retain their existing destinations. These styles describe presentation; business rules, data, permissions, routes, and operational states remain defined by the application.
 
 **Key Characteristics:**
 - Pale mint surfaces with emerald emphasis.

@@ -185,6 +185,33 @@ a { color: inherit; }
   .login-divider { margin: 1.4rem 0; }
 }
 
+/* A compact, ordered sign-in action area within the existing brand palette. */
+.login-action-content { width: 100%; max-width: 400px; align-self: center; padding: 24px 0; }
+.login-action-title { color: #172c3a; font-size: 26px; font-weight: 700; letter-spacing: -.025em; line-height: 1.35; margin: 0 0 20px; }
+.login-notice { background: #eff8f4; border-radius: 12px; color: #355d54; font-size: 14px; gap: 12px; line-height: 1.65; margin: 0 0 24px; padding: 16px; }
+.login-notice svg { color: #00765b; fill: none; height: 24px; stroke: currentColor; width: 24px; }
+.login-primary { background: #00765b; border-radius: 12px; box-shadow: 0 8px 20px rgb(0 118 91 / .14); gap: 12px; min-height: 56px; padding: 12px 16px; }
+.login-primary:hover { background: #005c47; }
+.login-primary span { font-size: 16px; line-height: 1.5; }
+.login-primary svg { flex-shrink: 0; }
+.login-divider { color: #526e79; gap: 16px; font-size: 13px; margin: 20px 0; }
+.login-secondary { background: #fff; border: 1px solid #ccded8; border-radius: 12px; gap: 12px; min-height: 52px; padding: 12px 16px; }
+.login-secondary span { font-size: 14px; line-height: 1.5; }
+.login-secondary svg { flex-shrink: 0; height: 20px; width: 20px; }
+.login-secondary:hover { background: #f3faf7; border-color: #91b9aa; box-shadow: none; }
+.login-action :focus-visible { outline-color: #00765b; }
+@media (min-width: 561px) and (max-width: 900px) {
+  .login-action-content { margin: 24px 0 12px; }
+}
+@media (max-width: 560px), (max-width: 900px) and (max-height: 500px) {
+  .login-action-content { margin: 16px 0 0; padding: 0; }
+  .login-action-title { font-size: 22px; margin-bottom: 12px; }
+  .login-notice { font-size: 13px; line-height: 1.5; margin-bottom: 16px; padding: 12px; }
+  .login-primary { min-height: 52px; }
+  .login-divider { margin: 12px 0; }
+  .login-secondary { min-height: 48px; }
+}
+
 /* Task navigation preserves the existing StockSense palette and shell. */
 .sidebar { height: 100dvh; overflow-y: auto; overscroll-behavior: contain; }
 .sidebar .brand { flex-shrink: 0; margin-bottom: 1.5rem; }

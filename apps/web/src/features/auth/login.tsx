@@ -1,6 +1,6 @@
 import { LanguageSelect } from "../../i18n/language-select";
 import { Text } from "../../i18n/text";
-import { AlertCircle, ArrowRight, BarChart3, Boxes, Building2, Lock, Store } from "lucide-react";
+import { ArrowRight, BarChart3, Boxes, Building2, Lock, ShieldCheck, Store } from "lucide-react";
 
 export function LoginScreen() {
   return <main className="login-page">
@@ -45,7 +45,8 @@ export function LoginScreen() {
       <section className="login-action" aria-label="Sign in">
         <LanguageSelect />
         <div className="login-action-content">
-          <div className="notice login-notice" role="status"><AlertCircle aria-hidden="true" size={30} /><p><Text value="Use your organization's secure identity connection. If sign-in is unavailable, contact an administrator." /></p></div>
+          <h2 className="login-action-title"><Text value="Sign in to StockSense" /></h2>
+          <div className="notice login-notice" role="status"><ShieldCheck aria-hidden="true" size={24} /><p><Text value="Use your organization's secure identity connection. If sign-in is unavailable, contact an administrator." /></p></div>
 
           <a className="button login-primary" href="/auth/login"><Lock aria-hidden="true" size={23} /><span><Text value="Sign in securely" /></span><ArrowRight aria-hidden="true" size={25} /></a>
 

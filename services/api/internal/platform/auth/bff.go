@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -58,6 +60,15 @@ func (s *Service) callback(w http.ResponseWriter, r *http.Request) {
 	}
 	tokens, err := s.exchangeCode(r.Context(), r.URL.Query().Get("code"), state.Verifier)
 	if err != nil {
+		var failure *tokenExchangeError
+		if errors.As(err, &failure) {
+			slog.Warn("Cognito token exchange failed", "reason", failure.reason, "status", failure.status)
+			if failure.status == http.StatusBadRequest && failure.reason == "invalid_grant" {
+				http.SetCookie(w, &http.Cookie{Name: s.stateCookieName(), Value: "", Path: "/auth/callback", HttpOnly: true, Secure: s.cookieSecure, SameSite: http.SameSiteLaxMode, MaxAge: -1})
+				writeError(w, http.StatusBadRequest, "login_expired", "Login code expired or was already used. Open /auth/login to start a new sign-in; do not reload this callback URL.")
+				return
+			}
+		}
 		writeError(w, http.StatusBadGateway, "token_exchange_failed", "could not complete login")
 		return
 	}
@@ -103,6 +114,15 @@ type tokenResponse struct {
 	ExpiresIn    int64  `json:"expires_in"`
 }
 
+// Only bounded diagnostic categories leave the exchange. Provider descriptions,
+// request forms and raw transport errors can contain credentials or private data.
+type tokenExchangeError struct {
+	status int
+	reason string
+}
+
+func (e *tokenExchangeError) Error() string { return "token exchange: " + e.reason }
+
 func (s *Service) exchangeCode(ctx context.Context, code, verifier string) (tokenResponse, error) {
 	return s.exchange(ctx, url.Values{"grant_type": {"authorization_code"}, "client_id": {s.clientID}, "code": {code}, "redirect_uri": {s.baseURL + "/auth/callback"}, "code_verifier": {verifier}})
 }
@@ -130,24 +150,39 @@ func (s *Service) refreshSession(ctx context.Context, session *Session) error {
 func (s *Service) exchange(ctx context.Context, form url.Values) (tokenResponse, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.cognitoDomain+"/oauth2/token", strings.NewReader(form.Encode()))
 	if err != nil {
-		return tokenResponse{}, err
+		return tokenResponse{}, &tokenExchangeError{reason: "request_failed"}
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	response, err := s.client.Do(req)
 	if err != nil {
-		return tokenResponse{}, err
+		reason := "connection_failed"
+		var networkError net.Error
+		if errors.As(err, &networkError) && networkError.Timeout() {
+			reason = "timeout"
+		}
+		return tokenResponse{}, &tokenExchangeError{reason: reason}
 	}
 	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		return tokenResponse{}, errors.New("token endpoint rejected request")
-	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
 	if err != nil {
-		return tokenResponse{}, err
+		return tokenResponse{}, &tokenExchangeError{status: response.StatusCode, reason: "response_read_failed"}
+	}
+	if response.StatusCode != http.StatusOK {
+		reason := "rejected"
+		var rejection struct {
+			Code string `json:"error"`
+		}
+		if (response.StatusCode == http.StatusBadRequest || response.StatusCode == http.StatusUnauthorized) && json.Unmarshal(body, &rejection) == nil {
+			switch rejection.Code {
+			case "invalid_grant", "invalid_client", "invalid_request", "unauthorized_client", "unsupported_grant_type", "invalid_scope":
+				reason = rejection.Code
+			}
+		}
+		return tokenResponse{}, &tokenExchangeError{status: response.StatusCode, reason: reason}
 	}
 	var tokens tokenResponse
 	if json.Unmarshal(body, &tokens) != nil || tokens.AccessToken == "" || tokens.ExpiresIn <= 0 {
-		return tokenResponse{}, errors.New("invalid token response")
+		return tokenResponse{}, &tokenExchangeError{status: response.StatusCode, reason: "invalid_response"}
 	}
 	return tokens, nil
 }

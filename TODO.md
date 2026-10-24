@@ -7,6 +7,8 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 ## Open delivery work
 
 ### Reference workspace theme
+- [x] Remove the dashboard home icon from the breadcrumb and tighten submenu/header sizing. Verified 12 EN/TH viewport combinations, no dashboard breadcrumb anchor, compact desktop controls, 44px mobile controls, drawer behavior, 39 focused shell/submenu tests, typecheck, lint and build. Evidence: `docs/ux/workspace-theme.md`.
+- [x] Make the header flush with the top and sidebar, and reduce workspace/menu typography, sidebar width and spacing. Verified 12 EN/TH viewport combinations, 44px controls and drawer/organization/account behavior; shell/submenu tests 39/39, lint and build passed. Evidence: `docs/ux/workspace-theme.md`.
 - [x] Apply the user-selected mint/emerald design to the shell, navigation, header and shared operational surfaces, with local licensed Thai fonts; preserve login and existing workflow behavior.
 - [x] Verify EN/TH at six desktop/mobile widths, organization controls and drawer/keyboard behavior; 85 focused unit tests, 4 submenu browser tests, bundle 3/3, lint/typecheck/build and independent review pass. Existing bundle warning and real-device/authentication limits are recorded in `docs/ux/workspace-theme.md`; `DESIGN.md` and `.impeccable/design.json` capture the resulting theme.
 

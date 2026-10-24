@@ -17,23 +17,23 @@ colors:
 typography:
   body:
     fontFamily: 'Inter, "StockSense Thai", "Leelawadee UI", Tahoma, sans-serif'
-    fontSize: "17px"
+    fontSize: "15px"
     fontWeight: 400
     lineHeight: 1.6
   headline:
     fontFamily: 'Inter, "StockSense Thai", "Leelawadee UI", Tahoma, sans-serif'
-    fontSize: "clamp(30px, 3vw, 48px)"
+    fontSize: "clamp(24px, 2vw, 32px)"
     fontWeight: 700
     lineHeight: 1.3
     letterSpacing: "-0.035em"
   title:
     fontFamily: 'Inter, "StockSense Thai", "Leelawadee UI", Tahoma, sans-serif'
-    fontSize: "28px"
+    fontSize: "20px"
     fontWeight: 700
     lineHeight: 1.4
   field-label:
     fontFamily: 'Inter, "StockSense Thai", "Leelawadee UI", Tahoma, sans-serif'
-    fontSize: "18px"
+    fontSize: "14px"
     fontWeight: 700
     lineHeight: 1.6
   organization-label:
@@ -46,21 +46,21 @@ rounded:
   md: "10px"
   lg: "14px"
   panel: "20px"
-  header: "18px"
+  header: "0px"
 spacing:
   xs: "4px"
   sm: "8px"
   md: "12px"
   lg: "16px"
   xl: "24px"
-  page: "clamp(24px, 3.3vw, 58px)"
+  page: "clamp(20px, 2.4vw, 36px)"
 components:
   button-primary:
     backgroundColor: "#00866b"
     textColor: "#ffffff"
     rounded: "10px"
-    padding: "12px 18px"
-    height: "56px"
+    padding: "10px 16px"
+    height: "44px"
   button-secondary:
     backgroundColor: "#ffffff"
     textColor: "#00735b"
@@ -71,19 +71,19 @@ components:
     backgroundColor: "#ffffff"
     textColor: "{colors.ink}"
     rounded: "10px"
-    padding: "13px 16px"
-    height: "56px"
+    padding: "10px 12px"
+    height: "44px"
   panel:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     rounded: "{rounded.panel}"
-    padding: "clamp(24px, 2.4vw, 40px)"
+    padding: "clamp(20px, 2vw, 28px)"
   nav-active:
     backgroundColor: "{colors.selection}"
     textColor: "#123b37"
-    rounded: "12px"
-    padding: "12px 16px"
-    height: "50px"
+    rounded: "8px"
+    padding: "8px 12px"
+    height: "44px"
 ---
 
 # Design System: StockSense
@@ -98,7 +98,7 @@ The scope is the signed-in `.app-shell` only. The login experience retains the e
 
 **Key Characteristics:**
 - Pale mint surfaces with emerald emphasis.
-- Spacious white operational panels and a light task rail.
+- Compact white operational panels and a light task rail.
 - Inter paired with locally supplied Noto Sans Thai for Thai glyphs.
 
 ## Colors
@@ -130,15 +130,17 @@ The workspace pairs a quiet mint and blue-gray base with emerald actions; the am
 `StockSense Thai` maps local Noto Sans Thai TTF files at weights 400, 500, 600, and 700; the font assets include an OFL license. Inter remains referenced by the existing remote stylesheet.
 
 ### Hierarchy
-- **Headline** (700, responsive 30–48px, 1.3): page heading.
-- **Title** (700, 28px, 1.4): workspace panel heading; it reduces to 21px on narrow screens.
-- **Body** (400, 17px, 1.6): default signed-in workspace text.
-- **Field label** (700, 18px, 1.5): operational form labels; it reduces to 16px on narrow screens.
+- **Headline** (700, responsive 24–32px, 1.3): page heading.
+- **Title** (700, 20px, 1.4): workspace panel heading; it reduces to 18px on narrow screens.
+- **Body** (400, 15px, 1.6): default signed-in workspace text.
+- **Field label** (700, 14px, 1.6): operational form labels.
+- **Navigation** (500, 14px, 1.5): top-level menus; nested tasks use 13px in compact rows.
+- **Input** (400, 15px): operational fields; 16px on narrow screens to preserve comfortable mobile entry.
 - **Organization label** (400, 11px, 1.5): compact label inside the organization selector.
 
 ## Layout
 
-At widths above 960px, the fixed navigation rail uses a width clamped from 260px to 324px (19.4vw preferred); the content area offsets by that width. The page is capped at 1440px and uses responsive horizontal padding (`clamp(24px, 3.3vw, 58px)`). The header is a rounded white card near the top of the content. At 960px and below, the existing rail becomes a drawer up to `min(304px, 88vw)`, and content fills the viewport. At 560px and below, breadcrumbs hide, header utilities wrap, and page padding becomes 16px horizontally.
+At widths above 960px, the fixed navigation rail uses a width clamped from 224px to 248px (16vw preferred); the content area offsets by that width. The page is capped at 1440px, with 28px vertical padding and responsive horizontal padding (`clamp(20px, 2.4vw, 36px)`). The white header has no outer margin or corner radius: it meets the top, the sidebar and the right edge, with sticky top 0 on desktop. It uses 6px by 16px inner padding and a compact 52px minimum height. At 960px and below, the rail becomes a drawer up to `min(264px, 88vw)`, content fills the viewport, and header controls return to 44px touch targets. At 560px and below, breadcrumbs hide, the organization selector and creation action share a row, and page padding becomes 20px by 16px.
 
 The CSS is imported after `styles.css`, so `shell-theme.css` overrides shared presentation under `.app-shell`. Keep `packages/design-tokens/tokens.css` as the base token source and preserve its root values for surfaces outside this scope.
 
@@ -153,25 +155,25 @@ Depth is mostly tonal: white panels sit against mint, the rail uses a subtle gra
 
 ## Shapes
 
-Use gently rounded controls (8–10px), active navigation (12px), and larger panels (20px desktop, 16px on narrow screens). The desktop header uses an 18px radius and reduces to 14px on tablet/mobile. Borders are light and reserved for controls, separators, and the rail edge; the workspace panels themselves have no border.
+Use gently rounded controls (8–10px), compact nested navigation rows (36px desktop, 44px on narrow screens), active navigation (8px), and larger panels (20px desktop, 16px on narrow screens). The header has square corners at every viewport so it meets the surrounding edges. Borders are light and reserved for controls, separators, and the rail edge; the workspace panels themselves have no border.
 
 ## Components
 
 ### Buttons
-- **Primary:** emerald gradient from `#00866b` to `#00785e`, white text, 10px radius, 56px minimum height, 12px by 18px padding, and inherited bold weight; hover becomes a solid deeper emerald.
+- **Primary:** emerald gradient from `#00866b` to `#00785e`, white text, 10px radius, 44px minimum height, 10px by 16px padding, and inherited bold weight; hover becomes a solid deeper emerald.
 - **Secondary:** white surface, pale mint border, emerald text, 9px radius, 8.8px by 14.4px padding, at least 44px height, and inherited bold weight.
 - **Focus:** workspace focus-visible outlines use deep emerald.
 
 ### Cards / Containers
-- **Panels:** white, 20px radius, no border, and responsive 24–40px padding. Their base panel shadow resolves through the workspace shell's `--ss-shadow` override.
-- **Metrics:** white, 16px radius, 24px padding.
+- **Panels:** white, 20px radius, no border, and responsive 20–28px padding. Their base panel shadow resolves through the workspace shell's `--ss-shadow` override.
+- **Metrics:** white, 16px radius, 20px padding.
 
 ### Inputs / Fields
-- **Style:** white fill, pale blue-gray stroke, 10px radius, and 56px minimum height.
+- **Style:** white fill, pale blue-gray stroke, 10px radius, 10px by 12px padding and 40px desktop minimum height; mobile restores 44px for comfortable touch entry.
 - **Focus:** border shifts to workspace emerald; caret uses workspace emerald.
 
 ### Navigation
-The pale rail carries dark blue-gray labels and line icons. Current top-level items use a pale mint fill and bold dark text; nested active tasks use a mint fill, emerald text, and a short emerald rail marker. Interactive controls and nested links have at least 44px height. On narrow screens the rail uses the application's drawer behavior.
+The pale rail carries dark blue-gray labels and line icons. Current top-level items use a pale mint fill and bold dark text; nested active tasks use a mint fill, emerald text, and a short emerald rail marker. Desktop nested links use a compact 36px row; narrow screens restore 44px links and the application's drawer behavior.
 
 ## Do's and Don'ts
 

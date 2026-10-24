@@ -10,7 +10,7 @@ OWN-WORLD: Deep emerald actions, blue-black text, mint selection fills, a near-w
 
 STORY: Users choose their organization, recognize the current navigation group and task, then read or edit the operational record. All empty, permission, error and recovery states retain their real meaning.
 
-FIRST VIEWPORT: At desktop width, a roughly one-fifth-width light sidebar carries the logo, expanded task navigation and sign-out. The white header contains breadcrumbs, organization selection/creation, language and an account link. The category title sits above a generous white category form. On mobile the rail becomes the existing accessible drawer and header controls wrap without clipping.
+FIRST VIEWPORT: At desktop width, a compact 224–248px light sidebar carries the logo, expanded task navigation and sign-out. The white header meets the top and sidebar with no outer gap or rounded corners; it contains the current area/task breadcrumb without a dashboard home icon, organization selection/creation, language and an account link. The category title sits above a compact white category form. On mobile the rail becomes the existing accessible drawer and header controls wrap without clipping.
 
 FORM: User-selected screenshot; no direction tournament. Implement the existing React surfaces directly; no generated comp or shipping raster is needed. Signature: the folded brand ribbon continues as a subtle mint workspace backdrop. Verify the result through local browser captures and explicit geometry checks.
 
@@ -18,11 +18,21 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 ## Acceptance
 
-- Match the reference's light sidebar, white header/panels, mint ribbon background, emerald actions and spacious form scale.
+- Match the reference's light sidebar, white header/panels, mint ribbon background and emerald actions; apply the user's subsequent compact sizing and flush header refinement.
 - Preserve organization creation/selection, breadcrumbs, EN/TH, sign-out, drawer focus/keyboard behavior and task routes.
 - Verify 1672/1440/1024/768/390/320px with local presentation fixtures; document real-device and authentication limits.
 
 ## Verification
+
+Current compact refinement:
+
+- Removed the dashboard home anchor and home icon from `RouteContext`; the breadcrumb now starts at the current area and keeps only the task separator when a task is present.
+- Reduced desktop nested navigation rows to 36px, header controls to 36–40px, and the header to a compact 52px minimum. The 960px-and-below layout restores 44px controls and nested links for touch use.
+- `node .local/verify/header-density/verify.cjs`: 12 EN/TH checks passed at 1672/1440/1024/768/390/320px, covering flush header edges, removed dashboard anchor, 14px menus, compact desktop controls, 44px mobile controls, desktop rail at most 248px, no horizontal overflow, drawer focus/Escape/restoration, organization form and account navigation. Screenshots reviewed for desktop and mobile.
+- `npm test --workspace @stocksense/web -- src/shell.test.tsx src/submenu.test.tsx`: 39 passed. `npm run lint` and `npm run build` passed, including TypeScript compilation, with the existing >500kB bundle warning. `git diff --check` passed.
+- Mechanical design scan retained the existing Inter warning and palette/radius advisories; intentional compact typography and dimensions are documented in `DESIGN.md` and its sidecar. No palette change was made.
+
+Original theme verification:
 
 - `npm test --workspace @stocksense/web -- src/shell.test.tsx src/submenu.test.tsx src/routes.test.tsx src/features/auth/login.test.tsx src/features/products/product-metadata.test.tsx`: 85 tests passed.
 - `node .local/verify/workspace-theme/submenus.cjs submenu-navigation.spec.ts`: 4 browser tests passed, including all 30 child routes at 1440/390/320px and unsaved-draft/browser-Back behavior.

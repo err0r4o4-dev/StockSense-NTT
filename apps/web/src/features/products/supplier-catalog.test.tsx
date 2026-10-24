@@ -54,6 +54,11 @@ async function openSupplier() {
 }
 
 async function fillTerms(panel: ReturnType<typeof within>, cost = "175") {
+  const editor = panel.getByLabelText("Catalog product").closest("dialog");
+  if (editor && !editor.hasAttribute("open")) {
+    const trigger = panel.getAllByRole("button").find((button: HTMLElement) => button.getAttribute("aria-haspopup") === "dialog");
+    if (trigger) await userEvent.click(trigger);
+  }
   await userEvent.selectOptions(panel.getByLabelText("Catalog product"), productID);
   for (const [label, value] of [["Unit cost (minor units)", cost], ["Minimum order (thousandths)", "2000"], ["Pack multiple (thousandths)", "1000"]]) {
     await userEvent.clear(panel.getByLabelText(label));
@@ -72,7 +77,7 @@ describe("supplier catalog workspace", () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/v1/supplier-products", expect.objectContaining({ method: "POST", body: JSON.stringify({ supplier_id: supplierID, product_id: productID, unit_cost_minor: 175, moq_milli: 2000, pack_milli: 1000 }) })));
     const request = fetch.mock.calls.find(([url, init]) => String(url).endsWith("/supplier-products") && init?.method === "POST");
     expect((request?.[1]?.headers as Headers).get("X-Organization-ID")).toBe(organizationID);
-    await panel.findByRole("status");
+    await panel.findByText("Supplier terms saved.");
   });
 
   it("prefills saved values and preserves edits after a server conflict", async () => {

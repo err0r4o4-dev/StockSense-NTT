@@ -33,7 +33,7 @@
   "per unit": "ต่อหน่วย",
   "Sign out with unsaved changes?": "ออกจากระบบโดยยังไม่บันทึกข้อมูลหรือไม่",
   "Your unsaved changes will be lost. Keep editing or discard them and sign out.": "ข้อมูลที่ยังไม่บันทึกจะหายไป คุณสามารถกลับไปแก้ไขต่อ หรือละทิ้งข้อมูลและออกจากระบบ",
-  "Keep editing": "กลับไปแก้ไขต่อ",
+  "Keep editing": "แก้ไขต่อ",
   "Discard changes and sign out": "ละทิ้งข้อมูลและออกจากระบบ",
   "Stock by location": "สินค้าคงเหลือแยกตามสถานที่",
   "Available stock excludes reserved goods and goods in transit.": "จำนวนพร้อมใช้ไม่รวมสินค้าที่จองไว้และสินค้าระหว่างขนส่ง",
@@ -153,5 +153,17 @@
   "Cancel a saved {p0}.": "ยกเลิก{p0}ที่บันทึกไว้",
   "Submit a saved {p0} for approval.": "ส่ง{p0}ที่บันทึกไว้เพื่อขออนุมัติ",
   "No file selected": "ยังไม่ได้เลือกไฟล์",
-  "row ready for review": "แถวพร้อมตรวจสอบ"
+  "row ready for review": "แถวพร้อมตรวจสอบ",
+  "Close dialog": "ปิดหน้าต่าง",
+  "Discard changes": "ละทิ้งการแก้ไข",
+  "Discard the changes in this form?": "ต้องการละทิ้งการแก้ไขในฟอร์มนี้หรือไม่",
+  "Changes saved.": "บันทึกข้อมูลแล้ว",
+  "The original request is retained. Retry it to confirm the outcome.": "เก็บคำขอเดิมไว้แล้ว กดส่งคำขอเดิมอีกครั้งเพื่อยืนยันผล",
+  "Retry original request": "ส่งคำขอเดิมอีกครั้ง",
+  "Import {p0}: {p1} inserted, {p2} duplicates.": "นำเข้า {p0}: เพิ่ม {p1} รายการ ซ้ำ {p2} รายการ",
+  "Archiving hides this record from active catalog workflows while retaining its history.": "เก็บรายการนี้ออกจากงานที่ใช้งานอยู่ โดยยังคงประวัติไว้",
+  "Restoring makes this record available in active catalog workflows again.": "คืนรายการนี้ให้พร้อมใช้งานในแค็ตตาล็อกอีกครั้ง",
+  "Confirm archive": "ยืนยันการเก็บรายการ",
+  "Confirm restore": "ยืนยันการคืนรายการ",
+  "An operation is still being confirmed. Wait for its outcome.": "ระบบกำลังยืนยันผลการทำรายการ กรุณารอจนทราบผล"
 }

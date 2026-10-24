@@ -46,6 +46,7 @@ async function open() {
 }
 async function fill() {
   const panel = within(screen.getByRole("region", { name: "Supplier catalog terms" }));
+  if (!screen.queryByRole("dialog", { name: "Save product terms" })?.hasAttribute("open")) fireEvent.click(panel.getByRole("button", { name: "Add supplier terms" }));
   await panel.findByRole("option", { name: "Apple (APPLE)" });
   fireEvent.change(panel.getByLabelText("Catalog product"), { target: { value: product } });
   for (const [label, value] of [["Unit cost (minor units)", "000175"], ["Minimum order (thousandths)", "2000"], ["Pack multiple (thousandths)", "1000"]]) fireEvent.change(panel.getByLabelText(label), { target: { value } });
@@ -70,6 +71,7 @@ it.each([
 
 it("blocks a batched submit against malformed current terms without losing the numeric draft", async () => {
   const { client, fetcher } = await mount(async () => json(saved));
+  fireEvent.click(screen.getByRole("button", { name: "Add supplier terms" }));
   await screen.findByRole("option", { name: "Apple (APPLE)" });
   fireEvent.change(screen.getByLabelText("Catalog product"), { target: { value: product } });
   for (const [label, value] of [["Unit cost (minor units)", "000175"], ["Minimum order (thousandths)", "2000"], ["Pack multiple (thousandths)", "1000"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -90,6 +92,7 @@ it.each([false, true])("blocks submission while a saved terms refresh is actuall
   let held = false;
   let finish!: (response: Response) => void;
   const { client, fetcher } = await mount(async () => json(saved), async () => held ? new Promise<Response>((resolve) => { finish = resolve; }) : json({ items: [term], next_offset: null }));
+  fireEvent.click(screen.getByRole("button", { name: "Add supplier terms" }));
   await screen.findByRole("option", { name: "Apple (APPLE)" });
   fireEvent.change(screen.getByLabelText("Catalog product"), { target: { value: product } });
   for (const [label, value] of [["Unit cost (minor units)", "000175"], ["Minimum order (thousandths)", "2000"], ["Pack multiple (thousandths)", "1000"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });

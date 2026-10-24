@@ -1,3 +1,4 @@
+import { ActionDialog, DialogSubmit, useActionDialog, useDialogForm } from "../ui/action-dialog";
 import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
 import { InfoDetails } from "../ui/info-details";
@@ -28,7 +29,7 @@ type Attempt = { input: Input; key: string; uncertain?: boolean };
 
 export function InventoryAdjustment() {
   const { organizationId } = useOrganization();
-  return <AdjustmentWorkspace key={organizationId} organizationId={organizationId} />;
+  return <ActionDialog triggerIcon={false} key={organizationId} title={"Record inventory adjustment"} triggerLabel={"Record inventory adjustment"}><AdjustmentWorkspace organizationId={organizationId} /></ActionDialog>;
 }
 
 function AdjustmentWorkspace({ organizationId }: { organizationId: string }) {
@@ -121,7 +122,9 @@ function AdjustmentForm({ organizationId, canSubmit, onDenied }: { organizationI
   };
   const working = mutation.isPending || pendingWrites > 0;
   const uncertain = Boolean(attempt) && !working;
-  return <form className="form-panel" noValidate onSubmit={form.handleSubmit((input) => { if (!attempt) send({ input, key: crypto.randomUUID() }); })}>
+  const dialog = useActionDialog();
+  useDialogForm({ dirty: form.formState.isDirty, busy: working, uncertain, onDiscard: () => form.reset(), success: mutation.isSuccess, successMessage: "Adjustment accepted by the server. Saved balances and movements are refreshing." });
+  return <form id={dialog.formId} className="form-panel" noValidate onSubmit={form.handleSubmit((input) => { if (!attempt) send({ input, key: crypto.randomUUID() }); })}>
     <fieldset className="inventory-adjustment-inputs" aria-label={tr("Adjustment inputs")} disabled={Boolean(attempt)}>
       <ReferenceSelect resource="locations" label={tr("Location")} name="location_id" register={form.register} error={form.formState.errors.location_id?.message} />
       <ReferenceSelect resource="products" label={tr("Product")} name="product_id" register={form.register} error={form.formState.errors.product_id?.message} />
@@ -130,7 +133,7 @@ function AdjustmentForm({ organizationId, canSubmit, onDenied }: { organizationI
     </fieldset>
     {working && <p role="status"><Text value="Saving the adjustment. Do not submit a replacement or navigate away until its outcome is known." /></p>}
     {(mutation.isError || uncertain) && <p className="form-error" role="alert">{uncertain ? tr("The adjustment outcome is unconfirmed. Retry the same adjustment to reconcile it; do not create a replacement. Retry details remain in this session only; after a reload, inspect saved movements before submitting again.") : tr("The server rejected this adjustment. Check saved balances, quantities and references before trying again.")}</p>}
-    {uncertain ? <button className="button" type="button" onClick={() => attempt && send(attempt)}><Text value="Retry same adjustment" /></button> : <button className="button" disabled={working}><Text value="Record inventory adjustment" /></button>}
+    {uncertain ? <DialogSubmit className="button" type="button" onClick={() => attempt && send(attempt)}><Text value="Retry same adjustment" /></DialogSubmit> : <DialogSubmit className="button" disabled={working}><Text value="Record inventory adjustment" /></DialogSubmit>}
     {mutation.isSuccess && <p role="status"><Text value="Adjustment accepted by the server. Saved balances and movements are refreshing." /></p>}
   </form>;
 }

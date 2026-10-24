@@ -21,6 +21,7 @@ it.each(["submit", "cancel", "release"] as const)("reconciles an earlier %s befo
   const fetcher = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ id: original, organization_id: organization, status: operation === "submit" ? "pending_approval" : operation === "cancel" ? "cancelled" : "released", created_at: "2026-10-20T15:00:00Z" })));
   vi.stubGlobal("fetch", fetcher);
   render(<QueryClientProvider client={client}><OrganizationContext>{operation === "release" ? <PurchaseRelease documentId={selected} /> : operation === "submit" ? <WorkflowSubmit noun="purchase-orders" documentId={selected} /> : <WorkflowCancel noun="purchase-orders" documentId={selected} />}</OrganizationContext></QueryClientProvider>);
+  await userEvent.click(await screen.findByRole("button", { name: operation === "submit" ? "Submit order" : operation === "cancel" ? "Cancel order" : "Release order" }));
   expect(await screen.findByLabelText("Purchase order ID")).toHaveValue(original);
   expect(screen.getByText("An earlier operation for another document must be reconciled first.")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: operation === "submit" ? "Retry same submission" : operation === "cancel" ? "Retry same cancellation" : "Retry same release" }));

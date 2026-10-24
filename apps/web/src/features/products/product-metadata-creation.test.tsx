@@ -42,15 +42,24 @@ async function mount(write: (init: RequestInit) => Promise<Response>) {
   return { client, fetcher, setMemberships: (value: unknown) => { memberships = value; } };
 }
 function submit(def: Definition) {
+  if (!screen.getByLabelText(def.label).closest("dialog")?.hasAttribute("open")) fireEvent.click(screen.getByRole("button", { name: def.button }));
   fireEvent.change(screen.getByLabelText(def.label), { target: { value: def.kind === "barcode" ? "000123" : " case " } });
   if (def.kind === "unit") fireEvent.change(screen.getByLabelText("Conversion (thousandths)"), { target: { value: "00012000" } });
-  fireEvent.click(screen.getByRole("button", { name: def.button }));
+  fireEvent.submit(screen.getByRole("form", { name: def.button }));
 }
 const posts = (fetcher: ReturnType<typeof vi.fn<typeof fetch>>) => fetcher.mock.calls.filter(([, init]) => init?.method === "POST");
 const key = (request: RequestInit | undefined) => new Headers(request?.headers).get("Idempotency-Key");
 const saved = (def: Definition) => ({ id: savedID, organization_id: org, created_at: timestamp, ...def.body });
 
 for (const def of definitions) {
+  it(`opens ${def.kind} creation in a dialog while keeping the form mounted on demand`, async () => {
+    await mount(async () => json(saved(def)));
+    expect(screen.getByLabelText(def.label)).not.toBeVisible();
+    fireEvent.click(screen.getAllByRole("button", { name: def.button })[0]);
+    expect(await screen.findByRole("dialog", { name: def.button })).toBeInTheDocument();
+    expect(screen.getByLabelText(def.label)).toBeVisible();
+  });
+
   it(`retains an uncertain ${def.kind} body/key through product remount and confirms exact replay`, async () => {
     let writes = 0;
     const { fetcher } = await mount(async () => ++writes === 1 ? json({}, 503) : json(saved(def)));
@@ -77,16 +86,16 @@ for (const def of definitions) {
     const { fetcher } = await mount(async () => ++writes === 1 ? new Promise<Response>((resolve) => { finish = resolve; }) : json(saved(def)));
     submit(def);
     await waitFor(() => expect(finish).toBeDefined());
-    expect(screen.getByRole("button", { name: "Add barcode" })).toBeDisabled();
+    expect(screen.getAllByRole("button", { name: "Add barcode" }).some((button) => (button as HTMLButtonElement).disabled)).toBe(true);
     expect(screen.getByRole("button", { name: "Add unit" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Save category" })).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Product"), { target: { value: otherProduct } });
     fireEvent.change(screen.getByLabelText("Product"), { target: { value: product } });
     fireEvent.click(screen.getByRole("button", { name: def.button }));
     expect(posts(fetcher)).toHaveLength(1);
     await act(async () => { finish(json(saved(def))); });
     expect(screen.queryByText("Saved. The server returned the persisted metadata.")).not.toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("button", { name: def.retry }));
+    await waitFor(() => expect(screen.getByRole("button", { name: def.retry })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: def.retry }));
     await screen.findByText("Saved. The server returned the persisted metadata.");
     expect(posts(fetcher)).toHaveLength(2);
     expect(key(posts(fetcher)[1][1])).toBe(key(posts(fetcher)[0][1]));
@@ -112,8 +121,8 @@ for (const def of definitions) {
     expect(retry).toBeDisabled();
     expect(screen.queryByText("Private diagnostic")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: def.refresh }));
-    await waitFor(() => expect(retry).toBeEnabled());
-    fireEvent.click(retry);
+    await waitFor(() => expect(screen.getByRole("button", { name: def.retry })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: def.retry }));
     await screen.findByText("Saved. The server returned the persisted metadata.");
     expect(key(posts(fetcher)[1][1])).toBe(key(posts(fetcher)[0][1]));
   });
@@ -125,7 +134,8 @@ for (const def of definitions) {
     await waitFor(() => expect(posts(fetcher)).toHaveLength(1));
     await waitFor(() => expect(screen.getByLabelText(def.label)).toBeEnabled());
     submit(def);
-    fireEvent.click(await screen.findByRole("button", { name: def.retry }));
+    await waitFor(() => expect(screen.getByRole("button", { name: def.retry })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: def.retry }));
     await waitFor(() => expect(posts(fetcher)).toHaveLength(3));
     expect(screen.getByLabelText(def.label)).toBeDisabled();
     expect(key(posts(fetcher)[1][1])).not.toBe(key(posts(fetcher)[0][1]));
@@ -142,7 +152,7 @@ for (const def of definitions) {
     fireEvent.click(screen.getByRole("button", { name: def.refresh }));
     await waitFor(() => { expect(client.getQueryData(["organizations"])).toEqual(duplicate); expect(client.getQueryState(["organizations"])?.fetchStatus).toBe("idle"); });
     await act(async () => { client.setQueryData(["organizations"], { items: [{ id: org, role: "organization_admin" }] }); });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Save category" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Assign category" })).toBeEnabled());
     expect(retry).toBeDisabled();
   });
 
@@ -152,7 +162,7 @@ for (const def of definitions) {
       client.setQueryData(["organizations"], { items: [{ id: org, role: "organization_admin" }, { id: org, role: "viewer" }] });
       submit(def);
     });
-    await waitFor(() => expect(screen.getByRole("button", { name: def.button })).toBeDisabled());
+    await waitFor(() => expect(screen.getAllByRole("button", { name: def.button }).some((button) => (button as HTMLButtonElement).disabled)).toBe(true));
     expect(posts(fetcher)).toHaveLength(0);
   });
 

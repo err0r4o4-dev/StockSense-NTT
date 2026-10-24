@@ -1,0 +1,231 @@
+{
+  "scope": "Local historical data preparation only; no operational writes",
+  "sources": {
+    "uci": {
+      "status": "DOWNLOADED_PREPARED_VALIDATED",
+      "raw": {
+        "path": "online_retail_II.xlsx",
+        "bytes": 45622278,
+        "sha256": "bcbe73b35f5b7babf197fb0cb983a11f5d9ff929078d4aa53d171b1f2df2e980"
+      },
+      "profile": {
+        "accepted_rows": 1003213,
+        "cancellation_rows": 19494,
+        "daily_observations": 531048,
+        "end_date": "2011-12-09",
+        "exact_duplicates": 34335,
+        "exclusions": {
+          "cancellation": 19104,
+          "exact_duplicate": 34335,
+          "missing_description": 1605,
+          "missing_identity_or_non_merchandise": 4760,
+          "negative_return": 3393,
+          "nonpositive_retail_price": 961
+        },
+        "input_rows": 1067371,
+        "missing": {
+          "Country": 0,
+          "Customer ID": 243007,
+          "Description": 4382,
+          "Invoice": 0,
+          "InvoiceDate": 0,
+          "Price": 0,
+          "Quantity": 0,
+          "StockCode": 0
+        },
+        "negative_price_rows": 5,
+        "negative_quantity_rows": 22950,
+        "products": 4877,
+        "raw_end_date": "2011-12-09",
+        "raw_start_date": "2009-12-01",
+        "sheets": {
+          "Year 2009-2010": {
+            "columns": [
+              "Invoice",
+              "StockCode",
+              "Description",
+              "Quantity",
+              "InvoiceDate",
+              "Price",
+              "Customer ID",
+              "Country"
+            ],
+            "rows": 525461
+          },
+          "Year 2010-2011": {
+            "columns": [
+              "Invoice",
+              "StockCode",
+              "Description",
+              "Quantity",
+              "InvoiceDate",
+              "Price",
+              "Customer ID",
+              "Country"
+            ],
+            "rows": 541910
+          }
+        },
+        "source_branches": [
+          "online-channel"
+        ],
+        "start_date": "2009-12-01",
+        "sub_minor_price_rows": 112897,
+        "zero_quantity_rows": 0
+      },
+      "continuity": {
+        "eligible_runs_28_days": 0,
+        "longest_observed_run_days": 11,
+        "missing_days_filled": 0,
+        "observed_contiguous_runs": 279658,
+        "product_branch_series": 4877
+      },
+      "prepared_directory": ".local/datasets/uci/prepared-v3",
+      "manifest_sha256": "ba5bc06e80a6b1b5917d68e5650ebc9cce53cc5830abee9d237930ffe5075f4b",
+      "sales_files": 133,
+      "min_file_bytes": 288260,
+      "max_file_bytes": 378989,
+      "total_prepared_bytes": 169857723,
+      "returns_metadata_rows": 22951,
+      "idempotent_reuse": "PASS: content and modification times unchanged",
+      "archive": {
+        "url": "https://archive.ics.uci.edu/static/public/502/online+retail+ii.zip",
+        "bytes": 45622418,
+        "sha256": "572e36277c2390fbfde10664750731e0a86f55e33470d91919085f0408e67bfb"
+      }
+    },
+    "m5": {
+      "status": "BLOCKED",
+      "official_api_status": 401,
+      "reason": "Kaggle credentials absent; competition rule acceptance unverified",
+      "measured_profile": null,
+      "adapter_evidence": "fixtures only"
+    },
+    "favorita": {
+      "status": "BLOCKED",
+      "official_api_status": 401,
+      "reason": "Kaggle credentials absent; competition rule acceptance unverified",
+      "measured_profile": null,
+      "adapter_evidence": "fixtures only"
+    }
+  },
+  "web_parser": {
+    "status": "PASS",
+    "actual_web_parser": true,
+    "sales_files": 133,
+    "observations": 531048,
+    "catalog_skus": 4877,
+    "max_estimated_api_body_bytes": 934611,
+    "demo_rows": 1287,
+    "http_requests": 0,
+    "saved_uuid_resolution": "SKIP: no approved saved tenant/catalog/branch context"
+  },
+  "offline_evaluation": {
+    "selection": "Longest contiguous observed run per product/branch; rank by coverage then original identifiers, no demand-volume ranking",
+    "worker_source_sha256": {
+      "forecasting.py": "4a3e01d0b80bcb3362b360d13cab5912043cc4692f555572b6bad411c3e68dbd",
+      "schema.py": "5f710bbcb7cb3dd817a3207f8f39364db0997fc35804c466b46f7eb0dc882797"
+    },
+    "runtime": {
+      "dependencies": {
+        "lightgbm": "4.7.0",
+        "numpy": "2.5.4",
+        "pandas": "2.3.3",
+        "pydantic": "2.14.1",
+        "scikit-learn": "1.9.1"
+      },
+      "python": "3.12.15 (main, Oct  9 2026, 15:21:55) [MSC v.1944 64 bit (AMD64)]"
+    },
+    "results": [
+      {
+        "sku": "15056BL",
+        "training_days": 4,
+        "training_start": "2009-12-01",
+        "training_end": "2009-12-04",
+        "holdout_start": "2009-12-05",
+        "holdout_end": "2009-12-11",
+        "model": "fallback_last_observation",
+        "metrics": {
+          "mae_milli": 110142.85714285714,
+          "mae_units": 110.14285714285714,
+          "wape": 0.8115789473684211
+        },
+        "lightgbm_selection": "SKIP: fewer than 28 contiguous training days"
+      },
+      {
+        "sku": "15056N",
+        "training_days": 4,
+        "training_start": "2009-12-01",
+        "training_end": "2009-12-04",
+        "holdout_start": "2009-12-05",
+        "holdout_end": "2009-12-11",
+        "model": "fallback_last_observation",
+        "metrics": {
+          "mae_milli": 121142.85714285714,
+          "mae_units": 121.14285714285714,
+          "wape": 0.9758342922899885
+        },
+        "lightgbm_selection": "SKIP: fewer than 28 contiguous training days"
+      },
+      {
+        "sku": "20679",
+        "training_days": 4,
+        "training_start": "2009-12-01",
+        "training_end": "2009-12-04",
+        "holdout_start": "2009-12-05",
+        "holdout_end": "2009-12-11",
+        "model": "fallback_last_observation",
+        "metrics": {
+          "mae_milli": 100714.28571428571,
+          "mae_units": 100.71428571428571,
+          "wape": 0.8555825242718447
+        },
+        "lightgbm_selection": "SKIP: fewer than 28 contiguous training days"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "command": "services/ai-worker/.venv/Scripts/python.exe -m unittest discover -s scripts -p 'test_*.py'",
+      "status": "PASS",
+      "tests": 73
+    },
+    {
+      "command": ".venv/Scripts/python.exe -m pytest -q --tb=short -o cache_dir=../../.local/datasets/worker-pytest-cache --basetemp=../../.local/datasets/worker-pytest-temp",
+      "cwd": "services/ai-worker",
+      "status": "PASS",
+      "tests": 80
+    },
+    {
+      "command": "npm test --workspace @stocksense/web -- src/features/imports/csv.test.ts src/features/imports/product-references.test.ts src/features/imports/sales-import.test.tsx",
+      "status": "PASS",
+      "tests": 61
+    },
+    {
+      "command": "node .local/datasets/validate-parser.mjs .local/datasets/uci/prepared-v3 .local/datasets/uci/evaluation-v2",
+      "status": "PASS",
+      "sales_files": 133,
+      "observations": 531048
+    },
+    {
+      "command": "node scripts/generate-contracts.mjs --check",
+      "status": "PASS"
+    },
+    {
+      "command": "git diff --check",
+      "status": "PASS"
+    },
+    {
+      "command": "Local validation of all three synthetic purchase specifications against stated MOQ/pack constraints",
+      "status": "PASS",
+      "scenarios": 3
+    }
+  ],
+  "skipped": [
+    "Actual Kaggle downloads/profiles and authenticated terms",
+    "UCI LightGBM selection: no 28-day contiguous observed runs",
+    "Saved tenant/branch/product UUID resolution and operational import",
+    "PostgreSQL integration, AWS and operational transfer/purchase acceptance"
+  ],
+  "source_review": "Main-agent source and artifact review; concurrent UI work preserved"
+}

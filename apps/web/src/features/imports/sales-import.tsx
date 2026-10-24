@@ -1,5 +1,7 @@
 import { Select } from "../../ui/select";
 import { Link } from "react-router-dom";
+import { DialogLifecycle, DialogSubmit } from "../../ui/action-dialog";
+import { RoutedActionDialog } from "../../ui/routed-action-dialog";
 import { ErrorText } from "../../i18n/error-text";
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
@@ -34,8 +36,8 @@ export function SalesImport({ view }: { view?: string } = {}) {
     {organizations.isPending && <p role="status"><Text value="Checking import permissions…" /></p>}
     {organizations.isError && <div role="alert"><p><Text value="Unable to verify import permissions." /></p><button onClick={() => void organizations.refetch()}><Text value="Retry permissions" /></button></div>}
     {view !== "history" && organizations.isSuccess && !canImport && <p><Text value="Stock permission is required to import sales. Select an authorized organization or ask its administrator." /></p>}
-    {view !== "history" && canImport && <ImportWorkspace key={`${organizationId}:${subject}`} organizationId={organizationId} subject={subject} historyLink={view === "new"} />}
-    {view !== "new" && organizations.isSuccess && role && <ImportHistory key={`history:${organizationId}`} organizationId={organizationId} />}
+    {canImport && <RoutedActionDialog key={`${organizationId}:${subject}`} title="Import sales data" triggerLabel="Import sales data" size="large" direct={view === "new"} returnTo="/sales/history"><ImportWorkspace organizationId={organizationId} subject={subject} historyLink={view === "new"} /></RoutedActionDialog>}
+    {organizations.isSuccess && role && <ImportHistory key={`history:${organizationId}`} organizationId={organizationId} />}
   </Page>;
 }
 
@@ -54,7 +56,8 @@ function ImportWorkspace({ organizationId, subject, historyLink }: { organizatio
   const [reading, setReading] = useState(false);
   const [reviewOffset, setReviewOffset] = useState(0);
   const [review, setReview] = useState<{ signature: string; subject: string; rows: SalesRow[]; issues: string[]; referenceIndex?: ProductReferenceIndex }>();
-  const recovery = useSalesImportRecovery(organizationId, () => setReview(undefined));
+  const recovery = useSalesImportRecovery(organizationId, () => discard());
+  const fileInput = useRef<HTMLInputElement>(null);
   const readSequence = useRef(0);
   const readAbort = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => { readSequence.current++; readAbort.current?.abort(); }, []);
@@ -115,7 +118,15 @@ function ImportWorkspace({ organizationId, subject, historyLink }: { organizatio
     setReview({ signature, subject, rows: result.rows, issues, referenceIndex: currentReferenceIndex });
   }
 
-  return <section data-navigation-draft data-navigation-dirty={Boolean((fileName || source || branch) && !recovery.result)} className="panel sales-import" aria-label={tr("Sales CSV review")}>
+  const discard = () => {
+    readSequence.current++; readAbort.current?.abort();
+    form.reset(); setSource(""); setFileName(""); setFileSize(0); setParsed(undefined);
+    setMapping(emptyMapping()); setReferenceKind("uuid"); referenceKindRef.current = "uuid";
+    setFileError(""); setReading(false); setReviewOffset(0); setReview(undefined);
+    if (fileInput.current) fileInput.current.value = "";
+  };
+  return <section data-navigation-draft data-navigation-dirty={Boolean(fileName || source || branch)} className="panel sales-import" aria-label={tr("Sales CSV review")}>
+    <DialogLifecycle dirty={Boolean(fileName || source || branch)} busy={reading || recovery.working} uncertain={Boolean(recovery.attempt)} onDiscard={discard} success={Boolean(recovery.result)} successMessage={recovery.result ? tr("Import {p0}: {p1} inserted, {p2} duplicates.", { p0: recovery.result.id, p1: recovery.result.inserted, p2: recovery.result.duplicates }) : undefined} />
     <h2><Text value="Review a sales export" /></h2>
     <p className="field-help"><Text value="Upload a CSV or XLSX file, review the rows, then confirm the import." /></p>
     <InfoDetails summary="About this import"><ul><li><Text value="Supported files: CSV up to 1 MiB or XLSX up to 4 MiB." /></li><li><Text value="Files can contain up to 10,000 rows and 50 columns." /></li><li><Text value="Quantities use thousandths; 1,000 equals one unit." /></li><li><Text value="Nothing is uploaded before you confirm the reviewed rows." /></li></ul></InfoDetails>
@@ -130,7 +141,7 @@ function ImportWorkspace({ organizationId, subject, historyLink }: { organizatio
         if (parsed) setMapping({ ...mapping, product_id: parsed.headers.indexOf(next === "uuid" ? "product_id" : next) });
       }}><option value="uuid"><Text value="Saved product UUID" /></option><option value="sku"><Text value="Exact saved SKU" /></option><option value="barcode"><Text value="Exact saved barcode" /></option></Select></Field>
       <Field label={tr("Import source label")}><input className={fieldClass} value={source} maxLength={200} onChange={(event) => { setSource(event.target.value); }} /></Field>
-      <Field label={tr("Sales CSV file")}><input className={`${fieldClass} sales-file-input`} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => void readFile(event.target.files?.[0])} /></Field>
+      <Field label={tr("Sales CSV file")}><input ref={fileInput} className={`${fieldClass} sales-file-input`} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => void readFile(event.target.files?.[0])} /></Field>
       <p className="sales-file-state" aria-live="polite">
         {fileName ? <>{!parsed && <strong>{fileName}</strong>}{parsed && <span>{isExcelFile(fileName) ? "XLSX" : "CSV"} · {parsed.records.length} <Text value="row ready for review" /></span>}{fileSize > 0 && <span className="sales-file-size">{formatFileSize(fileSize)}</span>}</> : <Text value="No file selected" />}
       </p>
@@ -152,7 +163,8 @@ function ImportWorkspace({ organizationId, subject, historyLink }: { organizatio
           {parsed.headers.map((header, index) => <option key={index} value={index}>{header}</option>)}
         </Select></Field>)}
       </fieldset>
-      <button className="secondary-button" disabled={recovery.locked || !recovery.allowed || reading || !referencesReady} onClick={reviewRows}><Text value="Review sales rows" /></button>
+      {!currentReview && <DialogSubmit type="button" className="button" disabled={recovery.locked || !recovery.allowed || reading || !referencesReady} onClick={reviewRows}><Text value="Review sales rows" /></DialogSubmit>}
+      {currentReview && <button type="button" className="secondary-button" disabled={recovery.locked || !recovery.allowed || reading || !referencesReady} onClick={reviewRows}><Text value="Review sales rows" /></button>}
     </>}
     {currentReview && (currentReview.issues.length ? <div className="sales-import-issues form-error" role="alert"><h3><Text value="Resolve data quality issues before importing" /></h3><p>{currentReview.issues.length} {" "}<Text value="issues found. Correct the CSV or mapping, then review again." /></p><ul>{currentReview.issues.slice(0, 100).map((issue, index) => <li key={index}>{tr(issue.replace(/^(Row \d+ · [^:]+: )(.*)$/, (_match, prefix: string, message: string) => prefix.replace("Row", tr("Row")) + tr(message)))}</li>)}</ul>{currentReview.issues.length > 100 && <p><Text value="Showing the first 100 issues." /></p>}</div> : <div className="sales-import-review">
       <h3><Text value="Confirm" />{" "}{currentReview.rows.length} {" "}<Text value="reviewed rows" /></h3>
@@ -163,12 +175,12 @@ function ImportWorkspace({ organizationId, subject, historyLink }: { organizatio
         <button className="secondary-button" disabled={recovery.working || reviewOffset === 0} onClick={() => setReviewOffset(Math.max(0, reviewOffset - 20))}><Text value="Previous review rows" /></button>
         <button className="secondary-button" disabled={recovery.working || reviewOffset + 20 >= currentReview.rows.length} onClick={() => setReviewOffset(reviewOffset + 20)}><Text value="Next review rows" /></button>
       </nav>}
-      <button className="button" disabled={recovery.locked || !recovery.allowed} onClick={() => recovery.submit({ source, rows: currentReview.rows }, currentReview.subject)}>{recovery.working ? tr("Importing…") : tr("Import reviewed rows")}</button>
+      <DialogSubmit type="button" className="button" disabled={recovery.locked || !recovery.allowed} onClick={() => recovery.submit({ source, rows: currentReview.rows }, currentReview.subject)}>{recovery.working ? tr("Importing…") : tr("Import reviewed rows")}</DialogSubmit>
     </div>)}
     {recovery.locked && <div className="sales-import-recovery">
       <p><Text value="The original import is retained until its outcome is confirmed. Retry it before starting another import." /></p>
       {recovery.attempt && <p>{recovery.attempt.body.source}: {recovery.attempt.body.rows.length} <Text value="reviewed rows" /></p>}
-      <button className="secondary-button" disabled={recovery.working || !recovery.allowed || recovery.checking} onClick={recovery.retry}><Text value="Retry original import" /></button>
+      <DialogSubmit type="button" className="button" disabled={recovery.working || !recovery.allowed || recovery.checking} onClick={recovery.retry}><Text value="Retry original import" /></DialogSubmit>
     </div>}
     {(!recovery.allowed || recovery.denied) && <div><p><Text value="Current import permission is required." /></p><button className="secondary-button" disabled={recovery.working || recovery.checking} onClick={() => void recovery.refreshAccess()}><Text value="Refresh import permissions" /></button></div>}
     {recovery.error && <p className="form-error" role="alert"><ErrorText error={recovery.error} /></p>}

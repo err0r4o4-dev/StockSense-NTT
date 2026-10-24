@@ -1,3 +1,5 @@
+import { ActionDialog, DialogForm, DialogSubmit } from "../../ui/action-dialog";
+import { useRetainedRequest } from "../../lib/use-retained-request";
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
 import { useState } from "react";
@@ -6,7 +8,6 @@ import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Field, fieldClass, useOrganization } from "../../app";
-import { apiRequest } from "../../lib/api";
 import { WorkflowSubmit } from "../workflow-submit";
 import { WorkflowCancel } from "../workflow-cancel";
 import { PurchaseRelease } from "../purchase-release";
@@ -29,17 +30,18 @@ function DraftEditor({ order, onSaved }: { order: PurchaseOrder; onSaved: () => 
   const { t: tr } = useI18n();
   const { organizationId } = useOrganization();
   const refresh = useRefreshApprovals();
+  const retained = useRetainedRequest([organizationId, "purchase-revision", order.id, order.version]);
   const form = useForm<z.input<typeof draftSchema>, unknown, z.output<typeof draftSchema>>({ resolver: zodResolver(draftSchema), defaultValues: {
     supplier_id: order.supplier_id, location_id: order.location_id, expected_date: order.expected_date.slice(0, 10),
     items: order.items.map((item) => ({ product_id: item.product_id, quantity_milli: String(item.quantity_milli) })),
   } });
   const lines = useFieldArray({ control: form.control, name: "items" });
   const mutation = useMutation({
-    mutationFn: (values: z.infer<typeof draftSchema>) => apiRequest(`/purchase-orders/${order.id}`, { method: "PATCH", organizationId, body: { ...values, version: order.version } }),
+    mutationFn: (values: z.infer<typeof draftSchema>) => retained.request(`/purchase-orders/${order.id}`, { method: "PATCH", organizationId, body: { ...values, version: order.version } }),
     onSuccess: async () => { onSaved(); await refresh(); },
   });
-  return <form data-navigation-dirty={form.formState.isDirty} className="form-panel" noValidate onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
-    <h3><Text value="Edit draft · Version" />{" "}{order.version}</h3>
+  return <ActionDialog title={"Edit draft"} triggerLabel={"Edit draft"} initialOpen size="large"><DialogForm state={{ dirty: form.formState.isDirty, busy: mutation.isPending || retained.pending, uncertain: retained.uncertain, onDiscard: () => form.reset() }} data-navigation-dirty={form.formState.isDirty} className="form-panel" noValidate onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
+    <fieldset disabled={mutation.isPending || retained.locked}><h3><Text value="Edit draft · Version" />{" "}{order.version}</h3>
     <p><Text value="Every save reprices against current supplier terms on the server. Previous approvals never authorize the changed draft." /></p>
     <ReferenceSelect resource="suppliers" label={tr("Revision supplier")} name="supplier_id" register={form.register} error={form.formState.errors.supplier_id?.message} current={{ id: order.supplier_id, name: order.supplier_name }} />
     <ReferenceSelect resource="locations" label={tr("Revision receiving location")} name="location_id" register={form.register} error={form.formState.errors.location_id?.message} current={{ id: order.location_id, name: order.location_name }} />
@@ -50,26 +52,27 @@ function DraftEditor({ order, onSaved }: { order: PurchaseOrder; onSaved: () => 
       <button type="button" className="secondary-button" disabled={lines.fields.length === 1 || mutation.isPending} onClick={() => lines.remove(index)}><Text value="Remove item" />{" "}{index + 1}</button>
     </fieldset>)}
     <button type="button" className="secondary-button" disabled={lines.fields.length >= 100 || mutation.isPending} onClick={() => lines.append({ product_id: "", quantity_milli: "1000" })}><Text value="Add line item" /></button>
-    <MutationError error={mutation.error} />
-    <button className="button" disabled={mutation.isPending}>{mutation.isPending ? tr("Saving…") : tr("Save draft revision")}</button>
-  </form>;
+    </fieldset><MutationError error={mutation.error} />
+    <DialogSubmit className="button" type={retained.locked ? "button" : "submit"} onClick={retained.locked ? () => mutation.mutate(form.getValues() as never) : undefined} disabled={mutation.isPending || retained.pending}>{mutation.isPending ? tr("Saving…") : retained.locked ? tr("Retry original request") : tr("Save draft revision")}</DialogSubmit>
+  </DialogForm></ActionDialog>;
 }
 
 function RecallForm({ order, onSaved }: { order: PurchaseOrder; onSaved: () => void }) {
   const { t: tr } = useI18n();
   const { organizationId } = useOrganization();
   const refresh = useRefreshApprovals();
+  const retained = useRetainedRequest([organizationId, "purchase-recall", order.id, order.version]);
   const form = useForm<{ reason: string }>({ resolver: zodResolver(z.object({ reason: z.string().trim().min(1, "Explain why this order needs revision.").max(2000) })), defaultValues: { reason: "" } });
   const mutation = useMutation({
-    mutationFn: (values: { reason: string }) => apiRequest(`/purchase-orders/${order.id}/recall`, { method: "POST", organizationId, body: { ...values, version: order.version } }),
+    mutationFn: (values: { reason: string }) => retained.request(`/purchase-orders/${order.id}/recall`, { method: "POST", organizationId, body: { ...values, version: order.version } }),
     onSuccess: async () => { onSaved(); await refresh(); },
   });
-  return <form data-navigation-dirty={form.formState.isDirty} className="form-panel" onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
-    <h3><Text value="Recall to draft" /></h3><p><Text value="Recall invalidates the current approvals and increments the document version. Released orders cannot be recalled." /></p>
+  return <ActionDialog title="Recall to draft" triggerLabel="Recall to draft" initialOpen size="small"><DialogForm state={{ dirty: form.formState.isDirty, busy: mutation.isPending || retained.pending, uncertain: retained.uncertain, onDiscard: () => form.reset() }} data-navigation-dirty={form.formState.isDirty} className="form-panel" onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
+    <fieldset disabled={mutation.isPending || retained.locked}><h3><Text value="Recall to draft" /></h3><p><Text value="Recall invalidates the current approvals and increments the document version. Released orders cannot be recalled." /></p>
     <Field label={tr("Recall reason")} error={form.formState.errors.reason?.message}><textarea className={fieldClass} rows={3} maxLength={2000} {...form.register("reason")} /></Field>
-    <MutationError error={mutation.error} />
-    <button className="button" disabled={mutation.isPending}>{mutation.isPending ? tr("Recalling…") : tr("Recall to draft")}</button>
-  </form>;
+    </fieldset><MutationError error={mutation.error} />
+    <DialogSubmit className="button" type={retained.locked ? "button" : "submit"} onClick={retained.locked ? () => mutation.mutate(form.getValues() as never) : undefined} disabled={mutation.isPending || retained.pending}>{mutation.isPending ? tr("Recalling…") : retained.locked ? tr("Retry original request") : tr("Recall to draft")}</DialogSubmit>
+  </DialogForm></ActionDialog>;
 }
 
 function RevisionWorkspace({ actions }: { actions: boolean }) {

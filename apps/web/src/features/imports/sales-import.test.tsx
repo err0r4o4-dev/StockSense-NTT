@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { OrganizationContext, useOrganization } from "../../app";
@@ -37,6 +37,8 @@ function mount(role = "inventory_operator", failure?: number, pending?: Promise<
   });
   vi.stubGlobal("fetch", fetch);
   render(<QueryClientProvider client={client}><OrganizationContext><SwitchTenant target={nextOrganization} /><SalesImport /></OrganizationContext></QueryClientProvider>);
+  const launcher = screen.queryByRole("button", { name: "Import sales data" });
+  if (launcher) fireEvent.click(launcher);
   return { client, fetch, setHistory: (items: unknown[]) => { history = items; } };
 }
 
@@ -162,6 +164,8 @@ it("discards the old catalog and review when tenant changes during reference loa
   await upload("source_id,sku,date,quantity_milli\n00001,SKU,2026-01-01,0");
   expect(screen.getByRole("button", { name: "Review sales rows" })).toBeDisabled();
   await userEvent.click(screen.getByRole("button", { name: "Switch tenant" }));
+  const reopen = screen.queryByRole("button", { name: "Import sales data" });
+  if (reopen) await userEvent.click(reopen);
   await act(async () => { complete(new Response(JSON.stringify({ items: [{ id: product, sku: "SKU", organization_id: organization }] }))); });
   expect(screen.getByLabelText("Product reference type")).toHaveValue("uuid");
   expect(screen.queryByText(/saved product references loaded/)).not.toBeInTheDocument();
@@ -194,6 +198,8 @@ it("does not publish a late first-tenant lookup into a second valid tenant looku
   mount("inventory_operator", undefined, undefined, (tenant) => tenant === organization ? first : second, secondTenant);
   await userEvent.selectOptions(screen.getByLabelText("Product reference type"), "sku");
   await userEvent.click(screen.getByRole("button", { name: "Switch tenant" }));
+  const reopen = screen.queryByRole("button", { name: "Import sales data" });
+  if (reopen) await userEvent.click(reopen);
   await userEvent.selectOptions(screen.getByLabelText("Product reference type"), "sku");
   await act(async () => { completeFirst(new Response(JSON.stringify({ items: [{ id: product, sku: "SKU", organization_id: organization }] }))); });
   expect(screen.getByRole("status")).toHaveTextContent("Loading saved product references");
@@ -245,6 +251,8 @@ it("clears private file content and pending file reads when the tenant changes",
   const reading = new Promise<string>((resolve) => { finish = resolve; });
   await upload(csv, "private.csv", reading);
   await userEvent.click(screen.getByRole("button", { name: "Switch tenant" }));
+  const reopen = screen.queryByRole("button", { name: "Import sales data" });
+  if (reopen) await userEvent.click(reopen);
   await act(async () => finish(csv));
   expect(screen.queryByText("private.csv")).not.toBeInTheDocument();
   expect(screen.queryByLabelText("Source row ID column")).not.toBeInTheDocument();

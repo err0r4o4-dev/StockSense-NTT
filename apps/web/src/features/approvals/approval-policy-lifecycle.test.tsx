@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { OrganizationContext, useOrganization } from "../../app";
 import { Approvals } from "./approvals";
+
+function active() { const dialogs = screen.queryAllByRole("dialog"); return dialogs.length ? within(dialogs[dialogs.length - 1]) : screen; }
 
 const organizationId = "00000000-0000-4000-8000-000000000001";
 const policyId = "00000000-0000-4000-8000-000000000002";
@@ -65,7 +67,7 @@ it("retains exact policy edit text and reviewed version across a conflict", asyn
   await openPolicies();
   await userEvent.click(screen.getByRole("button", { name: "Edit Regional review" }));
   const form = screen.getByRole("heading", { name: "Edit Regional review" }).closest("form")!;
-  fireEvent.change(screen.getAllByLabelText("Minimum amount (minor units)")[0], { target: { value: "8999999999999999.5" } });
+  fireEvent.change(active().getAllByLabelText("Minimum amount (minor units)")[0], { target: { value: "8999999999999999.5" } });
   await userEvent.click(screen.getByRole("button", { name: "Save policy changes" }));
   expect(await screen.findByText("Enter a whole number from 0 to 9000000000000000.")).toBeVisible();
   expect(fetcher.mock.calls.filter(([, options]) => options?.method === "PATCH")).toHaveLength(0);
@@ -84,11 +86,11 @@ it("edits a reviewed policy with its version, ordered steps and saved branch", a
   mount();
   await openPolicies();
   await userEvent.click(screen.getByRole("button", { name: "Edit Regional review" }));
-  expect(screen.getByLabelText("Policy name")).toHaveValue("Regional review");
-  expect(screen.getByLabelText("Branch (optional)")).toHaveValue(branchId);
-  expect(screen.getByLabelText("Expires after (hours)")).toHaveValue("72");
-  await userEvent.clear(screen.getByLabelText("Policy name"));
-  await userEvent.type(screen.getByLabelText("Policy name"), "Warehouse review");
+  expect(active().getByLabelText("Policy name")).toHaveValue("Regional review");
+  expect(active().getByLabelText("Branch (optional)")).toHaveValue(branchId);
+  expect(active().getByLabelText("Expires after (hours)")).toHaveValue("72");
+  await userEvent.clear(active().getByLabelText("Policy name"));
+  await userEvent.type(active().getByLabelText("Policy name"), "Warehouse review");
   await userEvent.click(screen.getByRole("button", { name: "Save policy changes" }));
   expect(await screen.findByText("Approval policy updated. Existing requests keep their approval snapshot.")).toBeVisible();
   const write = fetcher.mock.calls.find(([, request]) => request?.method === "PATCH")!;
@@ -106,12 +108,14 @@ it("retains a conflicted draft and never retries with an unseen version", async 
   mount();
   await openPolicies();
   await userEvent.click(screen.getByRole("button", { name: "Edit Regional review" }));
-  await userEvent.clear(screen.getByLabelText("Minimum amount (minor units)"));
-  await userEvent.type(screen.getByLabelText("Minimum amount (minor units)"), "1800");
+  await userEvent.clear(active().getByLabelText("Minimum amount (minor units)"));
+  await userEvent.type(active().getByLabelText("Minimum amount (minor units)"), "1800");
   await userEvent.click(screen.getByRole("button", { name: "Save policy changes" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("This record has changed. Refresh its saved state before trying again.");
-  expect(screen.getByLabelText("Minimum amount (minor units)")).toHaveValue("1800");
+  expect(active().getByLabelText("Minimum amount (minor units)")).toHaveValue("1800");
   expect(fetcher.mock.calls.filter(([, request]) => request?.method === "PATCH")).toHaveLength(1);
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
   await userEvent.click(screen.getByRole("button", { name: "Refresh policies" }));
   await waitFor(() => expect(screen.queryByRole("button", { name: "Save policy changes" })).not.toBeInTheDocument());
 });

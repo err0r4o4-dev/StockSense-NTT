@@ -1,0 +1,32 @@
+.action-dialog { background: var(--ss-surface, #fff); border: 0; border-radius: 14px; color: var(--ss-ink, #102c38); inset: 0; margin: auto; max-height: calc(100dvh - 48px); max-width: calc(100vw - 32px); overflow: visible; padding: 0; width: 640px; box-shadow: 0 18px 64px rgb(16 44 56 / .24); }
+.action-dialog:not([open]) { display: none; }
+.action-dialog::backdrop { background: rgb(16 44 56 / .48); }
+.action-dialog-large { width: 1080px; }
+.action-dialog-small { width: 460px; }
+.action-dialog-layout { display: flex; flex-direction: column; max-height: calc(100dvh - 48px); min-width: 0; }
+.action-dialog-heading { align-items: center; border-bottom: 1px solid var(--ss-line); display: flex; flex: 0 0 auto; gap: 16px; justify-content: space-between; padding: 20px 24px; }
+.action-dialog-heading h2 { font-size: 20px; line-height: 1.4; margin: 0; overflow-wrap: anywhere; }
+.action-dialog-heading .icon-button { background: transparent; color: var(--ss-muted); flex: 0 0 auto; height: 44px; width: 44px; }
+.action-dialog-body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 24px; scrollbar-gutter: stable; }
+.action-dialog-body[hidden], .action-dialog-footer[hidden] { display: none; }
+.action-dialog-body > .panel, .action-dialog-body > form, .action-dialog-body > section > .panel { background: transparent; border: 0; box-shadow: none; margin: 0; padding: 0; }
+.action-dialog-body .form-panel { min-width: 0; }
+.action-dialog-body .two-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.action-dialog-body input, .action-dialog-body select, .action-dialog-body textarea { max-width: 100%; }
+.action-dialog-body .table-wrap { max-width: 100%; }
+.action-dialog-footer { align-items: center; background: var(--ss-surface, #fff); border-top: 1px solid var(--ss-line); border-radius: 0 0 14px 14px; display: flex; flex: 0 0 auto; gap: 12px; justify-content: space-between; padding: 16px 24px; }
+.action-dialog-primary, .action-dialog-confirm-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-end; }
+.action-dialog-footer button { min-height: 44px; }
+.action-dialog-discard { padding: 24px; }
+.action-dialog-discard h3 { margin-top: 0; }
+.action-dialog-notice { margin: 12px 0; }
+@media (max-width: 560px) {
+  .action-dialog { max-height: calc(100dvh - 24px); max-width: calc(100vw - 16px); }
+  .action-dialog-layout { max-height: calc(100dvh - 24px); }
+  .action-dialog-heading, .action-dialog-body, .action-dialog-discard { padding: 16px; }
+  .action-dialog-footer { align-items: stretch; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); }
+  .action-dialog-primary { flex: 1; }
+  .action-dialog-primary > button { flex: 1; }
+  .action-dialog-body .two-col, .action-dialog-body .catalog-create-fields { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: no-preference) { .action-dialog[open] { animation: action-dialog-appear .16s ease-out; } @keyframes action-dialog-appear { from { opacity: .5; } to { opacity: 1; } } }

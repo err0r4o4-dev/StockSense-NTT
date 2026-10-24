@@ -18,7 +18,11 @@ function mount(write?: () => Response) {
   render(<QueryClientProvider client={client}><MemoryRouter><OrganizationContext><Catalog /></OrganizationContext></MemoryRouter></QueryClientProvider>);
   return fetcher;
 }
-const scope = (title: string) => within(screen.getByRole("heading", { name: title }).closest("form")!);
+const scope = (title: string) => {
+  const action = title === "Create product" ? "Add product" : "Add supplier";
+  if (!screen.queryByRole("dialog", { name: action })) fireEvent.click(screen.getByRole("button", { name: action }));
+  return within(screen.getByRole("dialog", { name: action }));
+};
 const writes = (fetcher: ReturnType<typeof mount>) => fetcher.mock.calls.filter(([, options]) => options?.method === "POST");
 
 it.each(["999999999999.99999", "1000000000001", "9007199254740993", "1e3", "", "-1", "000000000000000000000000000000001"])("rejects raw safety stock %s before product creation", async (quantity) => {
@@ -66,6 +70,7 @@ it("keeps a reset catalog blank distinct from explicit zero", async () => {
   fireEvent.change(form.getByLabelText("Lead time (days)"), { target: { value: "0" } });
   fireEvent.submit(form.getByLabelText("Supplier name").closest("form")!);
   await waitFor(() => expect(form.getByLabelText("Lead time (days)")).toHaveValue(""));
+  scope("Create supplier");
   fireEvent.change(form.getByLabelText("Supplier name"), { target: { value: "Another supplier" } });
   fireEvent.submit(form.getByLabelText("Supplier name").closest("form")!);
   await form.findByRole("alert");

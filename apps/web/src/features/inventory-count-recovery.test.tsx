@@ -37,6 +37,7 @@ function mount(write: (options?: RequestInit) => Promise<Response>, includeCount
 }
 const panel = () => within(screen.getByRole("region", { name: "Stock count reconciliation" }));
 async function fill() {
+  fireEvent.click(await panel().findByRole("button", { name: "Save count draft" }));
   await panel().findByRole("option", { name: "Saved backroom" });
   await panel().findByRole("option", { name: "Saved apples" });
   fireEvent.change(panel().getByLabelText("Count location"), { target: { value: location } });
@@ -69,6 +70,7 @@ it.each(["apply", "cancel"] as const)("freezes the %s target and forbids replace
   let calls = 0;
   const { fetcher } = mount(async () => ++calls === 1 ? Promise.reject(new Error("Transport lost")) : new Response(JSON.stringify({ ...saved, status: operation === "apply" ? "applied" : "cancelled", applied_at: operation === "apply" ? "2026-10-20T16:00:00Z" : null })), true);
   fireEvent.click(await panel().findByRole("button", { name: operation === "apply" ? "Apply snapshot" : "Cancel draft" }));
+  fireEvent.click(within(screen.getByRole("dialog", { name: operation === "apply" ? "Apply snapshot" : "Cancel draft" })).getByRole("button", { name: operation === "apply" ? "Apply snapshot" : "Cancel draft" }));
   await panel().findByRole("button", { name: "Retry same count operation" });
   expect(panel().queryByRole("button", { name: "Apply snapshot" })).not.toBeInTheDocument();
   expect(panel().queryByRole("button", { name: "Cancel draft" })).not.toBeInTheDocument();
@@ -230,6 +232,7 @@ it.each([401, 403])("requires access refresh after a late remounted %s", async (
 it("rejects a successful action response for a different count", async () => {
   mount(async () => new Response(JSON.stringify({ ...saved, id: location, status: "cancelled", items: [{ ...saved.items[0], stock_count_id: location }] })), true);
   fireEvent.click(await panel().findByRole("button", { name: "Cancel draft" }));
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Cancel draft" })).getByRole("button", { name: "Cancel draft" }));
   await panel().findByRole("button", { name: "Retry same count operation" });
   expect(panel().queryByText("Count operation accepted by the server. Saved history and inventory are refreshing.")).not.toBeInTheDocument();
 });

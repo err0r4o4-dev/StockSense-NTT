@@ -38,6 +38,7 @@ async function mount(write: () => Promise<Response>, productRead?: () => Promise
     await screen.findByRole("option", { name: "Farm" });
     fireEvent.change(screen.getByLabelText("Catalog supplier"), { target: { value: supplier } });
     await screen.findByRole("cell", { name: "APPLE" });
+    if (!screen.queryByRole("dialog", { name: "Save product terms" })?.hasAttribute("open")) fireEvent.click(screen.getByRole("button", { name: "Add supplier terms" }));
     await screen.findByRole("option", { name: "Apple (APPLE)" });
   };
   await select();

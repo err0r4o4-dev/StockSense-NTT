@@ -31,9 +31,10 @@ function mount(role: string | null, write: (options?: RequestInit) => Promise<Re
   });
   vi.stubGlobal("fetch", fetcher);
   render(<QueryClientProvider client={client}><OrganizationContext><SwitchTenant /><Inventory /></OrganizationContext></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Record inventory adjustment" }));
   return { client, fetcher };
 }
-const form = () => within(screen.getByRole("region", { name: "Inventory adjustment" }));
+const form = () => within(Array.from(document.querySelectorAll("dialog")).find((dialog) => dialog.querySelector("h2")?.textContent === "Record inventory adjustment")!);
 async function fill(quantity = "1250") {
   await form().findByRole("option", { name: "Saved backroom" });
   await form().findByRole("option", { name: "Saved rice" });
@@ -45,9 +46,9 @@ async function fill(quantity = "1250") {
 
 it.each(["viewer", "purchasing_manager", "unknown", null])("does not offer stock mutation controls to %s", async (role) => {
   mount(role);
-  await screen.findByRole("heading", { name: "Record inventory adjustment" });
-  expect(screen.queryByRole("button", { name: "Record inventory adjustment" })).not.toBeInTheDocument();
-  expect(screen.queryByLabelText("Signed quantity (thousandths)")).not.toBeInTheDocument();
+  await screen.findByText(/Current stock permission is required/);
+  expect(form().queryByRole("button", { name: "Record inventory adjustment" })).not.toBeInTheDocument();
+  expect(form().queryByLabelText("Signed quantity (thousandths)")).not.toBeInTheDocument();
 });
 
 it.each(["organization_admin", "branch_manager", "inventory_operator"])("submits exact signed stock for %s and invalidates only its tenant", async (role) => {
@@ -55,7 +56,7 @@ it.each(["organization_admin", "branch_manager", "inventory_operator"])("submits
   const invalidations = vi.spyOn(client, "invalidateQueries");
   await fill("-1250");
   await userEvent.click(form().getByRole("button", { name: "Record inventory adjustment" }));
-  expect(await form().findByRole("status")).toHaveTextContent("Adjustment accepted by the server");
+  await waitFor(() => expect(document.querySelector(".action-dialog-notice")).toHaveTextContent("Adjustment accepted by the server"));
   const call = fetcher.mock.calls.find(([, options]) => options?.method === "POST");
   expect(call?.[0]).toBe("/api/v1/inventory/adjustments");
   expect(JSON.parse(String(call?.[1]?.body))).toEqual({ location_id: location, product_id: product, quantity_milli: -1250, reason: "Saved count correction" });
@@ -106,7 +107,7 @@ it("retries ambiguous outcomes with the same frozen request and idempotency key"
   const calls = fetcher.mock.calls.filter(([, options]) => options?.method === "POST");
   expect(calls[0][1]?.body).toBe(calls[1][1]?.body);
   expect(new Headers(calls[0][1]?.headers).get("Idempotency-Key")).toBe(new Headers(calls[1][1]?.headers).get("Idempotency-Key"));
-  expect(await form().findByRole("status")).toHaveTextContent("Adjustment accepted by the server");
+  await waitFor(() => expect(document.querySelector(".action-dialog-notice")).toHaveTextContent("Adjustment accepted by the server"));
 });
 
 it("fails closed on duplicate or malformed permission snapshots", async () => {
@@ -121,7 +122,7 @@ it("fails closed on duplicate or malformed permission snapshots", async () => {
 it("rechecks current cached membership at submit instead of trusting a stale rendered form", async () => {
   const { client, fetcher } = mount("inventory_operator");
   await fill();
-  const element = form().getByRole("button", { name: "Record inventory adjustment" }).closest("form")!;
+  const element = document.querySelector("dialog[open] form")!;
   await act(async () => {
     client.setQueryData(["organizations"], { items: [{ id: organization, role: "viewer" }] });
     fireEvent.submit(element);
@@ -168,10 +169,11 @@ it("retains an unconfirmed logical request only for its origin tenant across nav
   expect(form().queryByRole("button", { name: "Retry same adjustment" })).not.toBeInTheDocument();
   expect(form().getByLabelText("Reason")).toHaveValue("");
   await userEvent.click(screen.getByRole("button", { name: "Switch adjustment tenant" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Record inventory adjustment" }));
   expect(await form().findByRole("button", { name: "Retry same adjustment" })).toBeVisible();
   expect(form().getByLabelText("Reason")).toHaveValue("Saved count correction");
   await userEvent.click(form().getByRole("button", { name: "Retry same adjustment" }));
-  expect(await form().findByRole("status")).toHaveTextContent("Adjustment accepted by the server");
+  await waitFor(() => expect(document.querySelector(".action-dialog-notice")).toHaveTextContent("Adjustment accepted by the server"));
   expect(form().getByLabelText("Reason")).toHaveValue("");
   expect(form().getByLabelText("Signed quantity (thousandths)")).toHaveValue("");
   const calls = fetcher.mock.calls.filter(([, options]) => options?.method === "POST");
@@ -203,6 +205,7 @@ it("blocks an overlapping adjustment after pending tenant remount", async () => 
   await userEvent.click(form().getByRole("button", { name: "Record inventory adjustment" }));
   fireEvent.click(screen.getByRole("button", { name: "Switch adjustment tenant" }));
   fireEvent.click(screen.getByRole("button", { name: "Switch adjustment tenant" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Record inventory adjustment" }));
   expect(form().queryByRole("button", { name: "Retry same adjustment" })).not.toBeInTheDocument();
   expect(form().getByRole("button", { name: "Record inventory adjustment" })).toBeDisabled();
   await act(async () => { release(new Response("{}", { status: 503 })); });
@@ -243,8 +246,9 @@ it("retains a late accepted adjustment for explicit same-key reconciliation", as
   await act(async () => { release(accepted()); });
   expect(client.getQueryData(["inventory-adjustment-attempt", organization])).toEqual(expect.objectContaining({ uncertain: true }));
   fireEvent.click(screen.getByRole("button", { name: "Switch adjustment tenant" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Record inventory adjustment" }));
   fireEvent.click(await form().findByRole("button", { name: "Retry same adjustment" }));
-  await form().findByText(/Adjustment accepted by the server/);
+  await waitFor(() => expect(document.querySelector(".action-dialog-notice")).toHaveTextContent("Adjustment accepted by the server"));
   const requests = fetcher.mock.calls.filter(([, options]) => options?.method === "POST");
   expect(requests).toHaveLength(2);
   expect(new Headers(requests[0][1]?.headers).get("Idempotency-Key")).toBe(new Headers(requests[1][1]?.headers).get("Idempotency-Key"));
@@ -270,7 +274,7 @@ it("requires access refresh and preserves the same adjustment key", async () => 
   await form().findByText(/The server denied this adjustment/);
   fireEvent.click(form().getByRole("button", { name: "Refresh adjustment access" }));
   fireEvent.click(await form().findByRole("button", { name: "Retry same adjustment" }));
-  await form().findByText(/Adjustment accepted by the server/);
+  await waitFor(() => expect(document.querySelector(".action-dialog-notice")).toHaveTextContent("Adjustment accepted by the server"));
   const requests = fetcher.mock.calls.filter(([, options]) => options?.method === "POST");
   expect(requests).toHaveLength(2);
   expect(requests[0][1]?.body).toBe(requests[1][1]?.body);
@@ -285,6 +289,7 @@ it("retains a recovered adjustment after a later validation rejection", async ()
   await form().findByRole("button", { name: "Retry same adjustment" });
   fireEvent.click(screen.getByRole("button", { name: "Switch adjustment tenant" }));
   fireEvent.click(screen.getByRole("button", { name: "Switch adjustment tenant" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Record inventory adjustment" }));
   fireEvent.click(await form().findByRole("button", { name: "Retry same adjustment" }));
   await waitFor(() => expect(calls).toBe(2));
   await form().findByRole("button", { name: "Retry same adjustment" });
@@ -302,7 +307,7 @@ it.each(["1000000000000", "-1000000000000"])("preserves the exact accepted quant
   const { fetcher } = mount("inventory_operator");
   await fill(quantity);
   await userEvent.click(form().getByRole("button", { name: "Record inventory adjustment" }));
-  expect(await form().findByRole("status")).toHaveTextContent("Adjustment accepted by the server");
+  await waitFor(() => expect(document.querySelector(".action-dialog-notice")).toHaveTextContent("Adjustment accepted by the server"));
   expect(JSON.parse(String(fetcher.mock.calls.find(([, options]) => options?.method === "POST")?.[1]?.body)).quantity_milli).toBe(Number(quantity));
 });
 
@@ -320,3 +325,5 @@ it.each([
   expect(await form().findByRole("alert")).toHaveTextContent("outcome is unconfirmed");
   expect(form().getByLabelText("Reason")).toBeDisabled();
 });
+
+

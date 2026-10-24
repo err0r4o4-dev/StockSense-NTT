@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { OrganizationContext, useOrganization } from "../../app";
 import { Approvals } from "./approvals";
+
+function active() { const dialogs = screen.queryAllByRole("dialog"); return dialogs.length ? within(dialogs[dialogs.length - 1]) : screen; }
 
 const organizationId = "00000000-0000-4000-8000-000000000001";
 const categoryId = "00000000-0000-4000-8000-000000000010";
@@ -94,16 +96,17 @@ it("displays category and risk conditions in policy card and creates policy with
   expect(screen.getByText(/Organization-wide · Category 00000000-0000-4000-8000-000000000010 · Critical \(projected stockout\)/)).toBeInTheDocument();
 
   // Create a new conditioned policy
-  await userEvent.type(screen.getByLabelText("Policy name"), "Bakery Warning Policy");
-  await userEvent.clear(screen.getByLabelText("Minimum amount (minor units)"));
-  await userEvent.type(screen.getByLabelText("Minimum amount (minor units)"), "2500");
+  await userEvent.click(screen.getByRole("button", { name: "Create approval policy" }));
+  await userEvent.type(active().getByLabelText("Policy name"), "Bakery Warning Policy");
+  await userEvent.clear(active().getByLabelText("Minimum amount (minor units)"));
+  await userEvent.type(active().getByLabelText("Minimum amount (minor units)"), "2500");
 
   // Select category
-  const categorySelect = screen.getByLabelText("Product category (optional)");
+  const categorySelect = active().getByLabelText("Product category (optional)");
   await userEvent.selectOptions(categorySelect, categoryId);
 
   // Select risk condition
-  const riskSelect = screen.getByLabelText("Risk condition (optional)");
+  const riskSelect = active().getByLabelText("Risk condition (optional)");
   await userEvent.selectOptions(riskSelect, "warning");
 
   await userEvent.click(screen.getByRole("button", { name: "Create approval policy" }));
@@ -129,11 +132,11 @@ it("prepopulates existing category and risk conditions when editing and saves up
   await screen.findByRole("heading", { name: "Edit Critical Produce Review" });
 
   // Form prepopulates existing condition values
-  expect(screen.getByLabelText("Risk condition (optional)")).toHaveValue("critical");
-  expect(screen.getByLabelText("Product category (optional)")).toHaveValue(categoryId);
+  expect(active().getByLabelText("Risk condition (optional)")).toHaveValue("critical");
+  expect(active().getByLabelText("Product category (optional)")).toHaveValue(categoryId);
 
   // Modify risk condition from critical to healthy
-  await userEvent.selectOptions(screen.getByLabelText("Risk condition (optional)"), "healthy");
+  await userEvent.selectOptions(active().getByLabelText("Risk condition (optional)"), "healthy");
   await userEvent.click(screen.getByRole("button", { name: "Save policy changes" }));
 
   expect(await screen.findByText("Approval policy updated. Existing requests keep their approval snapshot.")).toBeVisible();

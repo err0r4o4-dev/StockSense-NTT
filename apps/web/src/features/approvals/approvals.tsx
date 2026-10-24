@@ -1,3 +1,5 @@
+import { ActionDialog, DialogForm, DialogSubmit } from "../../ui/action-dialog";
+import { useRetainedRequest } from "../../lib/use-retained-request";
 import { Select } from "../../ui/select";
 import { useI18n } from "../../i18n/provider";
 import { formatDate, formatNumber, formatMoney, formatQuantity } from "../../i18n/core";
@@ -10,7 +12,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Field, Page, fieldClass, useOrganization } from "../../app";
-import { apiRequest, list } from "../../lib/api";
+import { list } from "../../lib/api";
 import { ApprovalHistory } from "./approval-history";
 import { ApprovalPolicies } from "./approval-policies";
 import { CollectionState, MutationError, OrderFacts, Pagination, dateTime, useCollection, useRefreshApprovals, type PurchaseOrder, type TransferOrder } from "./shared";
@@ -26,19 +28,20 @@ function DecisionForm({ order, onSuccess }: { order: PurchaseOrder; onSuccess: (
   const { t: tr } = useI18n();
   const { organizationId } = useOrganization();
   const refresh = useRefreshApprovals();
+  const retained = useRetainedRequest([organizationId, "purchase-decision", order.id, order.version, order.approval_step_index]);
   const form = useForm<z.infer<typeof decisionSchema>>({ resolver: zodResolver(decisionSchema), defaultValues: { action: "approve", reason: "" } });
   const mutation = useMutation({
-    mutationFn: (values: z.infer<typeof decisionSchema>) => apiRequest(`/purchase-orders/${order.id}/${values.action}`, { method: "POST", organizationId, body: { reason: values.reason, version: order.version, step_index: order.approval_step_index } }),
+    mutationFn: (values: z.infer<typeof decisionSchema>) => retained.request(`/purchase-orders/${order.id}/${values.action}`, { method: "POST", organizationId, body: { reason: values.reason, version: order.version, step_index: order.approval_step_index } }),
     onSuccess: async () => { onSuccess(); await refresh(); },
   });
-  return <form className="form-panel" onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
-    <Field label={tr("Decision")}><Select className={fieldClass} {...form.register("action")}><option value="approve"><Text value="Approve current step" /></option><option value="reject"><Text value="Reject order" /></option><option value="request-changes"><Text value="Request changes" /></option></Select></Field>
+  return <DialogForm state={{ dirty: form.formState.isDirty, busy: mutation.isPending || retained.pending, uncertain: retained.uncertain, onDiscard: () => form.reset() }} className="form-panel" data-navigation-dirty={form.formState.isDirty} onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
+    <fieldset disabled={mutation.isPending || retained.locked}><Field label={tr("Decision")}><Select className={fieldClass} {...form.register("action")}><option value="approve"><Text value="Approve current step" /></option><option value="reject"><Text value="Reject order" /></option><option value="request-changes"><Text value="Request changes" /></option></Select></Field>
     <Field label={tr("Decision reason")} error={form.formState.errors.reason?.message}><textarea className={fieldClass} rows={3} maxLength={2000} {...form.register("reason")} /></Field>
     <p className="field-help"><Text value="Add a reason when requesting changes." /></p>
     <InfoDetails summary="About approval decisions"><p><Text value="The role, branch, document version and approval step are checked when saving." /></p></InfoDetails>
-    <MutationError error={mutation.error} />
-    <button className={form.watch("action") === "reject" ? "button button-danger" : "button"} disabled={mutation.isPending}>{mutation.isPending ? tr("Recording…") : tr("Record decision")}</button>
-  </form>;
+    </fieldset><MutationError error={mutation.error} />
+    <DialogSubmit className={form.watch("action") === "reject" ? "button button-danger" : "button"} type={retained.locked ? "button" : "submit"} onClick={retained.locked ? () => mutation.mutate(form.getValues()) : undefined} disabled={mutation.isPending || retained.pending}>{mutation.isPending ? tr("Recording…") : retained.locked ? tr("Retry original request") : tr("Record decision")}</DialogSubmit>
+  </DialogForm>;
 }
 
 function PurchaseOrderApprovalInbox({ canDecide }: { canDecide: boolean }) {
@@ -46,6 +49,7 @@ function PurchaseOrderApprovalInbox({ canDecide }: { canDecide: boolean }) {
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<PurchaseOrder | null>(null);
   const [saved, setSaved] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const orders = useCollection<PurchaseOrder>("purchase-orders", offset, "status=pending_approval");
   return <>
     <section className="panel">
@@ -53,18 +57,18 @@ function PurchaseOrderApprovalInbox({ canDecide }: { canDecide: boolean }) {
       {saved && <p className="success" role="status"><Text value="Decision recorded. Supplier release remains a separate action." /></p>}
       <CollectionState query={orders} empty={tr("No pending purchase orders.")}>{(items) => <ul className="approval-order-list">{items.map((order) => <li key={order.id}>
         <div><h3>{order.supplier_name}</h3><p>{order.location_name} {" "}<Text value="· Version" />{" "}{order.version} {" "}<Text value="· Step" />{" "}{order.approval_step_index + 1} {" "}<Text value="of" />{" "}{order.approval_steps?.length ?? 0}</p><p>{formatMoney(order.total_minor, order.currency, locale)}</p></div>
-        <button className="secondary-button" aria-label={tr("Review {p0}", { p0: order.supplier_name })} aria-pressed={selected?.id === order.id} onClick={() => { setSelected(order); setSaved(false); }}><Text value="Review order" /></button>
+        <button className="secondary-button" aria-label={tr("Review {p0}", { p0: order.supplier_name })} aria-pressed={selected?.id === order.id} onClick={() => { setSelected(order); setReviewing(true); setSaved(false); }}><Text value="Review order" /></button>
       </li>)}</ul>}</CollectionState>
       {orders.isSuccess && <Pagination label={tr("Pending order pages")} offset={offset} next={orders.data.next_offset} busy={orders.isFetching} onChange={(value) => { setSelected(null); setOffset(value); }} />}
     </section>
-    {selected && <section className="panel approval-review" aria-label={tr("Order review")}>
+    {selected && <ActionDialog title="Review order" size="large" open={reviewing} onOpenChange={setReviewing}><section className="panel approval-review" aria-label={tr("Order review")}>
       <h2><Text value="Review" />{" "}{selected.supplier_name}</h2><p className="resource-id"><Text value="Order" />{" "}{selected.id}</p><OrderFacts order={selected} />
       <h3><Text value="Ordered items" /></h3><ul>{selected.items.map((item) => <li className="resource-id" key={item.product_id}>{item.product_id} · {formatQuantity(item.quantity_milli, locale)} {" "}<Text value="product units ·" />{" "}{formatMoney(item.unit_cost_minor, selected.currency, locale)} {" "}<Text value="per unit" /></li>)}</ul>
       <p><Text value="Current role:" />{" "}<strong>{selected.approval_steps?.[selected.approval_step_index]?.approver_role ? tr(selected.approval_steps[selected.approval_step_index].approver_role) : tr("Not set")}</strong></p>
       <p><Text value="Approval expires:" />{" "}{selected.approval_expires_at ? <time dateTime={selected.approval_expires_at}>{dateTime(selected.approval_expires_at, locale)}</time> : <Text value="Not set" />}</p>
       {canDecide ? <DecisionForm key={`${selected.id}:${selected.version}:${selected.approval_step_index}`} order={selected} onSuccess={() => { setSelected(null); setSaved(true); }} /> : <p><Text value="Your organization role cannot record approval decisions." /></p>}
       <ApprovalHistory key={selected.id} orderId={selected.id} />
-    </section>}
+    </section></ActionDialog>}
   </>;
 }
 
@@ -73,19 +77,20 @@ function TransferDecisionForm({ transfer, onSuccess }: { transfer: TransferOrder
   const { t: tr } = useI18n();
   const { organizationId } = useOrganization();
   const refresh = useRefreshApprovals();
+  const retained = useRetainedRequest([organizationId, "transfer-decision", transfer.id, transfer.version, transfer.approval_step_index]);
   const form = useForm<z.infer<typeof decisionSchema>>({ resolver: zodResolver(decisionSchema), defaultValues: { action: "approve", reason: "" } });
   const mutation = useMutation({
-    mutationFn: (values: z.infer<typeof decisionSchema>) => apiRequest(`/transfers/${transfer.id}/${values.action}`, { method: "POST", organizationId, body: { reason: values.reason, version: transfer.version, step_index: transfer.approval_step_index } }),
+    mutationFn: (values: z.infer<typeof decisionSchema>) => retained.request(`/transfers/${transfer.id}/${values.action}`, { method: "POST", organizationId, body: { reason: values.reason, version: transfer.version, step_index: transfer.approval_step_index } }),
     onSuccess: async () => { onSuccess(); await refresh(); },
   });
-  return <form className="form-panel" onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
-    <Field label={tr("Decision")}><Select className={fieldClass} {...form.register("action")}><option value="approve"><Text value="Approve current step" /></option><option value="reject"><Text value="Reject transfer" /></option></Select></Field>
+  return <DialogForm state={{ dirty: form.formState.isDirty, busy: mutation.isPending || retained.pending, uncertain: retained.uncertain, onDiscard: () => form.reset() }} className="form-panel" data-navigation-dirty={form.formState.isDirty} onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
+    <fieldset disabled={mutation.isPending || retained.locked}><Field label={tr("Decision")}><Select className={fieldClass} {...form.register("action")}><option value="approve"><Text value="Approve current step" /></option><option value="reject"><Text value="Reject transfer" /></option></Select></Field>
     <Field label={tr("Decision reason")} error={form.formState.errors.reason?.message}><textarea className={fieldClass} rows={3} maxLength={2000} {...form.register("reason")} /></Field>
     <p className="field-help"><Text value="Record the decision for the current approval step." /></p>
     <InfoDetails summary="About approval decisions"><p><Text value="The role, branch, document version and approval step are checked when saving." /></p></InfoDetails>
-    <MutationError error={mutation.error} />
-    <button className={form.watch("action") === "reject" ? "button button-danger" : "button"} disabled={mutation.isPending}>{mutation.isPending ? tr("Recording…") : tr("Record decision")}</button>
-  </form>;
+    </fieldset><MutationError error={mutation.error} />
+    <DialogSubmit className={form.watch("action") === "reject" ? "button button-danger" : "button"} type={retained.locked ? "button" : "submit"} onClick={retained.locked ? () => mutation.mutate(form.getValues()) : undefined} disabled={mutation.isPending || retained.pending}>{mutation.isPending ? tr("Recording…") : retained.locked ? tr("Retry original request") : tr("Record decision")}</DialogSubmit>
+  </DialogForm>;
 }
 
 function TransferApprovalInbox({ canDecide }: { canDecide: boolean }) {
@@ -93,6 +98,7 @@ function TransferApprovalInbox({ canDecide }: { canDecide: boolean }) {
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<TransferOrder | null>(null);
   const [saved, setSaved] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const transfers = useCollection<TransferOrder>("transfers", offset, "status=pending_approval");
   return <>
     <section className="panel">
@@ -100,12 +106,12 @@ function TransferApprovalInbox({ canDecide }: { canDecide: boolean }) {
       {saved && <p className="success" role="status"><Text value="Transfer decision recorded." /></p>}
       <CollectionState query={transfers} empty={tr("No pending transfers.")}>{(items) => <ul className="approval-order-list">{items.map((transfer) => <li key={transfer.id}>
         <div><h3>{transfer.source_name ?? transfer.source_location_id} → {transfer.destination_name ?? transfer.destination_location_id}</h3><p><Text value="Version" />{" "}{transfer.version} {" "}<Text value="· Step" />{" "}{transfer.approval_step_index + 1} {" "}<Text value="of" />{" "}{transfer.approval_steps?.length ?? 1} · {transfer.items?.length ?? 0} {" "}<Text value="items" /></p>{transfer.expected_date && <p><Text value="Expected:" />{" "}{formatDate(transfer.expected_date, locale)}</p>}</div>
-        <button className="secondary-button" aria-label={tr("Review transfer {p0}", { p0: transfer.id })} aria-pressed={selected?.id === transfer.id} onClick={() => { setSelected(transfer); setSaved(false); }}><Text value="Review transfer" /></button>
+        <button className="secondary-button" aria-label={tr("Review transfer {p0}", { p0: transfer.id })} aria-pressed={selected?.id === transfer.id} onClick={() => { setSelected(transfer); setReviewing(true); setSaved(false); }}><Text value="Review transfer" /></button>
       </li>)}</ul>}</CollectionState>
       {transfers.isSuccess && <Pagination label={tr("Pending transfer pages")} offset={offset} next={transfers.data.next_offset} busy={transfers.isFetching} onChange={(value) => { setSelected(null); setOffset(value); }} />}
     </section>
-    {selected && <section className="panel approval-review" aria-label={tr("Transfer review")}>
-      <h2><Text value="Review transfer" /></h2><p className="resource-id"><Text value="Transfer" />{" "}{selected.id}</p>
+    {selected && <ActionDialog title="Review transfer" size="large" open={reviewing} onOpenChange={setReviewing}><section className="panel approval-review" aria-label={tr("Transfer review")}>
+      <p className="resource-id"><Text value="Transfer" />{" "}{selected.id}</p>
       <div className="approval-facts">
         <div><span><Text value="Source" /></span><strong>{selected.source_name ?? selected.source_location_id}</strong></div>
         <div><span><Text value="Destination" /></span><strong>{selected.destination_name ?? selected.destination_location_id}</strong></div>
@@ -117,7 +123,7 @@ function TransferApprovalInbox({ canDecide }: { canDecide: boolean }) {
       <p><Text value="Approval expires:" />{" "}{selected.approval_expires_at ? <time dateTime={selected.approval_expires_at}>{dateTime(selected.approval_expires_at, locale)}</time> : <Text value="Not set" />}</p>
       {canDecide ? <TransferDecisionForm key={`${selected.id}:${selected.version}:${selected.approval_step_index}`} transfer={selected} onSuccess={() => { setSelected(null); setSaved(true); }} /> : <p><Text value="Your organization role cannot record approval decisions." /></p>}
       <ApprovalHistory key={selected.id} transferId={selected.id} />
-    </section>}
+    </section></ActionDialog>}
   </>;
 }
 

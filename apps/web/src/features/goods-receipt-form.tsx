@@ -1,3 +1,4 @@
+import { ActionDialog, DialogSubmit, useActionDialog, useDialogForm } from "../ui/action-dialog";
 import { Select } from "../ui/select";
 import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
@@ -34,7 +35,7 @@ const defaults = () => ({ id: "", items: [{ product_id: "", quantity_milli: "0",
 
 export function GoodsReceiptForm({ noun, selectDocument = false }: { noun: Noun; selectDocument?: boolean }) {
   const { organizationId } = useOrganization();
-  return <ReceiptAccess key={`${organizationId}:${noun}`} organizationId={organizationId} noun={noun} selectDocument={selectDocument} />;
+  return <ActionDialog triggerIcon={false} key={`${organizationId}:${noun}`} title={noun === "transfers" ? "Receive transfer" : "Receive order"} triggerLabel={noun === "transfers" ? "Receive transfer" : "Receive order"} size="large"><ReceiptAccess organizationId={organizationId} noun={noun} selectDocument={selectDocument} /></ActionDialog>;
 }
 
 function ReceiptAccess({ organizationId, noun, selectDocument }: { organizationId: string; noun: Noun; selectDocument: boolean }) {
@@ -132,7 +133,9 @@ function ReceiptForm({ organizationId, noun, selectDocument, canSubmit, onDenied
   };
   const working = mutation.isPending || pendingWrites > 0;
   const uncertain = Boolean(attempt) && !working;
-  return <form data-navigation-dirty={form.formState.isDirty} className="panel form-panel" noValidate onSubmit={form.handleSubmit((input) => { if (!attempt && selectionCurrent(input)) send({ input, key: crypto.randomUUID() }); })}>
+  const dialog = useActionDialog();
+  useDialogForm({ dirty: form.formState.isDirty, busy: working, uncertain, onDiscard: () => form.reset(defaults()), success: mutation.isSuccess, successMessage: "Receipt accepted by the server. Saved document, receipt history and inventory are refreshing." });
+  return <form id={dialog.formId} data-navigation-dirty={form.formState.isDirty} className="panel form-panel" noValidate onSubmit={form.handleSubmit((input) => { if (!attempt && selectionCurrent(input)) send({ input, key: crypto.randomUUID() }); })}>
     <h2>{noun === "transfers" ? tr("Receive transfer") : tr("Receive order")}</h2>
     <p className="field-help"><Text value="Record accepted or rejected quantities for a saved document." /></p>
     <InfoDetails summary="About receipt quantities"><ul><li><Text value="Receipt quantities are records, not current stock." /></li><li><Text value="Remaining quantities, including rejected goods, are checked when saving." /></li></ul></InfoDetails>
@@ -152,7 +155,7 @@ function ReceiptForm({ organizationId, noun, selectDocument, canSubmit, onDenied
     </fieldset>
     {working && <p role="status"><Text value="Saving the receipt. Do not submit a replacement while its outcome is unknown." /></p>}
     {(mutation.isError || uncertain) && <p className="form-error" role="alert">{uncertain ? tr("The receipt outcome is unconfirmed. Retry the same receipt to reconcile it; do not create a replacement. Recovery details remain in this session only; after a reload, inspect saved receipts before submitting again.") : tr("The server rejected this receipt. Check the saved document, product and quantities before trying again.")}</p>}
-    {uncertain ? <button className="button" type="button" onClick={() => attempt && send(attempt)}><Text value="Retry same receipt" /></button> : <button className="button" disabled={working || (selectDocument && !selected)}>{working ? tr("Processing…") : noun === "transfers" ? tr("Receive transfer") : tr("Receive order")}</button>}
+    {uncertain ? <DialogSubmit className="button" type="button" onClick={() => attempt && send(attempt)}><Text value="Retry same receipt" /></DialogSubmit> : <DialogSubmit className="button" disabled={working || (selectDocument && !selected)}>{working ? tr("Processing…") : noun === "transfers" ? tr("Receive transfer") : tr("Receive order")}</DialogSubmit>}
     {mutation.isSuccess && <p role="status"><Text value="Receipt accepted by the server. Saved document, receipt history and inventory are refreshing." /></p>}
   </form>;
 }

@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { OrganizationContext, useOrganization } from "../../app";
 import { Approvals } from "./approvals";
 import { PurchaseRevisions } from "./purchase-revisions";
+
+function active() { const dialogs = screen.queryAllByRole("dialog"); return dialogs.length ? within(dialogs[dialogs.length - 1]) : screen; }
 
 const organization = "00000000-0000-4000-8000-000000000001";
 const orderId = "00000000-0000-4000-8000-000000000002";
@@ -78,16 +80,17 @@ it("requires a changes reason and sends the reviewed version and step, retaining
     ? respond({ error: { code: "conflict", message: "Approval request changed. Refresh orders." } }, 409) : undefined);
   mount();
   await userEvent.click(await screen.findByRole("button", { name: "Review North Foods" }));
-  await userEvent.selectOptions(screen.getByLabelText("Decision"), "request-changes");
+  expect(screen.getByRole("dialog", { name: "Review order" })).toBeVisible();
+  await userEvent.selectOptions(active().getByLabelText("Decision"), "request-changes");
   await userEvent.click(screen.getByRole("button", { name: "Record decision" }));
   expect(await screen.findByText("Explain the requested changes.")).toBeVisible();
-  expect(screen.getByLabelText("Decision reason")).toHaveAttribute("aria-invalid", "true");
-  expect(screen.getByLabelText("Decision reason")).toHaveAccessibleDescription("Explain the requested changes.");
+  expect(active().getByLabelText("Decision reason")).toHaveAttribute("aria-invalid", "true");
+  expect(active().getByLabelText("Decision reason")).toHaveAccessibleDescription("Explain the requested changes.");
   expect(fetcher.mock.calls.some(([url]) => String(url).endsWith("/request-changes"))).toBe(false);
-  await userEvent.type(screen.getByLabelText("Decision reason"), "Reduce quantity before ordering.");
+  await userEvent.type(active().getByLabelText("Decision reason"), "Reduce quantity before ordering.");
   await userEvent.click(screen.getByRole("button", { name: "Record decision" }));
   expect(await screen.findByText("This record has changed. Refresh its saved state before trying again.")).toBeVisible();
-  expect(screen.getByLabelText("Decision reason")).toHaveValue("Reduce quantity before ordering.");
+  expect(active().getByLabelText("Decision reason")).toHaveValue("Reduce quantity before ordering.");
   const request = fetcher.mock.calls.find(([url]) => String(url).endsWith("/request-changes"))!;
   expect(JSON.parse(String(request[1]?.body))).toEqual({ reason: "Reduce quantity before ordering.", version: 3, step_index: 0 });
 });
@@ -109,11 +112,12 @@ it("creates an ordered policy with explicit self-approval settings and server mo
   const fetcher = apiMock((url, options) => url.endsWith("/approval-policies") && options?.method === "POST" ? respond({ id: "policy" }) : undefined);
   mount();
   await userEvent.click(screen.getByRole("button", { name: "Policies" }));
-  await userEvent.type(screen.getByLabelText("Policy name"), "Branch review then purchasing");
-  await userEvent.clear(screen.getByLabelText("Minimum amount (minor units)"));
-  await userEvent.type(screen.getByLabelText("Minimum amount (minor units)"), "12500");
+  await userEvent.click(screen.getByRole("button", { name: "Create approval policy" }));
+  await userEvent.type(active().getByLabelText("Policy name"), "Branch review then purchasing");
+  await userEvent.clear(active().getByLabelText("Minimum amount (minor units)"));
+  await userEvent.type(active().getByLabelText("Minimum amount (minor units)"), "12500");
   await userEvent.click(screen.getByRole("button", { name: "Add approval step" }));
-  await userEvent.selectOptions(screen.getByLabelText("Approver role 2"), "purchasing_manager");
+  await userEvent.selectOptions(active().getByLabelText("Approver role 2"), "purchasing_manager");
   await userEvent.click(screen.getByRole("button", { name: "Create approval policy" }));
   expect(await screen.findByText("Approval policy created.")).toBeVisible();
   const request = fetcher.mock.calls.find(([url, options]) => String(url).endsWith("/approval-policies") && options?.method === "POST")!;
@@ -143,11 +147,12 @@ it.each([
   const fetcher = apiMock((url, options) => url.endsWith("/approval-policies") && options?.method === "POST" ? respond({ error: { code: "validation_error", message: "No policy saved" } }, 422) : undefined);
   mount();
   await userEvent.click(screen.getByRole("button", { name: "Policies" }));
-  await userEvent.type(screen.getByLabelText("Policy name"), "Exact policy");
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  await userEvent.click(screen.getByRole("button", { name: "Create approval policy" }));
+  await userEvent.type(active().getByLabelText("Policy name"), "Exact policy");
+  fireEvent.change(active().getByLabelText(label), { target: { value } });
   await userEvent.click(screen.getByRole("button", { name: "Create approval policy" }));
   expect(await screen.findByText(message)).toBeVisible();
-  expect(screen.getByLabelText(label)).toHaveValue(value);
+  expect(active().getByLabelText(label)).toHaveValue(value);
   expect(fetcher.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
 });
 
@@ -155,9 +160,10 @@ it.each([["0", "1"], ["9000000000000000", "720"], ["00012500", "00024"]])("sends
   const fetcher = apiMock((url, options) => url.endsWith("/approval-policies") && options?.method === "POST" ? respond({ error: { code: "validation_error", message: "No policy saved" } }, 422) : undefined);
   mount();
   await userEvent.click(screen.getByRole("button", { name: "Policies" }));
-  await userEvent.type(screen.getByLabelText("Policy name"), "Exact policy");
-  fireEvent.change(screen.getByLabelText("Minimum amount (minor units)"), { target: { value: amount } });
-  fireEvent.change(screen.getByLabelText("Expires after (hours)"), { target: { value: hours } });
+  await userEvent.click(screen.getByRole("button", { name: "Create approval policy" }));
+  await userEvent.type(active().getByLabelText("Policy name"), "Exact policy");
+  fireEvent.change(active().getByLabelText("Minimum amount (minor units)"), { target: { value: amount } });
+  fireEvent.change(active().getByLabelText("Expires after (hours)"), { target: { value: hours } });
   await userEvent.click(screen.getByRole("button", { name: "Create approval policy" }));
   expect(await screen.findByText("Check the entered values and saved references before trying again.")).toBeVisible();
   const request = fetcher.mock.calls.find(([, options]) => options?.method === "POST")!;
@@ -180,11 +186,12 @@ it("prepopulates saved draft items and PATCHes the current version without clien
   });
   mount(<PurchaseRevisions />);
   await userEvent.click(await screen.findByRole("button", { name: "Edit North Foods" }));
-  expect(screen.getByLabelText("Revision expected date")).toHaveValue("2026-11-20");
-  expect(screen.getByLabelText("Product ID 1")).toHaveValue(productId);
-  expect(screen.getByLabelText("Quantity 1 (thousandths)")).toHaveValue("2000");
-  await userEvent.clear(screen.getByLabelText("Quantity 1 (thousandths)"));
-  await userEvent.type(screen.getByLabelText("Quantity 1 (thousandths)"), "3000");
+  expect(screen.getByRole("dialog", { name: "Edit draft" })).toBeVisible();
+  expect(active().getByLabelText("Revision expected date")).toHaveValue("2026-11-20");
+  expect(active().getByLabelText("Product ID 1")).toHaveValue(productId);
+  expect(active().getByLabelText("Quantity 1 (thousandths)")).toHaveValue("2000");
+  await userEvent.clear(active().getByLabelText("Quantity 1 (thousandths)"));
+  await userEvent.type(active().getByLabelText("Quantity 1 (thousandths)"), "3000");
   await userEvent.click(screen.getByRole("button", { name: "Save draft revision" }));
   expect(await screen.findByText("This record has changed. Refresh its saved state before trying again.")).toBeVisible();
   const request = fetcher.mock.calls.find(([, options]) => options?.method === "PATCH")!;
@@ -193,7 +200,7 @@ it("prepopulates saved draft items and PATCHes the current version without clien
     version: 4, supplier_id: supplierId, location_id: locationId, expected_date: "2026-11-20",
     items: [{ product_id: productId, quantity_milli: 3000 }],
   });
-  expect(screen.getByLabelText("Quantity 1 (thousandths)")).toHaveValue("3000");
+  expect(active().getByLabelText("Quantity 1 (thousandths)")).toHaveValue("3000");
 });
 
 it.each(["999999999999.99999", "1000000000001", "9007199254740993", "1e3", "", "0", "-1", "000000000000000000000000000000001"])("rejects raw draft revision quantity %s before PATCH", async (quantity) => {
@@ -203,7 +210,7 @@ it.each(["999999999999.99999", "1000000000001", "9007199254740993", "1e3", "", "
   });
   mount(<PurchaseRevisions />);
   fireEvent.click(await screen.findByRole("button", { name: "Edit North Foods" }));
-  const input = screen.getByLabelText("Quantity 1 (thousandths)");
+  const input = active().getByLabelText("Quantity 1 (thousandths)");
   fireEvent.change(input, { target: { value: quantity } });
   fireEvent.submit(input.closest("form")!);
   await screen.findByRole("alert");
@@ -217,7 +224,7 @@ it.each(["1", "1000000000000", "0001250"])("preserves exact draft revision quant
   });
   mount(<PurchaseRevisions />);
   fireEvent.click(await screen.findByRole("button", { name: "Edit North Foods" }));
-  const input = screen.getByLabelText("Quantity 1 (thousandths)");
+  const input = active().getByLabelText("Quantity 1 (thousandths)");
   fireEvent.change(input, { target: { value: quantity } });
   fireEvent.submit(input.closest("form")!);
   await screen.findByText("This record has changed. Refresh its saved state before trying again.");
@@ -234,9 +241,9 @@ it("validates added revision lines without truncating or renumbering their quant
   mount(<PurchaseRevisions />);
   fireEvent.click(await screen.findByRole("button", { name: "Edit North Foods" }));
   fireEvent.click(screen.getByRole("button", { name: "Add line item" }));
-  expect(screen.getByLabelText("Quantity 2 (thousandths)")).toHaveValue("1000");
-  fireEvent.change(screen.getByLabelText("Product ID 2"), { target: { value: supplierId } });
-  const second = screen.getByLabelText("Quantity 2 (thousandths)");
+  expect(active().getByLabelText("Quantity 2 (thousandths)")).toHaveValue("1000");
+  fireEvent.change(active().getByLabelText("Product ID 2"), { target: { value: supplierId } });
+  const second = active().getByLabelText("Quantity 2 (thousandths)");
   const oversized = "000000000000000000000000000000001";
   fireEvent.change(second, { target: { value: oversized } });
   expect(second).toHaveValue(oversized);
@@ -245,8 +252,8 @@ it("validates added revision lines without truncating or renumbering their quant
   expect(fetcher.mock.calls.filter(([, options]) => options?.method === "PATCH")).toHaveLength(0);
   fireEvent.change(second, { target: { value: "0001250" } });
   fireEvent.click(screen.getByRole("button", { name: "Remove item 1" }));
-  expect(screen.getByLabelText("Quantity 1 (thousandths)")).toHaveValue("0001250");
-  fireEvent.submit(screen.getByLabelText("Quantity 1 (thousandths)").closest("form")!);
+  expect(active().getByLabelText("Quantity 1 (thousandths)")).toHaveValue("0001250");
+  fireEvent.submit(active().getByLabelText("Quantity 1 (thousandths)").closest("form")!);
   await screen.findByText("This record has changed. Refresh its saved state before trying again.");
   const request = fetcher.mock.calls.find(([, options]) => options?.method === "PATCH")!;
   expect(JSON.parse(String(request[1]?.body)).items).toEqual([{ product_id: supplierId, quantity_milli: 1250 }]);
@@ -259,7 +266,7 @@ it("requires a recall reason and returns rejected orders to a versioned draft", 
   });
   mount(<PurchaseRevisions />);
   await userEvent.click(await screen.findByRole("button", { name: "Recall North Foods" }));
-  await userEvent.type(screen.getByLabelText("Recall reason"), "Correct supplier before resubmission.");
+  await userEvent.type(active().getByLabelText("Recall reason"), "Correct supplier before resubmission.");
   await userEvent.click(screen.getByRole("button", { name: "Recall to draft" }));
   expect(await screen.findByText("Order recalled. Review the new draft before submitting again.")).toBeVisible();
   const request = fetcher.mock.calls.find(([url]) => String(url).endsWith("/recall"))!;
@@ -272,7 +279,7 @@ it("unmounts decision input and order data when the organization changes", async
   });
   mount();
   await userEvent.click(await screen.findByRole("button", { name: "Review North Foods" }));
-  await userEvent.type(screen.getByLabelText("Decision reason"), "Private tenant reason");
+  await userEvent.type(active().getByLabelText("Decision reason"), "Private tenant reason");
   await userEvent.click(screen.getByRole("button", { name: "Switch tenant" }));
   expect(await screen.findByText("No pending purchase orders.")).toBeVisible();
   expect(screen.queryByLabelText("Decision reason")).not.toBeInTheDocument();

@@ -1,3 +1,5 @@
+import { ActionDialog, DialogForm, DialogLifecycle, DialogSubmit } from "../../ui/action-dialog";
+import { useRetainedRequest } from "../../lib/use-retained-request";
 import { Select } from "../../ui/select";
 import { useI18n } from "../../i18n/provider";
 import { formatNumber } from "../../i18n/core";
@@ -9,7 +11,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { z } from "zod";
 import { Field, fieldClass, useOrganization } from "../../app";
-import { apiRequest } from "../../lib/api";
 import { nonnegativeIntegerText } from "../../lib/integer-text";
 import { ReferenceSelect } from "../reference-selects";
 import { CollectionState, MutationError, Pagination, useCollection, useRefreshApprovals } from "./shared";
@@ -39,7 +40,7 @@ type Policy = Omit<PolicyValues, "branch_id" | "category_id" | "risk_level"> & {
 type PolicySelection = { policy: Policy; action: "edit" | "deactivate" | "reactivate" };
 const defaultStep = { approver_role: "branch_manager" as const, allow_self_approval: false };
 
-function PolicyForm({ policy, onSaved, onCancel, onBusy }: {
+function PolicyForm({ policy, onSaved, onBusy }: {
   policy?: Policy;
   onSaved: (message: string) => void;
   onCancel: () => void;
@@ -53,9 +54,10 @@ function PolicyForm({ policy, onSaved, onCancel, onBusy }: {
     expires_after_hours: String(policy.expires_after_hours), require_distinct_approvers: policy.require_distinct_approvers,
     steps: policy.steps?.length ? policy.steps : [{ approver_role: policy.approver_role, allow_self_approval: policy.allow_self_approval }],
   } : { name: "", min_amount_minor: "0", branch_id: "", category_id: "", risk_level: "", expires_after_hours: "24", require_distinct_approvers: true, steps: [{ ...defaultStep }] } });
+  const retained = useRetainedRequest([organizationId, "policy", policy?.id ?? "create", policy?.version ?? 0]);
   const steps = useFieldArray({ control: form.control, name: "steps" });
   const mutation = useMutation({
-    mutationFn: (values: PolicyValues) => apiRequest(policy ? `/approval-policies/${policy.id}` : "/approval-policies", {
+    mutationFn: (values: PolicyValues) => retained.request(policy ? `/approval-policies/${policy.id}` : "/approval-policies", {
       method: policy ? "PATCH" : "POST", organizationId,
       body: { ...values, branch_id: values.branch_id || null, category_id: values.category_id || null, risk_level: values.risk_level || null, ...(policy ? { version: policy.version } : {}) },
     }),
@@ -69,11 +71,11 @@ function PolicyForm({ policy, onSaved, onCancel, onBusy }: {
     onSettled: () => onBusy(false),
   });
   const errors = form.formState.errors;
-  return <form className="form-panel approval-policy-form" noValidate onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
+  return <DialogForm state={{ dirty: form.formState.isDirty, busy: mutation.isPending || retained.pending, uncertain: retained.uncertain, onDiscard: () => form.reset(), success: mutation.isSuccess }} data-navigation-dirty={form.formState.isDirty} className="form-panel approval-policy-form" noValidate onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
     <h2>{policy ? tr("Edit {p0}", { p0: policy.name }) : tr("Create approval policy")}</h2>
     {policy && <p><Text value="Reviewed policy version" />{" "}{policy.version}<Text value=". Changes apply only to future submissions. Editing does not change whether the policy is active." /></p>}
     <p><Text value="Policies are evaluated on submission. The highest matching amount threshold wins; branch-specific rules win equal-threshold ties. Existing requests keep their policy snapshot." /></p>
-    <fieldset className="approval-policy-fields" disabled={mutation.isPending}>
+    <fieldset className="approval-policy-fields" disabled={mutation.isPending || retained.locked}>
     <Field label={tr("Policy name")} error={errors.name?.message}><input className={fieldClass} {...form.register("name")} /></Field>
     <div className="two-col">
       <Field label={tr("Minimum amount (minor units)")} error={errors.min_amount_minor?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("min_amount_minor")} /></Field>
@@ -103,14 +105,12 @@ function PolicyForm({ policy, onSaved, onCancel, onBusy }: {
       <button type="button" className="secondary-button" disabled={steps.fields.length === 1 || mutation.isPending} onClick={() => steps.remove(index)}><Text value="Remove step" />{" "}{index + 1}</button>
     </fieldset>)}
     <button type="button" className="secondary-button" disabled={steps.fields.length >= 10 || mutation.isPending} onClick={() => steps.append({ ...defaultStep })}><Text value="Add approval step" /></button>
-    <MutationError error={mutation.error} />
-    <button className="button" disabled={mutation.isPending}>{mutation.isPending ? policy ? tr("Saving…") : tr("Creating…") : policy ? tr("Save policy changes") : tr("Create approval policy")}</button>
-    {policy && <button type="button" className="secondary-button" onClick={onCancel}><Text value="Cancel editing" /></button>}
-    </fieldset>
-  </form>;
+    </fieldset><MutationError error={mutation.error} />
+    <DialogSubmit className="button" type={retained.locked ? "button" : "submit"} onClick={retained.locked ? () => mutation.mutate(form.getValues() as never) : undefined} disabled={mutation.isPending || retained.pending}>{mutation.isPending ? policy ? tr("Saving…") : tr("Creating…") : retained.locked ? tr("Retry original request") : policy ? tr("Save policy changes") : tr("Create approval policy")}</DialogSubmit>
+  </DialogForm>;
 }
 
-function PolicyStateForm({ selection, onSaved, onCancel, onBusy }: {
+function PolicyStateForm({ selection, onSaved, onBusy }: {
   selection: PolicySelection;
   onSaved: (message: string) => void;
   onCancel: () => void;
@@ -121,8 +121,9 @@ function PolicyStateForm({ selection, onSaved, onCancel, onBusy }: {
   const refresh = useRefreshApprovals();
   const { policy, action } = selection;
   const deactivate = action === "deactivate";
+  const retained = useRetainedRequest([organizationId, "policy-state", policy.id, policy.version, action]);
   const mutation = useMutation({
-    mutationFn: () => apiRequest(`/approval-policies/${policy.id}/${action}`, { method: "POST", organizationId, body: { version: policy.version } }),
+    mutationFn: () => retained.request(`/approval-policies/${policy.id}/${action}`, { method: "POST", organizationId, body: { version: policy.version } }),
     retry: false,
     onMutate: () => onBusy(true),
     onSuccess: async () => {
@@ -131,13 +132,12 @@ function PolicyStateForm({ selection, onSaved, onCancel, onBusy }: {
     },
     onSettled: () => onBusy(false),
   });
-  return <section className="panel" aria-label={tr("Policy status confirmation")}>
+  return <section className="panel" aria-label={tr("Policy status confirmation")}><DialogLifecycle dirty={false} busy={mutation.isPending} uncertain={retained.uncertain} />
     <h2>{deactivate ? tr("Deactivate") : tr("Reactivate")} {policy.name}?</h2>
     <p><Text value="Reviewed policy version" />{" "}{policy.version}. {deactivate ? tr("Future submissions require another matching active policy; otherwise submission is blocked.") : tr("Future submissions can match this policy again.")} {" "}<Text value="Already-submitted requests keep their approval snapshot and decision history." /></p>
     <MutationError error={mutation.error} />
     <div className="approval-sections">
-      <button className="button" disabled={mutation.isPending} onClick={() => mutation.mutate()}>{mutation.isPending ? tr("Saving…") : deactivate ? tr("Confirm deactivation") : tr("Confirm reactivation")}</button>
-      <button className="secondary-button" disabled={mutation.isPending} onClick={onCancel}><Text value="Cancel status change" /></button>
+      <DialogSubmit type="button" className="button" disabled={mutation.isPending || retained.pending} onClick={() => mutation.mutate()}>{mutation.isPending ? tr("Saving…") : retained.locked ? tr("Retry original request") : deactivate ? tr("Confirm deactivation") : tr("Confirm reactivation")}</DialogSubmit>
     </div>
   </section>;
 }
@@ -148,9 +148,10 @@ export function ApprovalPolicies({ canManage }: { canManage: boolean }) {
   const [selection, setSelection] = useState<PolicySelection | null>(null);
   const [saved, setSaved] = useState("");
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
   const policies = useCollection<Policy>("approval-policies", offset);
   const onSaved = (message: string) => { setSelection(null); setSaved(message); };
-  const select = (policy: Policy, action: PolicySelection["action"]) => { setSaved(""); setSelection({ policy, action }); };
+  const select = (policy: Policy, action: PolicySelection["action"]) => { setSaved(""); setSelection({ policy, action }); setEditing(true); };
   return <>
     <section className="panel">
       <div className="approval-heading"><h2><Text value="Configured policies" /></h2><button className="secondary-button" disabled={busy || policies.isFetching} onClick={() => { setSelection(null); setSaved(""); void policies.refetch(); }}><Text value="Refresh policies" /></button></div>
@@ -168,6 +169,11 @@ export function ApprovalPolicies({ canManage }: { canManage: boolean }) {
       </li>)}</ul>}</CollectionState>
       {policies.isSuccess && <Pagination label={tr("Policy pages")} offset={offset} next={policies.data.next_offset} onChange={(value) => { setSelection(null); setOffset(value); }} busy={busy || policies.isFetching} />}
     </section>
-    {canManage ? selection && selection.action !== "edit" ? <PolicyStateForm key={`${selection.policy.id}:${selection.policy.version}:${selection.action}`} selection={selection} onSaved={onSaved} onCancel={() => setSelection(null)} onBusy={setBusy} /> : <section className="panel"><PolicyForm key={selection ? `${selection.policy.id}:${selection.policy.version}` : "create"} policy={selection?.policy} onSaved={onSaved} onCancel={() => setSelection(null)} onBusy={setBusy} /></section> : <p><Text value="Only organization administrators can create approval policies." /></p>}
+    {canManage ? <>
+      <ActionDialog title="Create approval policy" triggerLabel="Create approval policy" size="large"><PolicyForm onSaved={onSaved} onCancel={() => undefined} onBusy={setBusy} /></ActionDialog>
+      {selection && <ActionDialog key={`${selection.policy.id}:${selection.policy.version}:${selection.action}`} title={selection.action === "edit" ? "Edit policy" : "Policy status confirmation"} size={selection.action === "edit" ? "large" : "small"} open={editing} onOpenChange={setEditing}>
+        {selection.action === "edit" ? <PolicyForm policy={selection.policy} onSaved={onSaved} onCancel={() => setEditing(false)} onBusy={setBusy} /> : <PolicyStateForm selection={selection} onSaved={onSaved} onCancel={() => setEditing(false)} onBusy={setBusy} />}
+      </ActionDialog>}
+    </> : <p><Text value="Only organization administrators can create approval policies." /></p>}
   </>;
 }

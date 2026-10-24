@@ -1,4 +1,5 @@
 import { Select } from "./ui/select";
+import { ActionDialog, DialogSubmit, useActionDialog, useDialogForm } from "./ui/action-dialog";
 import { useNavigationDrawer } from "./use-navigation-drawer";
 import { NavigationGuard, useUnsavedChanges } from "./navigation-guard";
 import { formatNumber, formatDate, formatQuantity, type Locale } from "./i18n/core";
@@ -72,10 +73,13 @@ function RecordValue({ value, locale, name }: { value: unknown; locale: Locale; 
 
 function CreateForm({ title, action, schema, children, onSuccess }: { title: string; action: string; schema: z.ZodObject<z.ZodRawShape>; children: (register: ReturnType<typeof useForm>["register"], errors: ReturnType<typeof useForm>["formState"]["errors"]) => ReactNode; onSuccess?: () => void }) {
   const { t: tr } = useI18n();
+  const dialog = useActionDialog();
   const { organizationId } = useOrganization(); const queryClient = useQueryClient();
   const form = useForm({ resolver: zodResolver(schema) });
-  const mutation = useMutation({ mutationFn: (values: Record<string, unknown>) => apiRequest(action, { method: "POST", body: values, organizationId: action === "/organizations" ? undefined : organizationId }), onSuccess: () => { form.reset(); queryClient.invalidateQueries(); onSuccess?.(); } });
-  return <form className="panel form-panel" noValidate onSubmit={form.handleSubmit((values) => mutation.mutate(values))}><div className="panel-heading"><h2>{tr(title)}</h2><p><Text value="Complete the required fields, then save your changes." /></p></div>{children(form.register, form.formState.errors)}{mutation.isError && <p className="form-error" role="alert">{<ErrorText error={(mutation.error as Error)} />}</p>}<button className="button" type="submit" disabled={mutation.isPending}>{mutation.isPending ? tr("Saving…") : title}</button></form>;
+  const [attempt, setAttempt] = useState<{ values: Record<string, unknown>; key: string; uncertain?: boolean } | null>(null);
+  const mutation = useMutation({ mutationFn: (current: NonNullable<typeof attempt>) => apiRequest(action, { method: "POST", body: current.values, idempotencyKey: current.key, organizationId: action === "/organizations" ? undefined : organizationId }), onSuccess: () => { setAttempt(null); form.reset(); queryClient.invalidateQueries(); dialog.complete("Changes saved."); onSuccess?.(); }, onError: (error, original) => { if (!original.uncertain && error instanceof ApiError && [409, 422].includes(error.status)) setAttempt(null); else setAttempt({ ...original, uncertain: true }); } });
+  useDialogForm({ dirty: form.formState.isDirty, busy: mutation.isPending, uncertain: Boolean(attempt) && !mutation.isPending, onDiscard: () => form.reset() });
+  return <form id={dialog.formId} data-navigation-dirty={form.formState.isDirty} className="panel form-panel" noValidate onSubmit={form.handleSubmit((values) => { if (attempt || mutation.isPending) return; const current = { values, key: crypto.randomUUID() }; setAttempt(current); mutation.mutate(current); })}><div className="panel-heading"><h2>{tr(title)}</h2><p><Text value="Complete the required fields, then save your changes." /></p></div><fieldset disabled={Boolean(attempt)}>{children(form.register, form.formState.errors)}</fieldset>{mutation.isError && <p className="form-error" role="alert">{<ErrorText error={(mutation.error as Error)} />}</p>}{attempt && !mutation.isPending && <p role="status"><Text value="The original request is retained. Retry it to confirm the outcome." /></p>}{attempt ? <DialogSubmit type="button" className="button" disabled={mutation.isPending} onClick={() => mutation.mutate(attempt)}>{mutation.isPending ? tr("Saving…") : tr("Retry original request")}</DialogSubmit> : <DialogSubmit className="button" disabled={mutation.isPending}>{title}</DialogSubmit>}</form>;
 }
 
 const organizationStorageKey = "stocksense.organizationId";
@@ -114,9 +118,9 @@ function OrganizationPicker() {
     </div>
     {orgs.isError && <button type="button" className="icon-button" aria-label={tr("Retry loading choices")} title={tr("Retry loading choices")} onClick={() => void orgs.refetch()}><RotateCcw size={18} aria-hidden="true" /></button>}
     <button className="organization-toggle" aria-label={tr("New organization")} title={tr("New organization")} aria-expanded={creating} aria-controls="organization-create" onClick={() => setCreating(!creating)}><PlusCircle aria-hidden="true" size={21} /></button>
-    {creating && <div id="organization-create"><CreateForm title={tr("Create organization")} action="/organizations" onSuccess={() => setCreating(false)} schema={z.object({ name: z.string().min(2, "Enter an organization name."), currency: z.string().length(3, "Use a 3-letter currency code.") })}>
+    <ActionDialog id="organization-create" title="Create organization" open={creating} onOpenChange={setCreating}><CreateForm title={tr("Create organization")} action="/organizations" onSuccess={() => setCreating(false)} schema={z.object({ name: z.string().min(2, "Enter an organization name."), currency: z.string().length(3, "Use a 3-letter currency code.") })}>
       {(register, errors) => <><Field label={tr("Organization name")} error={errors.name?.message as string}><input className={fieldClass} {...register("name")} /></Field><Field label={tr("Currency")} error={errors.currency?.message as string}><input className={fieldClass} placeholder="THB" {...register("currency")} /></Field></>}
-    </CreateForm></div>}
+    </CreateForm></ActionDialog>
   </section>;
 }
 

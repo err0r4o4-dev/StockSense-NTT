@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -41,6 +41,8 @@ function mount(post: () => Promise<Response> = async () => success()) {
   });
   vi.stubGlobal("fetch", fetch);
   render(<QueryClientProvider client={client}><OrganizationContext><Workspace /></OrganizationContext></QueryClientProvider>);
+  const launcher = screen.queryByRole("button", { name: "Import sales data" });
+  if (launcher) fireEvent.click(launcher);
   return { client, posts: () => fetch.mock.calls.filter(([, init]) => init?.method === "POST"), setIdentity: (value: unknown) => { freshIdentity = value; } };
 }
 
@@ -61,6 +63,7 @@ async function send() {
 async function remount() {
   await userEvent.click(screen.getByRole("button", { name: "Toggle import workspace" }));
   await userEvent.click(screen.getByRole("button", { name: "Toggle import workspace" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Import sales data" }));
 }
 
 it("retries a lost import response with the original exact rows and idempotency key", async () => {
@@ -203,6 +206,7 @@ it("does not expose or retry a previous account's import in another subject or o
   await act(async () => fixture.client.setQueryData(["me"], identity("inventory_operator", [], "other-account")));
   await waitFor(() => expect(screen.queryByText(/Private January export/)).not.toBeInTheDocument());
   expect(screen.queryByRole("table", { name: "Reviewed sales rows" })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Import sales data" }));
   expect(screen.getByRole("button", { name: "Retry original import" })).toBeDisabled();
   await userEvent.click(screen.getByRole("button", { name: "Switch organization" }));
   expect(screen.queryByText(/Private January export/)).not.toBeInTheDocument();

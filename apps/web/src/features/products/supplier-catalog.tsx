@@ -18,6 +18,7 @@ import { useSupplierTermsRead, supplierTermsReadKey } from "./supplier-terms-rea
 import { SupplierChoiceSelect } from "./supplier-choice-select";
 import { productDetailSchema } from "./catalog-detail-contract";
 import { useSupplierTermEligibility } from "./supplier-term-eligibility";
+import { ActionDialog, DialogSubmit, useActionDialog, useDialogForm } from "../../ui/action-dialog";
 
 const integerField = (minimum: number, maximum: number) => z.string().max(32, "Use at most 32 digits.").regex(/^\d+$/, "Enter an exact whole integer.").refine((value) => Number(value) >= minimum && Number(value) <= maximum, `Enter an integer from ${minimum} to ${maximum}.`);
 const termsSchema = z.object({
@@ -84,6 +85,7 @@ function SupplierTerms({ organizationId, supplierID, canWrite }: { organizationI
   const saving = pending || Boolean(attempt.data);
   const [offset, setOffset] = useState(0);
   const [editing, setEditing] = useState<SupplierTerm | null>(null);
+  const [termsOpen, setTermsOpen] = useState(Boolean(attempt.data));
   const [notice, setNotice] = useState("");
   const terms = useSupplierTermsRead(organizationId, supplierID, offset);
   const { data, busy, denied } = terms;
@@ -102,7 +104,7 @@ function SupplierTerms({ organizationId, supplierID, canWrite }: { organizationI
         <thead><tr><th scope="col"><Text value="Product" /></th><th scope="col"><Text value="SKU" /></th><th scope="col"><Text value="Cost (minor units)" /></th><th scope="col"><Text value="MOQ (thousandths)" /></th><th scope="col"><Text value="Pack (thousandths)" /></th>{canWrite && <th scope="col"><Text value="Actions" /></th>}</tr></thead>
         <tbody>{data!.items.map((term) => <tr key={term.product_id}>
           <th scope="row">{term.product_name}</th><td>{term.sku}</td><td>{formatNumber(term.unit_cost_minor, locale)}</td><td>{formatNumber(term.moq_milli, locale)}</td><td>{formatNumber(term.pack_milli, locale)}</td>
-          {canWrite && <td><button type="button" disabled={saving} aria-label={tr("Edit terms for {p0}", { p0: term.product_name })} onClick={() => { if (!writeLocked() && terms.ready(term)) { setEditing(term); setNotice(""); } }}><Text value="Edit terms" /></button></td>}
+          {canWrite && <td><button type="button" disabled={saving} aria-label={tr("Edit terms for {p0}", { p0: term.product_name })} onClick={() => { if (!writeLocked() && terms.ready(term)) { setEditing(term); setTermsOpen(true); setNotice(""); } }}><Text value="Edit terms" /></button></td>}
         </tr>)}</tbody>
       </table></div>}
       <div className="metadata-pagination" aria-label={tr("Supplier terms pages")}>
@@ -112,10 +114,11 @@ function SupplierTerms({ organizationId, supplierID, canWrite }: { organizationI
       {offset >= supplierTermsMaximumOffset && <p><Text value="The server offset limit is reached. Refresh the directory to return to the first page." /></p>}
     </section>
     {canWrite && <section hidden={!data}>
-      <h3>{editing ? tr("Edit {p0} terms", { p0: editing.product_name }) : tr("Save product terms")}</h3>
       <p><Text value="Saving replaces terms for the selected pair. Quantities are thousandths of the product base unit; cost is integer minor currency units. Purchase submission and release revalidate current terms." /></p>
       {notice && <p role="status">{tr(notice)}</p>}
-      <SupplierTermEditor key={editing?.product_id ?? "new"} organizationId={organizationId} supplierID={supplierID} term={editing} canWrite={canWrite} readReady={terms.ready} onSaved={() => { setEditing(null); setNotice("Supplier terms saved."); }} />
+      <ActionDialog title={editing ? tr("Edit {p0} terms", { p0: editing.product_name }) : "Save product terms"} triggerLabel={editing ? "Edit supplier terms" : "Add supplier terms"} open={termsOpen} onOpenChange={setTermsOpen}>
+        <SupplierTermEditor key={editing?.product_id ?? "new"} organizationId={organizationId} supplierID={supplierID} term={editing} canWrite={canWrite} readReady={terms.ready} onSaved={() => { setEditing(null); setNotice("Supplier terms saved."); }} />
+      </ActionDialog>
       {editing && <button type="button" disabled={saving || !data} onClick={() => { if (!writeLocked() && terms.ready()) { setEditing(null); setNotice(""); } }}><Text value="Discard term edits" /></button>}
     </section>}
   </div>;
@@ -123,6 +126,7 @@ function SupplierTerms({ organizationId, supplierID, canWrite }: { organizationI
 
 function SupplierTermEditor({ organizationId, supplierID, term, canWrite, readReady, onSaved }: { organizationId: string; supplierID: string; term: SupplierTerm | null; canWrite: boolean; readReady: () => boolean; onSaved: () => void }) {
   const { t: tr } = useI18n();
+  const { formId, complete } = useActionDialog();
   const attempt = useSupplierTermAttempt(organizationId, supplierID);
   const currentTerm = attempt.data?.term ?? term;
   const form = useForm<TermsInput>({ resolver: zodResolver(termsSchema), defaultValues: {
@@ -130,10 +134,11 @@ function SupplierTermEditor({ organizationId, supplierID, term, canWrite, readRe
   } });
   const productID = useWatch({ control: form.control, name: "product_id" });
   const eligibility = useSupplierTermEligibility(organizationId, supplierID, productID);
-  const recovery = useSupplierTermsRecovery({ organizationId, supplierID, term, canWrite, readReady, canStart: eligibility.ready, onConfirmed: () => { form.reset({ product_id: "", unit_cost_minor: "", moq_milli: "", pack_milli: "" }); onSaved(); } });
+  const recovery = useSupplierTermsRecovery({ organizationId, supplierID, term, canWrite, readReady, canStart: eligibility.ready, onConfirmed: () => { form.reset({ product_id: "", unit_cost_minor: "", moq_milli: "", pack_milli: "" }); onSaved(); complete(""); } });
   const currentProduct = currentTerm ? { id: currentTerm.product_id, name: currentTerm.product_name, sku: currentTerm.sku } : recovery.attempt ? { id: recovery.attempt.body.product_id } : undefined;
   const fieldsLocked = recovery.locked || !recovery.allowed || !readReady();
-  return <form className="metadata-inline-form" aria-label={tr("Save supplier terms")} noValidate onSubmit={(event) => {
+  useDialogForm({ dirty: form.formState.isDirty, busy: recovery.working, uncertain: recovery.uncertain, onDiscard: () => form.reset() });
+  return <form id={formId} className="metadata-inline-form" aria-label={tr("Save supplier terms")} noValidate onSubmit={(event) => {
     // Do not let async input validation turn an ineligible submit into a new
     // command when details recover before its continuation runs.
     const selected = form.getValues("product_id");
@@ -146,12 +151,12 @@ function SupplierTermEditor({ organizationId, supplierID, term, canWrite, readRe
       <Field label={tr("Unit cost (minor units)")} error={form.formState.errors.unit_cost_minor?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("unit_cost_minor")} disabled={fieldsLocked} /></Field>
       <Field label={tr("Minimum order (thousandths)")} error={form.formState.errors.moq_milli?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("moq_milli")} disabled={fieldsLocked} /></Field>
       <Field label={tr("Pack multiple (thousandths)")} error={form.formState.errors.pack_milli?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("pack_milli")} disabled={fieldsLocked} /></Field>
-      <button className="button" disabled={fieldsLocked || !eligibility.supplierActive() || Boolean(productID && !eligibility.ready(productID))}>{recovery.working ? tr("Saving supplier terms…") : tr("Save supplier terms")}</button>
+      <DialogSubmit className="button" disabled={fieldsLocked || !eligibility.supplierActive() || Boolean(productID && !eligibility.ready(productID))}>{recovery.working ? tr("Saving supplier terms…") : tr("Save supplier terms")}</DialogSubmit>
     </fieldset>
     {!recovery.attempt && !eligibility.ready(productID) && <p className="field-help"><Text value="New supplier terms require an active supplier and product." /></p>}
     {productID && (eligibility.product.busy ? <p role="status"><Text value="Loading product details…" /></p> : !eligibility.product.visible && <div role="alert"><p><Text value="Unable to load this data" /></p><button type="button" onClick={() => void eligibility.product.retry()}><Text value="Retry product details" /></button></div>)}
     {recovery.working && <p role="status"><Text value="Saving supplier terms…" /></p>}
-    {recovery.uncertain && <div><p role="alert"><Text value="The supplier terms update is unconfirmed. Retry the same terms before changing or discarding. Recovery remains in this session only; after a reload, inspect saved terms before saving again." /></p><button type="button" className="button" disabled={!recovery.allowed || recovery.working || !readReady()} onClick={recovery.retry}><Text value="Retry same supplier terms" /></button></div>}
+    {recovery.uncertain && <div><p role="alert"><Text value="The supplier terms update is unconfirmed. Retry the same terms before changing or discarding. Recovery remains in this session only; after a reload, inspect saved terms before saving again." /></p><DialogSubmit type="button" className="button" disabled={!recovery.allowed || recovery.working || !readReady()} onClick={recovery.retry}><Text value="Retry same supplier terms" /></DialogSubmit></div>}
     {(!recovery.allowed || recovery.denied) && <div><p role={recovery.checking ? "status" : undefined}><Text value="Current catalog permission is required to save supplier terms." /></p><button type="button" className="secondary-button" disabled={recovery.checking} onClick={() => void recovery.refreshAccess()}><Text value="Refresh supplier terms access" /></button></div>}
     {recovery.error && <p className="form-error" role="alert"><ErrorText error={recovery.error} /></p>}
   </form>;

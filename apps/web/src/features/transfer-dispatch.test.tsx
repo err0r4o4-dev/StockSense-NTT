@@ -27,6 +27,7 @@ function mount({ read = async () => response([saved]), write = async () => failu
   });
   vi.stubGlobal("fetch", fetcher);
   render(<QueryClientProvider client={client}><MemoryRouter><OrganizationContext><TenantSwitch /><Transfers /></OrganizationContext></MemoryRouter></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Dispatch transfer" }));
   return { client, fetcher };
 }
 const posts = (fetcher: ReturnType<typeof vi.fn<typeof fetch>>) => fetcher.mock.calls.filter(([, options]) => options?.method === "POST");
@@ -110,6 +111,7 @@ it("recovers only the original tenant dispatch attempt", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Other dispatch organization" }));
   expect(screen.queryByRole("button", { name: "Retry same dispatch" })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Original dispatch organization" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Dispatch transfer" }));
   await userEvent.click(await screen.findByRole("button", { name: "Retry same dispatch" }));
   await waitFor(() => expect(posts(fetcher)).toHaveLength(2));
   expect(new Headers(posts(fetcher)[0][1]?.headers).get("Idempotency-Key")).toBe(new Headers(posts(fetcher)[1][1]?.headers).get("Idempotency-Key"));
@@ -124,7 +126,7 @@ it("rechecks live role data before dispatch submission", async () => {
     client.setQueryData(["organizations"], { items: [{ id: organization, role: "viewer" }] });
     fireEvent.submit(choice.closest("form")!);
   });
-  await waitFor(() => expect(screen.queryByRole("button", { name: "Dispatch transfer" })).not.toBeInTheDocument());
+  await waitFor(() => expect(within(Array.from(document.querySelectorAll("dialog")).find((dialog) => dialog.querySelector("h2")?.textContent === "Dispatch transfer")!).queryByRole("button", { name: "Dispatch transfer" })).not.toBeInTheDocument());
   expect(posts(fetcher)).toHaveLength(0);
 });
 
@@ -155,8 +157,8 @@ it("confirms a matching in-transit fixture and refreshes approved choices withou
   const { client, fetcher } = mount({ read: async () => response(accepted ? [] : [saved]), write: async () => { accepted = true; return new Response(JSON.stringify({ ...saved, status: "in_transit" })); } });
   client.setQueryData(["inventory", organization], { items: [] });
   await select();
-  expect(await screen.findByText(/Dispatch accepted by the server/)).toBeVisible();
-  expect(await screen.findByText("No approved transfers on this page.")).toBeVisible();
+  await waitFor(() => expect(document.querySelector(".action-dialog-notice")).toHaveTextContent("Dispatch accepted by the server"));
+  expect(screen.getByText("No approved transfers on this page.")).not.toBeVisible();
   expect(screen.getByLabelText("Approved transfer")).toHaveValue("");
   expect(client.getQueryData(["dispatch-attempt", organization])).toBeUndefined();
   expect(client.getQueryState(["inventory", organization])?.isInvalidated).toBe(true);
@@ -171,6 +173,7 @@ it("guards a pending dispatch across duplicate submit and tenant remount", async
   fireEvent.submit(choice.closest("form")!);
   await userEvent.click(screen.getByRole("button", { name: "Other dispatch organization" }));
   await userEvent.click(screen.getByRole("button", { name: "Original dispatch organization" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Dispatch transfer" }));
   expect(screen.getByLabelText("Approved transfer")).toBeDisabled();
   expect(posts(fetcher)).toHaveLength(1);
   await act(async () => finish(failure(503)));
@@ -210,6 +213,7 @@ it.each([422, 409])("does not unlock recovered uncertainty after later %s", asyn
   await screen.findByRole("button", { name: "Retry same dispatch" });
   await userEvent.click(screen.getByRole("button", { name: "Other dispatch organization" }));
   await userEvent.click(screen.getByRole("button", { name: "Original dispatch organization" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Dispatch transfer" }));
   await userEvent.click(await screen.findByRole("button", { name: "Retry same dispatch" }));
   await waitFor(() => expect(posts(fetcher)).toHaveLength(2));
   expect(screen.getByLabelText("Approved transfer")).toBeDisabled();
@@ -224,6 +228,7 @@ it("retains late successful HTTP dispatch for original-tenant reconciliation", a
   await act(async () => finish(new Response(JSON.stringify({ ...saved, status: "in_transit" }))));
   expect(screen.queryByText(/Dispatch accepted by the server/)).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Original dispatch organization" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Dispatch transfer" }));
   expect(await screen.findByText(/dispatch outcome is unconfirmed/)).toBeVisible();
   expect(screen.getByLabelText("Approved transfer")).toHaveValue(saved.id);
 });
@@ -236,6 +241,7 @@ it.each([401, 403])("scopes late dispatch %s quarantine to the original tenant",
   await act(async () => finish(failure(status, "forbidden")));
   expect(screen.queryByText(/The server denied dispatch/)).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Original dispatch organization" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Dispatch transfer" }));
   expect(await screen.findByText(/The server denied dispatch/)).toBeVisible();
   expect(screen.queryByRole("button", { name: "Retry same dispatch" })).not.toBeInTheDocument();
 });

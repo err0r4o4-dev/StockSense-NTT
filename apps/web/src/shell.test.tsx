@@ -69,13 +69,13 @@ it("keeps organization creation collapsed until explicitly opened", async () => 
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   client.setQueryData(["organizations"], { items: [] });
   render(<QueryClientProvider client={client}><MemoryRouter><OrganizationContext><Shell><p>Operational page</p></Shell></OrganizationContext></MemoryRouter></QueryClientProvider>);
-  expect(screen.queryByLabelText("Organization name")).not.toBeInTheDocument();
+  expect(screen.queryByRole("dialog", { name: "Create organization" })).not.toBeInTheDocument();
   const toggle = screen.getByRole("button", { name: "New organization" });
   await userEvent.click(toggle);
   expect(toggle).toHaveAttribute("aria-expanded", "true");
   expect(screen.getByLabelText("Organization name")).toBeVisible();
-  await userEvent.click(toggle);
-  expect(screen.queryByLabelText("Organization name")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("dialog", { name: "Create organization" })).not.toBeInTheDocument();
 });
 
 it("searches workspace navigation and updates the breadcrumb after choosing a result", async () => {

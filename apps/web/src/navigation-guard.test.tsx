@@ -41,3 +41,17 @@ it("protects draft inputs outside a native form, including an import workspace",
   await userEvent.click(screen.getByRole("button", { name: "Stay on page" }));
   expect(screen.getByLabelText("Draft source")).toHaveValue("Unsubmitted export");
 });
+
+it("protects organization drafts mounted in the shell header", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ items: [] }))));
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+  client.setQueryData(["organizations"], { items: [] });
+  const router = createMemoryRouter([{ path: "*", element: <QueryClientProvider client={client}><OrganizationContext><Shell><OperationalRoutes /></Shell></OrganizationContext></QueryClientProvider> }], { initialEntries: ["/dashboard"] });
+  render(<RouterProvider router={router} />);
+  await userEvent.click(screen.getByRole("button", { name: "New organization" }));
+  await userEvent.type(screen.getByLabelText("Organization name"), "Unsaved organization");
+  await act(async () => { void router.navigate("/inventory/balances"); });
+  expect(await screen.findByRole("dialog", { name: "Unsaved changes" })).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Stay on page" }));
+  expect(screen.getByLabelText("Organization name")).toHaveValue("Unsaved organization");
+});

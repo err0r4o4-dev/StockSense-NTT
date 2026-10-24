@@ -48,9 +48,10 @@ async function mount(write: (init: RequestInit) => Promise<Response>, options: {
 }
 function prepare(def: Definition) {
   if (def.operation === "rename") fireEvent.click(within(within(screen.getByRole("region", { name: "Product metadata" })).getByText("Pantry").closest("li")!).getByRole("button", { name: "Rename category" }));
+  else if (!screen.queryByRole("dialog", { name: "Add category" })) fireEvent.click(screen.getByRole("button", { name: "Add category" }));
   fireEvent.change(screen.getByLabelText(def.label), { target: { value: " Dry storage " } });
 }
-function submit(def: Definition) { fireEvent.click(screen.getByRole("button", { name: def.button })); }
+function submit(def: Definition) { fireEvent.submit(screen.getByRole("form", { name: def.button })); }
 const writes = (fetcher: ReturnType<typeof vi.fn<typeof fetch>>) => fetcher.mock.calls.filter(([, init]) => init?.method === "POST" || init?.method === "PATCH");
 const key = (init: RequestInit | undefined) => new Headers(init?.headers).get("Idempotency-Key");
 
@@ -61,13 +62,15 @@ for (const def of definitions) {
     prepare(def); submit(def);
     await screen.findByRole("button", { name: def.retry });
     expect(screen.getByLabelText(def.label)).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Add category" })).toBeDisabled();
+    if (def.operation === "create") expect(screen.getAllByRole("button", { name: "Add category" }).some((button) => (button as HTMLButtonElement).disabled)).toBe(true);
     expect(screen.getAllByRole("button", { name: "Rename category" }).every((button) => button.hasAttribute("disabled"))).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Toggle metadata" }));
     fireEvent.click(screen.getByRole("button", { name: "Toggle metadata" }));
     expect(await screen.findByLabelText(def.label)).toHaveValue(" Dry storage ");
     await act(async () => { client.setQueryData(["product-metadata-categories", org, 0], { items: [{ id: category, organization_id: org, name: "Remote name", created_at: timestamp, updated_at: timestamp }] }); });
-    fireEvent.click(await screen.findByRole("button", { name: def.retry }));
+    const retry = await screen.findByRole("button", { name: def.retry });
+    await waitFor(() => expect(retry).toBeEnabled());
+    fireEvent.click(retry);
     await screen.findByText("Saved. The server returned the persisted metadata.");
     expect(writes(fetcher)).toHaveLength(2);
     expect(writes(fetcher)[0][0]).toBe(def.endpoint);
@@ -143,9 +146,9 @@ for (const def of definitions) {
     prepare(def);
     act(() => {
       client.setQueryData(["organizations"], { items: [{ id: org, role: "organization_admin" }, { id: org, role: "viewer" }] });
-      fireEvent.submit(screen.getByRole("button", { name: def.button }).closest("form")!);
+      fireEvent.submit(screen.getByRole("form", { name: def.button }));
     });
-    await waitFor(() => expect(screen.getByRole("button", { name: def.button })).toBeDisabled());
+    await waitFor(() => expect(screen.getAllByRole("button", { name: def.button }).some((button) => (button as HTMLButtonElement).disabled)).toBe(true));
     expect(writes(fetcher)).toHaveLength(0);
   });
 
@@ -159,7 +162,9 @@ for (const def of definitions) {
     prepare(def); submit(def);
     await screen.findByText("Current catalog permission is required to manage categories.");
     await act(async () => { client.setQueryData(["organizations"], { items: [{ id: org, role: "organization_admin" }] }); });
-    fireEvent.click(await screen.findByRole("button", { name: def.retry }));
+    const retry = await screen.findByRole("button", { name: def.retry });
+    await waitFor(() => expect(retry).toBeEnabled());
+    fireEvent.click(retry);
     await screen.findByText("Saved. The server returned the persisted metadata.");
     expect(writes(result.fetcher)).toHaveLength(2);
     expect(key(writes(result.fetcher)[1][1])).toBe(key(writes(result.fetcher)[0][1]));

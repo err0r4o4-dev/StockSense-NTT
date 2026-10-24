@@ -214,6 +214,6 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
         </div>)}
       </div>
       {!filtered.length && <div className="ss-select-empty" role="status"><SearchX size={20} aria-hidden="true" />{t(term ? "No loaded choices match." : "No choices available.")}</div>}
-    </div>, document.body)}
+    </div>, control.current?.closest("dialog[open]") ?? document.body)}
   </div>;
 });

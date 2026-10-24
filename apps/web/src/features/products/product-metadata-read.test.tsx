@@ -42,6 +42,7 @@ async function mount(def: Definition, read: () => Promise<Response> = async () =
   return { client, fetcher, key: ["product-metadata-" + def.noun, org, product, 0] };
 }
 function draft(def: Definition) {
+  if (!screen.queryByRole("dialog", { name: def.add })?.hasAttribute("open")) fireEvent.click(screen.getByRole("button", { name: def.add }));
   fireEvent.change(screen.getByLabelText(def.label), { target: { value: def.kind === "barcode" ? "000456" : " crate " } });
   if (def.kind === "unit") fireEvent.change(screen.getByLabelText("Conversion (thousandths)"), { target: { value: "00024000" } });
 }

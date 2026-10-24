@@ -25,7 +25,10 @@ function mount(Component: typeof Transfers, write?: (options?: RequestInit) => R
   render(<QueryClientProvider client={client}><MemoryRouter><OrganizationContext><Component /></OrganizationContext></MemoryRouter></QueryClientProvider>);
   return fetcher;
 }
-function scopedForm(heading: string) { return within(screen.getByRole("heading", { name: heading }).closest("form")!); }
+function scopedForm(heading: string) {
+  if (!screen.queryByRole("dialog", { name: heading })) fireEvent.click(screen.getByRole("button", { name: heading }));
+  return within(screen.getByRole("dialog", { name: heading }));
+}
 async function fillCreation(heading: string, quantity: string) {
   const scope = scopedForm(heading);
   await waitFor(() => expect(scope.getByLabelText("Product")).not.toBeDisabled());
@@ -68,6 +71,7 @@ for (const Component of [PurchaseOrders, Transfers]) {
     await waitFor(() => expect(scope.getByLabelText(Component === Transfers ? "Transfer ID" : "Purchase order ID")).toHaveValue(""));
     expect(scope.getByLabelText("Accepted quantity (thousandths)")).toHaveValue("0");
     expect(scope.getByLabelText("Damaged / rejected quantity (thousandths)")).toHaveValue("0");
+    scopedForm(Component === Transfers ? "Receive transfer" : "Receive order");
     fillReferences();
     fireEvent.change(scope.getByLabelText("Accepted quantity (thousandths)"), { target: { value: "999999999999.99999" } });
     expect(scope.getByLabelText("Accepted quantity (thousandths)")).toHaveValue("999999999999.99999");

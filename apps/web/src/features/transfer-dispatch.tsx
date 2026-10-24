@@ -1,3 +1,4 @@
+import { ActionDialog, DialogSubmit, useActionDialog, useDialogForm } from "../ui/action-dialog";
 import { Select } from "../ui/select";
 import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
@@ -19,7 +20,7 @@ type Attempt = { id: string; key: string; uncertain?: boolean };
 
 export function TransferDispatch() {
   const { organizationId } = useOrganization();
-  return <DispatchAccess key={organizationId} organizationId={organizationId} />;
+  return <ActionDialog triggerIcon={false} key={organizationId} title={"Dispatch transfer"} triggerLabel={"Dispatch transfer"} size="large"><DispatchAccess organizationId={organizationId} /></ActionDialog>;
 }
 
 function DispatchAccess({ organizationId }: { organizationId: string }) {
@@ -129,7 +130,9 @@ function DispatchForm({ organizationId, canSubmit, onDenied }: { organizationId:
   const ready = !loading && query.isSuccess;
   const changePage = (next: number) => { setSelected(""); setOffset(next); };
   const refresh = () => { changePage(0); void client.invalidateQueries({ queryKey: ["dispatch-transfers", organizationId, 0], exact: true, refetchType: "all" }); };
-  return <form className="panel form-panel" noValidate onSubmit={(event) => { event.preventDefault(); newDispatch(); }}>
+  const dialog = useActionDialog();
+  useDialogForm({ dirty: Boolean(selected), busy: working, uncertain, onDiscard: () => setSelected(""), success: mutation.isSuccess, successMessage: "Dispatch accepted by the server. Saved transfers, inventory and movements are refreshing." });
+  return <form id={dialog.formId} className="panel form-panel" noValidate onSubmit={(event) => { event.preventDefault(); newDispatch(); }}>
     <h2><Text value="Dispatch approved transfer" /></h2>
     <p className="field-help"><Text value="Dispatch an approved transfer." /></p>
     <InfoDetails summary="About dispatch"><ul><li><Text value="Approval, branch access and reserved stock are checked before dispatch." /></li><li><Text value="Goods in transit are not available for sale." /></li></ul></InfoDetails>
@@ -148,7 +151,7 @@ function DispatchForm({ organizationId, canSubmit, onDenied }: { organizationId:
     {offset >= 100_000 && <p><Text value="The server offset limit is reached. This view cannot browse further approved transfers." /></p>}
     {working && <p role="status"><Text value="Dispatching the saved transfer. Do not submit a replacement while its outcome is unknown." /></p>}
     {(mutation.isError || uncertain) && <p className="form-error" role="alert">{uncertain ? tr("The dispatch outcome is unconfirmed. Retry the same dispatch to reconcile it; do not submit a replacement. Recovery details remain in this session only; after reload inspect saved transfers and movements before submitting again.") : tr("The server rejected dispatch. Refresh approved transfers and check current approval and stock before trying again.")}</p>}
-    {uncertain ? <button className="button" type="button" onClick={() => attempt && send(attempt)}><Text value="Retry same dispatch" /></button> : ready && <button className="button" disabled={working || !selected || !query.data?.items.some((item) => item.id === selected)}>{working ? tr("Dispatching…") : tr("Dispatch transfer")}</button>}
+    {uncertain ? <DialogSubmit className="button" type="button" onClick={() => attempt && send(attempt)}><Text value="Retry same dispatch" /></DialogSubmit> : ready && <DialogSubmit className="button" disabled={working || !selected || !query.data?.items.some((item) => item.id === selected)}>{working ? tr("Dispatching…") : tr("Dispatch transfer")}</DialogSubmit>}
     {mutation.isSuccess && <p role="status"><Text value="Dispatch accepted by the server. Saved transfers, inventory and movements are refreshing." /></p>}
   </form>;
 }

@@ -1,3 +1,4 @@
+import { ActionDialog, DialogSubmit, useActionDialog, useDialogForm } from "../ui/action-dialog";
 import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
 import { InfoDetails } from "../ui/info-details";
@@ -63,16 +64,18 @@ function ReleaseForm({ organizationId, documentId, canRelease, onDenied }: { org
   const send = (current: Attempt) => { if (inFlight.current || !mounted.current || !canRelease() || client.isMutating({ mutationKey, exact: true }) > 0) return; const cached = client.getQueryData<Attempt>(attemptKey); const pending = cached?.key === current.key ? { ...current, uncertain: current.uncertain || cached.uncertain } : current; inFlight.current = true; setAttempt(pending); client.setQueryDefaults(["purchase-release-attempt"], { gcTime: Infinity }); client.setQueryData(attemptKey, pending); mutation.mutate(pending); };
   const working = mutation.isPending || pendingWrites > 0;
   const uncertain = Boolean(attempt) && !working;
-  return <form className="panel form-panel" noValidate onSubmit={form.handleSubmit((input) => { if (!attempt) send({ input, key: crypto.randomUUID(), uncertain: false }); })}>
+  const dialog = useActionDialog();
+  useDialogForm({ dirty: form.formState.isDirty, busy: working, uncertain, onDiscard: () => form.reset(), success: mutation.isSuccess, successMessage: "Release confirmed by the server. Saved orders and approvals are refreshing." });
+  return <form id={dialog.formId} className="panel form-panel" noValidate onSubmit={form.handleSubmit((input) => { if (!attempt) send({ input, key: crypto.randomUUID(), uncertain: false }); })}>
     <h2><Text value="Release order" /></h2>
     <p className="field-help"><Text value="Release the current approved purchase order." /></p>
     <InfoDetails summary="About releasing an order"><ul><li><Text value="The current approval and access are checked when releasing." /></li></ul></InfoDetails>
     {documentId && attempt && attempt.input.id !== documentId && <p role="status"><Text value="An earlier operation for another document must be reconciled first." /></p>}<fieldset disabled={Boolean(attempt) || working}><Field label={tr("Purchase order ID")} error={form.formState.errors.id?.message}><input className={fieldClass} readOnly={Boolean(documentId)} {...form.register("id")} /></Field></fieldset>
     {working && <p role="status"><Text value="Releasing the order. Do not submit a replacement while its outcome is unknown." /></p>}
     {(mutation.isError || uncertain) && <p className="form-error" role="alert">{uncertain ? tr("The release outcome is unconfirmed. Retry the same release to reconcile it; do not create a replacement. Recovery details remain in this session only; after a reload, inspect saved orders before submitting again.") : tr("The server rejected this release. Check the saved order and approval before trying again.")}</p>}
-    {uncertain ? <button className="button" type="button" onClick={() => attempt && send(attempt)}><Text value="Retry same release" /></button> : <button className="button" disabled={working}>{working ? tr("Processing…") : tr("Release order")}</button>}
+    {uncertain ? <DialogSubmit className="button" type="button" onClick={() => attempt && send(attempt)}><Text value="Retry same release" /></DialogSubmit> : <DialogSubmit className="button" disabled={working}>{working ? tr("Processing…") : tr("Release order")}</DialogSubmit>}
     {mutation.isSuccess && <p role="status"><Text value="Release confirmed by the server. Saved orders and approvals are refreshing." /></p>}
   </form>;
 }
 
-export function PurchaseRelease({ documentId }: { documentId?: string } = {}) { const { organizationId } = useOrganization(); return <ReleaseAccess key={`${organizationId}:${documentId}`} organizationId={organizationId} documentId={documentId} />; }
+export function PurchaseRelease({ documentId }: { documentId?: string } = {}) { const { organizationId } = useOrganization(); return <ActionDialog triggerIcon={false} key={`${organizationId}:${documentId}`} title={"Release order"} triggerLabel={"Release order"} size="small"><ReleaseAccess organizationId={organizationId} documentId={documentId} /></ActionDialog>; }

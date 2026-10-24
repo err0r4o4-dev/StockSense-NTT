@@ -134,6 +134,7 @@ describe("stock count permissions and lifecycle", () => {
     act(() => {
       client.setQueryData(["organizations"], { items: [{ id: organizationId, role: "viewer" }] });
       fireEvent.click(button);
+      fireEvent.click(button);
     });
     await countPanel().findByText("Stock access must be verified again before changing counts.");
     expect(submitted).toEqual([]);
@@ -154,6 +155,7 @@ describe("inventory count request", () => {
   async function enterCount(value: string, submitted: unknown[], beforeSubmit?: (client: QueryClient) => void) {
     const client = mount("inventory_operator", [], submitted);
     const panel = countPanel();
+    fireEvent.click(await panel.findByRole("button", { name: "Save count draft" }));
     await panel.findByRole("option", { name: "Saved backroom" });
     await panel.findByRole("option", { name: "Saved apples" });
     fireEvent.change(panel.getByLabelText("Count location"), { target: { value: locationId } });
@@ -161,7 +163,7 @@ describe("inventory count request", () => {
     fireEvent.change(panel.getByLabelText("Counted quantity (thousandths)"), { target: { value } });
     fireEvent.change(panel.getByLabelText("Reconciliation reason"), { target: { value: "Weekly reconciliation" } });
     if (beforeSubmit) act(() => beforeSubmit(client));
-    fireEvent.submit(panel.getByRole("button", { name: "Save count draft" }).closest("form")!);
+    fireEvent.submit(panel.getByLabelText("Counted quantity (thousandths)").closest("form")!);
     return panel;
   }
 

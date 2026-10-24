@@ -20,6 +20,7 @@ it("selects a saved receivable document and restricts product choices to its lin
     return new Response(JSON.stringify({ items: [] }));
   }));
   render(<QueryClientProvider client={client}><OrganizationContext><GoodsReceiptForm noun="purchase-orders" selectDocument /></OrganizationContext></QueryClientProvider>);
+  await userEvent.click(await screen.findByRole("button", { name: "Receive order" }));
   const option = await screen.findByRole("option", { name: /Saved supplier/ });
   await userEvent.selectOptions(screen.getByLabelText("Purchase order ID"), option);
   await userEvent.selectOptions(screen.getByLabelText("Received product"), product);
@@ -30,6 +31,6 @@ it("selects a saved receivable document and restricts product choices to its lin
   await userEvent.type(screen.getByLabelText("Accepted quantity (thousandths)"), "1250");
   await act(async () => { client.setQueryData(["purchase-orders", organization, "receiving", "released", 0], { items: [], next_offset: null }); });
   await waitFor(() => expect(screen.getByRole("button", { name: "Receive order" })).toBeDisabled());
-  await act(async () => { fireEvent.submit(screen.getByRole("button", { name: "Receive order" }).closest("form")!); });
+  await act(async () => { fireEvent.submit(screen.getByLabelText("Purchase order ID").closest("form")!); });
   expect(vi.mocked(fetch).mock.calls.some((call) => (call[1] as RequestInit | undefined)?.method === "POST")).toBe(false);
 });

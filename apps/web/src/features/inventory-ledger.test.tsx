@@ -92,8 +92,8 @@ it("refetches the ledger after a successful existing inventory-adjustment respon
     if (url.endsWith("/products")) return response([{ id: saved.product_id, name: "Saved product" }]);
     return response([]);
   }));
-  const form = (await screen.findByRole("button", { name: "Record inventory adjustment" })).closest("form")!;
-  const clientFields = within(form);
+  await userEvent.click(await screen.findByRole("button", { name: "Record inventory adjustment" }));
+  const clientFields = within(screen.getByRole("dialog", { name: "Record inventory adjustment" }));
   await act(() => client.invalidateQueries({ queryKey: ["locations"] }));
   await act(() => client.invalidateQueries({ queryKey: ["products"] }));
   const selectLocation = clientFields.getByLabelText("Location");

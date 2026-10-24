@@ -9,6 +9,7 @@ import { Text } from "../../i18n/text";
 import { ApiError, apiRequest, list } from "../../lib/api";
 import { nonnegativeIntegerText } from "../../lib/integer-text";
 import "./catalog-create.css";
+import { ActionDialog, DialogSubmit, useActionDialog, useDialogForm } from "../../ui/action-dialog";
 
 type Noun = "product" | "supplier";
 type Attempt = { input: Record<string, unknown>; key: string; uncertain: boolean };
@@ -40,6 +41,7 @@ function catalogAccess(snapshot: unknown, organizationId: string) {
 
 export function CatalogCreation({ noun }: { noun?: Noun } = {}) {
   const { organizationId } = useOrganization();
+  if (!noun) return <div className="two-col">{(["product", "supplier"] as const).map((kind) => <ActionDialog key={`${organizationId}:${kind}`} title={kind === "product" ? "Add product" : "Add supplier"} triggerLabel={kind === "product" ? "Add product" : "Add supplier"}><CreationAccess organizationId={organizationId} noun={kind} /></ActionDialog>)}</div>;
   return <CreationAccess key={`${organizationId}:${noun}`} organizationId={organizationId} noun={noun} />;
 }
 
@@ -72,6 +74,7 @@ function CreationAccess({ organizationId, noun }: { organizationId: string; noun
 }
 
 function CreationForm({ organizationId, noun, canSubmit, onDenied }: { organizationId: string; noun: Noun; canSubmit: () => boolean; onDenied: () => void }) {
+  const { formId } = useActionDialog();
   const { t: tr } = useI18n();
   const client = useQueryClient();
   const definition = definitions[noun];
@@ -121,7 +124,8 @@ function CreationForm({ organizationId, noun, canSubmit, onDenied }: { organizat
   };
   const working = mutation.isPending || pending > 0;
   const uncertain = Boolean(attempt) && !working;
-  return <form className="panel form-panel" aria-label={tr(definition.title)} noValidate onSubmit={form.handleSubmit((input) => {
+  useDialogForm({ dirty: form.formState.isDirty, busy: working, uncertain, onDiscard: () => form.reset(blank), success: mutation.isSuccess && !attempt && canSubmit(), successMessage: "Creation confirmed by the server." });
+  return <form id={formId} className="panel form-panel" aria-label={tr(definition.title)} noValidate onSubmit={form.handleSubmit((input) => {
     if (!client.getQueryData(attemptKey)) send({ input: { ...input }, key: crypto.randomUUID(), uncertain: false });
   })}>
     <div className="panel-heading"><h2>{tr(definition.title)}</h2><p><Text value="Required values are sent directly to the operational API." /></p></div>
@@ -133,7 +137,7 @@ function CreationForm({ organizationId, noun, canSubmit, onDenied }: { organizat
     {working && <p role="status"><Text value="Saving catalog record. Wait for confirmation before creating another." /></p>}
     {uncertain && <p role="alert"><Text value="The creation outcome is unconfirmed. Retry the same creation to reconcile it. Recovery remains in this session only; after a reload, inspect saved catalog records before creating another." /></p>}
     {mutation.isError && !uncertain && <p role="alert"><Text value="The server rejected this creation. Correct the draft before trying again." /></p>}
-    {uncertain ? <button className="button" type="button" onClick={() => attempt && send({ ...attempt, uncertain: true })}><Text value="Retry same creation" /></button> : <button className="button" type="submit" disabled={working}>{working ? tr("Saving…") : tr(definition.title)}</button>}
+    {uncertain ? <DialogSubmit className="button" type="button" onClick={() => attempt && send({ ...attempt, uncertain: true })}><Text value="Retry same creation" /></DialogSubmit> : <DialogSubmit className="button" disabled={working}>{working ? tr("Saving…") : tr(definition.title)}</DialogSubmit>}
     {mutation.isSuccess && !attempt && <p role="status"><Text value="Creation confirmed by the server." /></p>}
   </form>;
 }

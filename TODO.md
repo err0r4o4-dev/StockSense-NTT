@@ -6,6 +6,19 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 
 ## Open delivery work
 
+### System-wide action dialogs
+- [/] Build the shared accessible centered dialog, dirty/pending/uncertain protection, sticky actions and dropdown integration; migrate organization and catalog/location creation launchers.
+- [ ] Migrate all existing catalog, workflow/inventory, approvals/policies, import and forecast action forms; retain page tables/search/filtering, direct URLs, permissions and original mutation recovery.
+- [ ] Verify full web regressions, EN/TH desktop/mobile browser flows and independent review. Plan: `docs/superpowers/plans/2026-10-25-system-action-dialogs.md`. No deployment or database changes.
+
+### Real retail dataset preparation
+- [x] Download official UCI archive and source/license metadata; preserve raw SHA-256/CRC evidence outside Git. Process all 1,067,371 rows into 531,048 daily observations, 4,877 SKUs and 133 bounded CSVs. Final: `.local/datasets/uci/prepared-v3/`.
+- [x] Implement source-isolated streaming M5/Favorita/UCI adapters and local worker evaluation; fixture regressions cover Decimal precision, returns, duplicates, price joins, gaps, file bounds and immutable reuse. Full scripts suite 73/73 and worker 80/80 pass.
+- [x] Validate all UCI files with the actual web CSV parser; exact SKU and global source-ID checks pass, estimated request maximum 934,611 bytes. Actual fallback outer holdouts and explicitly synthetic planning scenarios: `.local/datasets/uci/evaluation-v2/`.
+- [x] Document source terms, measured profiles, field mappings, safe local-only preview and runnable authenticated commands: `docs/data/retail-datasets.md` and `docs/data/retail-datasets-validation.json`. No operational import or database mutation.
+- [?] Download/profile/validate actual M5 and Favorita data and authenticated terms: official APIs return 401; resume after local Kaggle authentication and separate competition-rule acceptance. Adapters currently have fixture evidence only.
+- [?] Measure LightGBM versus seasonal-naive on eligible real series: UCI's longest observed run is 11 days, below 28; resume with at least 35 contiguous observed days for a separate seven-day outer holdout, potentially from authenticated Kaggle sources. Do not fill missing rows or shift dates.
+
 ### Submission readiness: deployed AI and signed workflow
 - [x] Verify committed source `c49a0eb` independently of in-progress workspace edits: web 1,372/1,372, AI 80/80, lint/typecheck/build and bundle 3/3 pass. Archive-only CRLF contract failure was traced to checkout line endings; regenerated artifacts match committed bytes and check passes. Evidence: `docs/deployment/submission-readiness-2026-10-25.md`.
 - [x] Verify the live staging frontend/API/login boundary and deployed worker/version: anonymous smoke 13/13; frontend `d4bc7a3`, Lambda Active, worker 1/1 HEALTHY. User completed interactive sign-in in ephemeral Playwright session `stocksense-submit-20261025`; authenticated `/me` and `/organizations` return 200, but the account has 0 memberships/organizations. No signed forecast or business transaction is claimed.

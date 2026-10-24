@@ -146,6 +146,7 @@ describe("transfer approvals UI", () => {
     }));
 
     mount(<Transfers />);
+    await user.click(screen.getByRole("button", { name: "Create transfer" }));
 
     expect(await screen.findByText(`Transfer ${transferId}`)).toBeInTheDocument();
     expect(screen.getAllByText("Pending approval").length).toBeGreaterThanOrEqual(1);

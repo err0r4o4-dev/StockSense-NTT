@@ -35,6 +35,7 @@ it("switches shell and validation immediately while preserving draft and organiz
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<I18nProvider initialLocale="en"><QueryClientProvider client={client}><OrganizationContext><MemoryRouter initialEntries={["/catalog"]}><Shell><Catalog /></Shell></MemoryRouter></OrganizationContext></QueryClientProvider></I18nProvider>);
   await screen.findByRole("option", { name: /Original organization/ });
+  await userEvent.click(screen.getByRole("button", { name: "Add product" }));
   await userEvent.type(screen.getByLabelText("Product name"), "Original product ไทย");
   const safety = screen.getByLabelText("Safety stock (thousandths)");
   await userEvent.type(safety, "1.2");

@@ -64,7 +64,6 @@ a { color: inherit; }
 .organization { align-items: center; flex-wrap: wrap; max-width: min(100%, 680px); }
 .organization select { max-width: 360px; min-width: 0; width: min(100%, 360px); }
 .organization-toggle { background: var(--ss-surface); color: var(--ss-primary-deep); padding: .5rem .75rem; }
-#organization-create { position: absolute; right: 0; top: 100%; width: min(360px, calc(100vw - 2rem)); z-index: 6; }
 .organization .form-panel { background: var(--ss-surface); display: grid; margin-top: .5rem; }
 .icon-button.menu, .icon-button.close { display: none; }
 .approval-sections, .approval-pagination { align-items: center; display: flex; flex-wrap: wrap; gap: .75rem; }

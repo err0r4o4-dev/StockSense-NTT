@@ -168,7 +168,6 @@ jobs:
           role-session-name: backend-artifact-${{ github.run_id }}
           role-duration-seconds: 1800
           aws-region: ap-southeast-1
-          allowed-account-ids: '163362228763'
           unset-current-credentials: true
       - name: Publish and verify immutable storage; enforce image scan gate
         env:

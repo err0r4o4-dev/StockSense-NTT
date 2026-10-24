@@ -68,6 +68,8 @@ jobs:
         timeout-minutes: 1
       - run: node --test scripts/test_deploy_staging_web.mjs
         timeout-minutes: 1
+      - run: node --test scripts/test_publish_staging_backend.mjs
+        timeout-minutes: 1
       - name: Verify production entry and deferred feature graph
         run: node --test scripts/test_web_bundle.mjs
         timeout-minutes: 1

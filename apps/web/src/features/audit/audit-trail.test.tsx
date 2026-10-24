@@ -27,6 +27,7 @@ it("requests bounded server pages and displays raw event fields, not invented be
   expect(table.querySelector("time")).toHaveAttribute("dateTime", "2026-10-20T15:00:00Z");
   expect(table).toHaveTextContent("Oct 20, 2026");
   expect(table).not.toHaveTextContent("/inventory/adjustments/21");
+  await userEvent.click(screen.getByText("About audit events"));
   expect(screen.getByText(/not a complete export/i)).toBeVisible();
   expect(fetcher.mock.calls[0][0]).toBe("/api/v1/audit?limit=21&offset=0");
   expect(new Headers(fetcher.mock.calls[0][1]?.headers).get("X-Organization-ID")).toBe(organization);

@@ -3,6 +3,7 @@ import { Component, lazy, Suspense, type ReactNode, type ComponentType } from "r
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { navigation } from "./navigation";
 import { Catalog, Dashboard, useOrganization } from "./app";
+import { LoaderCircle } from "lucide-react";
 
 const Locations = lazy(() => import("./features/operations").then((module) => ({ default: module.Locations })));
 const Inventory = lazy(() => import("./features/operations").then((module) => ({ default: module.Inventory })));
@@ -27,7 +28,7 @@ class RouteBoundary extends Component<{ children: ReactNode }, { failed: boolean
 export function OperationalRoutes() {
   const location = useLocation();
   const { organizationId } = useOrganization();
-  return <RouteBoundary key={`${organizationId}:${location.pathname}`}><Suspense fallback={<div className="state" role="status"><Text value="Loading page…" /></div>}><Routes>
+  return <RouteBoundary key={`${organizationId}:${location.pathname}`}><Suspense fallback={<div className="state" role="status"><LoaderCircle className="loading-icon" aria-hidden="true" size={20} /><Text value="Loading page…" /></div>}><Routes>
     {navigation.map((area) => {
       const components: Record<string, ComponentType<{ view?: string }>> = { "/catalog": Catalog, "/locations": Locations, "/inventory": Inventory, "/sales": SalesImport, "/intelligence": Intelligence, "/purchase-orders": PurchaseOrders, "/approvals": Approvals, "/transfers": Transfers, "/replenishments": Replenishments };
       const Task = components[area.path];

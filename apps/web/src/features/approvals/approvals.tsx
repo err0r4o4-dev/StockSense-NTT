@@ -2,6 +2,7 @@ import { useI18n } from "../../i18n/provider";
 import { formatDate, formatNumber, formatMoney, formatQuantity } from "../../i18n/core";
 import { StatusBadge } from "../../ui/status-badge";
 import { Text } from "../../i18n/text";
+import { InfoDetails } from "../../ui/info-details";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -32,7 +33,8 @@ function DecisionForm({ order, onSuccess }: { order: PurchaseOrder; onSuccess: (
   return <form className="form-panel" onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
     <Field label={tr("Decision")}><select className={fieldClass} {...form.register("action")}><option value="approve"><Text value="Approve current step" /></option><option value="reject"><Text value="Reject order" /></option><option value="request-changes"><Text value="Request changes" /></option></select></Field>
     <Field label={tr("Decision reason")} error={form.formState.errors.reason?.message}><textarea className={fieldClass} rows={3} maxLength={2000} {...form.register("reason")} /></Field>
-    <p className="field-help"><Text value="A reason is required when requesting changes. The server revalidates role, branch, creator restrictions, expiry, document version and step." /></p>
+    <p className="field-help"><Text value="Add a reason when requesting changes." /></p>
+    <InfoDetails summary="About approval decisions"><p><Text value="The role, branch, document version and approval step are checked when saving." /></p></InfoDetails>
     <MutationError error={mutation.error} />
     <button className={form.watch("action") === "reject" ? "button button-danger" : "button"} disabled={mutation.isPending}>{mutation.isPending ? tr("Recording…") : tr("Record decision")}</button>
   </form>;
@@ -78,7 +80,8 @@ function TransferDecisionForm({ transfer, onSuccess }: { transfer: TransferOrder
   return <form className="form-panel" onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
     <Field label={tr("Decision")}><select className={fieldClass} {...form.register("action")}><option value="approve"><Text value="Approve current step" /></option><option value="reject"><Text value="Reject transfer" /></option></select></Field>
     <Field label={tr("Decision reason")} error={form.formState.errors.reason?.message}><textarea className={fieldClass} rows={3} maxLength={2000} {...form.register("reason")} /></Field>
-    <p className="field-help"><Text value="The server revalidates role, branch, creator restrictions, expiry, document version and step." /></p>
+    <p className="field-help"><Text value="Record the decision for the current approval step." /></p>
+    <InfoDetails summary="About approval decisions"><p><Text value="The role, branch, document version and approval step are checked when saving." /></p></InfoDetails>
     <MutationError error={mutation.error} />
     <button className={form.watch("action") === "reject" ? "button button-danger" : "button"} disabled={mutation.isPending}>{mutation.isPending ? tr("Recording…") : tr("Record decision")}</button>
   </form>;

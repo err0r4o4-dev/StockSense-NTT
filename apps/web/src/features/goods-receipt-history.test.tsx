@@ -37,7 +37,8 @@ it("requests a bounded tenant page and presents full saved identities and exact 
   expect(screen.getByText(saved.document_id)).toBeVisible();
   expect(screen.getByText(saved.actor)).toBeVisible();
   expect(screen.getByText(/Oct 20, 2026/)).toBeVisible();
-  expect(screen.getByText(/not a complete export or a stable snapshot/)).toBeVisible();
+  await userEvent.click(screen.getByText("About receipt history"));
+  expect(screen.getByText(/New receipts can change the page order/)).toBeVisible();
   expect(fetcher.mock.calls[0][0]).toBe("/api/v1/receipts?limit=20&offset=0");
   expect(new Headers(fetcher.mock.calls[0][1]?.headers).get("X-Organization-ID")).toBe(organization);
 });

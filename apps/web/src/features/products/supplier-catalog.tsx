@@ -63,7 +63,7 @@ function SupplierCatalogWorkspace({ organizationId, detailsOnly }: { organizatio
     }}>
       <label htmlFor={searchID}><Text value="Find a catalog supplier" /></label>
       <input id={searchID} className="input" type="search" value={draftSearch} aria-invalid={searchError} aria-describedby={`${searchID}-help${searchError ? ` ${searchID}-error` : ""}`} onChange={(event) => { setDraftSearch(event.target.value); setSearchError(false); }} />
-      <p id={`${searchID}-help`} className="field-help"><Text value="Search saved supplier names, ignoring letter case. Symbols are literal. Use at most 200 characters." /></p>
+      <p id={`${searchID}-help`} className="field-help"><Text value="Search saved supplier names." /></p>
       {searchError && <p id={`${searchID}-error`} role="alert"><Text value="Use at most 200 characters for supplier search." /></p>}
       <div className="catalog-directory-pages">
         <button type="submit" className="secondary-button"><Text value="Find supplier choices" /></button>

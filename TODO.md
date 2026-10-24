@@ -13,7 +13,7 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 - [?] Run a Chronos-2 versus LightGBM benchmark and consider activation; requires an approved model-weight/runtime path plus authorized representative product-location sales history.
 
 ### Professional operational UX
-- [x] Apply the approved EN/TH copy, semantic action/status colors, readable responsive tables and document progress; preserve existing operational safeguards. Full web suite 1,355/1,355, lint, typecheck, build and browser presentation checks pass.
+- [x] Apply the approved EN/TH copy, semantic action/status colors, readable responsive tables and document progress; preserve existing operational safeguards. Long field-help copy now uses concise purpose text with expandable operational details. Full web suite 1,357/1,357, lint, typecheck, build and browser presentation checks pass.
 - [x] Add server-wide inventory search/filter/sort with exact display units and persisted names; verify tenant/branch scope, pagination, stale responses and contracts. Inventory regressions and contract source checks pass; authenticated Go/PostgreSQL runtime remains under the existing host Application Control limitation.
 - [x] Verify focused/full web checks, available API checks, EN/TH desktop/mobile browser behavior and independent review. `node .local/verify/operational-ux/browser.cjs` 10/10, `node --test scripts/test_inventory_read_contract.mjs` 4/4, `node scripts/generate-contracts.mjs --check`, `git diff --check`; plan: `docs/superpowers/plans/2026-10-24-operational-ux.md`.
 

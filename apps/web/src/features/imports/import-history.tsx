@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { ApiError, apiRequest } from "../../lib/api";
 import { formatDate, formatNumber } from "../../i18n/core";
+import { InfoDetails } from "../../ui/info-details";
 
 const importsSchema = z.object({ items: z.array(z.object({
   id: z.string().uuid(), organization_id: z.string().uuid(), source: z.string().min(1),
@@ -40,7 +41,8 @@ export function ImportHistory({ organizationId }: { organizationId: string }) {
   const denied = query.error instanceof ApiError && query.error.status === 403;
   return <section className="panel sales-import" aria-label={tr("Saved sales import history")}>
     <h2><Text value="Saved import history" /></h2>
-    <p className="field-help"><Text value="Latest 100 committed imports at most, in server order; this is not a complete export or background-job monitor. Inserted rows exclude duplicate observations." /></p>
+    <p className="field-help"><Text value="View the latest 100 import records." /></p>
+    <InfoDetails summary="About import history"><ul><li><Text value="Only committed imports are shown." /></li><li><Text value="The list contains up to 100 recent records." /></li><li><Text value="Duplicate rows are shown in the Duplicates column." /></li></ul></InfoDetails>
     {!organizationId ? <p><Text value="Select an organization to inspect saved imports." /></p> : <>
       <button className="secondary-button" disabled={query.isFetching} onClick={refresh}><Text value="Refresh import history" /></button>
       {query.isFetching || query.isPending ? <p role="status"><Text value="Loading saved imports…" /></p>

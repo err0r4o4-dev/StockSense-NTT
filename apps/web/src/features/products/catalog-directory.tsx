@@ -71,7 +71,7 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
   const headings = resource === "products" ? ["SKU", "Name", "Unit", "Safety stock"] : ["Name", "Lead time (days)"];
   return <section className="panel catalog-directory" aria-label={tr(label.title)}>
     <h2>{tr(label.title)}</h2>
-    <p className="field-help"><Text value="Find products or suppliers, check their details and manage active or archived records." /></p>
+    <p className="field-help"><Text value="Find and manage products or suppliers." /></p>
     {!organizationId ? <p><Text value="Select an organization to browse the catalog directory." /></p> : <>
       <label htmlFor={`${searchID}-status`}>{tr("Catalog status")}</label>
       <select id={`${searchID}-status`} className="input" value={status} onChange={(event) => { setStatus(event.target.value as CatalogStatus); setOffset(0); }}>
@@ -87,7 +87,7 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
       }}>
         <label htmlFor={searchID}>{tr(resource === "products" ? "Search product SKU or name" : "Search supplier names")}</label>
         <input id={searchID} className="input" type="search" value={draftSearch} aria-invalid={searchError} aria-describedby={`${searchID}-help${searchError ? ` ${searchID}-error` : ""}`} onChange={(event) => { setDraftSearch(event.target.value); setSearchError(false); }} />
-        <p id={`${searchID}-help`} className="field-help">{tr(resource === "products" ? "Search saved product SKUs or names, ignoring letter case. % matches any text; _ matches one character. Spaces are preserved." : "Search saved supplier names, ignoring letter case. Symbols are literal. Use at most 200 characters.")}</p>
+        <p id={`${searchID}-help`} className="field-help">{tr(resource === "products" ? "Search saved product names or SKUs." : "Search saved supplier names.")}</p>
         {searchError && <p id={`${searchID}-error`} role="alert"><Text value="Use at most 200 characters for supplier search." /></p>}
         <div className="catalog-directory-pages">
           <button type="submit" className="secondary-button">{tr(resource === "products" ? "Search product directory" : "Search suppliers")}</button>

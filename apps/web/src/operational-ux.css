@@ -1,5 +1,10 @@
 /* Shared operational language. Keep the existing signed-in mint workspace. */
 .app-shell {
+  --ss-motion-fast: 120ms;
+  --ss-motion-base: 180ms;
+  --ss-motion-panel: 260ms;
+  --ss-ease-standard: cubic-bezier(.2, 0, 0, 1);
+  --ss-ease-emphasized: cubic-bezier(.16, 1, .3, 1);
   --ss-success-ink: #176344;
   --ss-success-bg: #eaf6ee;
   --ss-warning-ink: #854500;
@@ -17,6 +22,7 @@
   border-radius: 6px;
   color: var(--ss-neutral-ink);
   display: inline-flex;
+  gap: 6px;
   font-size: 12px;
   font-weight: 600;
   line-height: 1.5;
@@ -24,6 +30,9 @@
   vertical-align: middle;
   white-space: nowrap;
 }
+.app-shell .status-badge svg { flex: 0 0 auto; }
+.app-shell .state[role="status"] { gap: 8px; }
+.app-shell .loading-status { align-items: center; display: inline-flex; gap: 8px; }
 .app-shell .status-badge[data-tone="success"] { background: var(--ss-success-bg); color: var(--ss-success-ink); }
 .app-shell .status-badge[data-tone="warning"] { background: var(--ss-warning-bg); color: var(--ss-warning-ink); }
 .app-shell .status-badge[data-tone="info"] { background: var(--ss-info-bg); color: var(--ss-info-ink); }
@@ -74,6 +83,8 @@
 .app-shell .data-notes { border-top: 1px solid var(--ss-line); color: var(--ss-muted); font-size: 13px; margin-top: 24px; padding-top: 16px; }
 .app-shell .data-notes summary { cursor: pointer; min-height: 32px; }
 .app-shell .data-notes p { line-height: 1.7; max-width: 72ch; }
+.app-shell .data-notes ul { line-height: 1.7; margin: 8px 0 0; max-width: 72ch; padding-left: 20px; }
+.app-shell .data-notes li + li { margin-top: 4px; }
 .app-shell .table-loading { display: grid; gap: 12px; min-height: 200px; padding: 24px 0; }
 .app-shell .loading-line { background: #e5efea; border-radius: 6px; height: 30px; }
 .app-shell .loading-line:nth-child(2) { width: 88%; }
@@ -113,4 +124,68 @@
 }
 @media (forced-colors: active) {
   .app-shell .status-badge { border: 1px solid CanvasText; }
+}
+
+@keyframes ss-page-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes ss-overlay-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes ss-loading-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell .page {
+    animation: ss-page-enter var(--ss-motion-panel) var(--ss-ease-emphasized) both;
+  }
+
+  .app-shell .sidebar {
+    transition: transform var(--ss-motion-panel) var(--ss-ease-emphasized);
+  }
+
+  .app-shell .navigation-backdrop {
+    animation: ss-overlay-enter var(--ss-motion-base) var(--ss-ease-standard) both;
+  }
+
+  .app-shell .workspace-search-results,
+  .app-shell .workspace-account-panel,
+  .app-shell .workspace-help-panel,
+  .app-shell #organization-create .form-panel {
+    animation: ss-page-enter var(--ss-motion-base) var(--ss-ease-emphasized) both;
+  }
+
+  .app-shell .loading-icon { animation: ss-loading-spin 900ms linear infinite; }
+}
+
+.app-shell :is(.button, .secondary-button, .icon-button, .organization-toggle, .account-link, .workspace-search-clear, .workspace-language .language-select button) {
+  transition:
+    background-color var(--ss-motion-fast) var(--ss-ease-standard),
+    border-color var(--ss-motion-fast) var(--ss-ease-standard),
+    color var(--ss-motion-fast) var(--ss-ease-standard),
+    box-shadow var(--ss-motion-fast) var(--ss-ease-standard),
+    transform var(--ss-motion-fast) var(--ss-ease-standard);
+}
+
+.app-shell :is(.button, .secondary-button):active:not(:disabled) { transform: scale(.985); }
+.app-shell .status-badge { transition: background-color var(--ss-motion-fast) var(--ss-ease-standard), color var(--ss-motion-fast) var(--ss-ease-standard); }
+.app-shell .progress-step-number { transition: background-color var(--ss-motion-base) var(--ss-ease-standard), border-color var(--ss-motion-base) var(--ss-ease-standard), color var(--ss-motion-base) var(--ss-ease-standard); }
+.app-shell .loading-icon { flex: 0 0 auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell .page,
+  .app-shell .navigation-backdrop,
+  .app-shell .workspace-search-results,
+  .app-shell .workspace-account-panel,
+  .app-shell .workspace-help-panel,
+  .app-shell #organization-create .form-panel { animation: none; }
+
+  .app-shell .sidebar { transition: none; }
+  .app-shell :is(.button, .secondary-button, .icon-button, .organization-toggle, .account-link, .workspace-search-clear, .workspace-language .language-select button, .status-badge, .progress-step-number) { transition-duration: 1ms; }
+  .app-shell .loading-icon { animation: none; }
 }

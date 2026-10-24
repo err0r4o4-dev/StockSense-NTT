@@ -1,5 +1,6 @@
 import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
+import { InfoDetails } from "../ui/info-details";
 import { useEffect, useRef, useState } from "react";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -132,7 +133,8 @@ function ReceiptForm({ organizationId, noun, selectDocument, canSubmit, onDenied
   const uncertain = Boolean(attempt) && !working;
   return <form data-navigation-dirty={form.formState.isDirty} className="panel form-panel" noValidate onSubmit={form.handleSubmit((input) => { if (!attempt && selectionCurrent(input)) send({ input, key: crypto.randomUUID() }); })}>
     <h2>{noun === "transfers" ? tr("Receive transfer") : tr("Receive order")}</h2>
-    <p className="field-help"><Text value="Record accepted or rejected goods against one saved document. Go rechecks membership, branch access and remaining quantities." /></p>
+    <p className="field-help"><Text value="Record accepted or rejected quantities for a saved document." /></p>
+    <InfoDetails summary="About receipt quantities"><ul><li><Text value="Receipt quantities are records, not current stock." /></li><li><Text value="Remaining quantities, including rejected goods, are checked when saving." /></li></ul></InfoDetails>
     <fieldset className="receipt-inputs" aria-label={tr("Receipt inputs")} disabled={Boolean(attempt) || working}>
       {selectDocument ? <>
       <Field label="Receiving status"><select className={fieldClass} value={status} onChange={(event) => { setStatus(event.target.value); setOffset(0); form.setValue("id", ""); form.setValue("items.0.product_id", ""); }}><option value={noun === "purchase-orders" ? "released" : "in_transit"}>{tr(noun === "purchase-orders" ? "released" : "in_transit")}</option><option value="partially_received">{tr("partially_received")}</option></select></Field>

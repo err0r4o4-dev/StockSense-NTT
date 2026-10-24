@@ -28,6 +28,14 @@ it("localizes status text without relying on color alone", () => {
   expect(screen.getByText("ระหว่างขนส่ง")).toBeVisible();
 });
 
+it("uses a semantic Lucide icon alongside every status label", () => {
+  render(<StatusBadge value="received" />);
+  const badge = screen.getByText("Received").closest(".status-badge");
+  expect(badge).toBeInTheDocument();
+  expect(badge?.querySelector("svg")).toBeInTheDocument();
+  expect(badge?.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+});
+
 it("gives shared data tables a caption, column headers and a keyboard scrolling region", () => {
   render(<RecordTable items={[{ id: "row", status: "completed", quantity_milli: 1250 }]} columns={[["status", "Status"], ["quantity_milli", "Quantity"]]} label="Order items" />);
   const region = screen.getByRole("region", { name: "Order items" });

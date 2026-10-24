@@ -6,6 +6,7 @@ import { z } from "zod";
 import { useOrganization } from "../app";
 import { ApiError, apiRequest } from "../lib/api";
 import { formatDate, formatNumber } from "../i18n/core";
+import { InfoDetails } from "../ui/info-details";
 
 const quantity = z.number().int().safe().min(0).max(1_000_000_000_000);
 const timestamp = z.string().datetime({ offset: true });
@@ -59,7 +60,8 @@ function ReceiptHistory({ organizationId, documentType }: { organizationId: stri
   const busy = query.isPending || query.fetchStatus !== "idle";
   return <section className="panel receipt-history" aria-label={tr("Goods receipts history")}>
     <h2><Text value="Goods receipts history" /></h2>
-    <p className="field-help"><Text value="Saved accepted and rejected quantities are integer thousandths, not current stock. Go enforces receipt access. New receipts can shift offset pages; this is not a complete export or a stable snapshot." /></p>
+    <p className="field-help"><Text value="Review saved receipt quantities." /></p>
+    <InfoDetails summary="About receipt history"><ul><li><Text value="Receipt quantities are records, not current stock." /></li><li><Text value="New receipts can change the page order." /></li></ul></InfoDetails>
     {!organizationId ? <p><Text value="Select an organization to inspect saved receipts." /></p> : <>
       <button className="secondary-button" disabled={busy} onClick={refresh}><Text value="Refresh latest receipts" /></button>
       {busy ? <p role="status"><Text value="Loading saved receipts…" /></p>

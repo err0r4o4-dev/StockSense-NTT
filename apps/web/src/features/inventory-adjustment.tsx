@@ -1,5 +1,6 @@
 import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
+import { InfoDetails } from "../ui/info-details";
 import { useEffect, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -44,7 +45,8 @@ function AdjustmentWorkspace({ organizationId }: { organizationId: string }) {
   const canManage = Boolean(organizationId && !denied && organizations.isSuccess && organizations.fetchStatus === "idle" && stockAccess(organizations.data, organizationId));
   return <section className="panel" aria-label={tr("Inventory adjustment")}>
     <h2><Text value="Record inventory adjustment" /></h2>
-    <p className="field-help"><Text value="A signed delta changes stock once; it is not an absolute count. Go rechecks membership, branch access and stock constraints when saving." /></p>
+    <p className="field-help"><Text value="Add or subtract stock with a reason." /></p>
+    <InfoDetails summary="About adjustments"><ul><li><Text value="The signed quantity is applied once." /></li><li><Text value="Access and stock limits are checked when saving." /></li></ul></InfoDetails>
     {canManage ? <AdjustmentForm organizationId={organizationId} canSubmit={canSubmit} onDenied={() => { client.setQueryData(denialKey, true); void client.invalidateQueries({ queryKey: ["organizations"] }); }} /> : <>
       <p role={organizations.isFetching ? "status" : undefined}>{organizations.isFetching ? tr("Checking current adjustment access…") : tr("Current stock permission is required to record adjustments. Saved balances and movement history remain read-only.")}</p>
       {denied && <p className="form-error" role="alert"><Text value="The server denied this adjustment. Refresh your access and check the selected branch before trying again." /></p>}

@@ -1,6 +1,7 @@
 import { useI18n } from "../../i18n/provider";
 import { formatNumber } from "../../i18n/core";
 import { Text } from "../../i18n/text";
+import { InfoDetails } from "../../ui/info-details";
 import { useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -89,7 +90,8 @@ function PolicyForm({ policy, onSaved, onCancel, onBusy }: {
         <option value="critical"><Text value="Critical (projected stockout)" /></option>
       </select>
     </Field>
-    <p className="field-help"><Text value="Leave branch, category, or risk empty for an organization-wide policy matching all products and conditions. The highest threshold wins; category-, risk-, and branch-specific rules win equal-threshold ties." /></p>
+    <p className="field-help"><Text value="Leave fields empty to apply a policy across the organization." /></p>
+    <InfoDetails summary="About approval rules"><ul><li><Text value="Higher thresholds take priority." /></li><li><Text value="Specific category, risk or branch rules break equal-threshold ties." /></li></ul></InfoDetails>
     <label className="checkbox-field"><input type="checkbox" {...form.register("require_distinct_approvers")} /><Text value="Require different people for each approval step" /></label>
     {steps.fields.map((step, index) => <fieldset className="approval-step" key={step.id}>
       <legend><Text value="Step" />{" "}{index + 1}</legend>

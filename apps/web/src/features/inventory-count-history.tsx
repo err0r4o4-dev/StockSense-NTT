@@ -1,5 +1,6 @@
 import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
+import { InfoDetails } from "../ui/info-details";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
@@ -43,7 +44,8 @@ export function InventoryCountHistory({ organizationId, canManage, isActing, onA
   const denied = query.error instanceof ApiError && query.error.status === 403;
   return <section className="inventory-count-history" aria-label={tr("Saved count history")}>
     <h3><Text value="Saved physical counts" /></h3>
-    <p className="field-help"><Text value="Counts are absolute observations, not adjustments. All quantities and variances below are supplied by the server. New counts can shift offset pages; this is not a stable snapshot or complete export." /></p>
+    <p className="field-help"><Text value="Review physical counts and recorded variances." /></p>
+    <InfoDetails summary="About physical counts"><ul><li><Text value="Counts record observations; they do not adjust stock." /></li><li><Text value="New counts can change the page order." /></li></ul></InfoDetails>
     {!organizationId ? <p><Text value="Select an organization to inspect saved counts." /></p> : <>
       <button className="secondary-button" disabled={query.fetchStatus !== "idle" || isActing} onClick={refresh}><Text value="Refresh latest counts" /></button>
       {query.fetchStatus !== "idle" || query.isPending ? <p role="status">{query.fetchStatus === "paused" ? tr("Waiting for a connection to refresh saved counts…") : tr("Loading saved counts…")}</p>

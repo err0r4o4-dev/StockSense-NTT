@@ -66,6 +66,13 @@ it("rejects malformed UTF-8 before mapping instead of replacing an exact source 
   expect(screen.getByRole("table", { name: "Reviewed sales rows" })).toHaveTextContent("00001");
 });
 
+it("shows a clear file-picker state before and after selecting a sales file", async () => {
+  mount();
+  expect(screen.getByText("No file selected")).toBeVisible();
+  await upload();
+  expect(await screen.findByText(/CSV · 1 row ready for review/)).toBeVisible();
+});
+
 async function review(text = csv) {
   await screen.findByRole("option", { name: "Central" });
   await userEvent.selectOptions(await screen.findByLabelText("Import branch"), branch);
@@ -128,7 +135,7 @@ it("shows retryable reference-loading errors without allowing partial review", a
   expect(screen.queryByRole("button", { name: "Import reviewed rows" })).not.toBeInTheDocument();
   references.mockImplementation(async () => new Response(JSON.stringify({ items: [] })));
   await userEvent.click(screen.getByRole("button", { name: "Retry product references" }));
-  expect(await screen.findByText(/0 exact saved references/)).toBeVisible();
+  expect(await screen.findByText(/0 saved product references loaded/)).toBeVisible();
 });
 
 it("uses the current reference mode when a pending file read completes", async () => {
@@ -157,7 +164,7 @@ it("discards the old catalog and review when tenant changes during reference loa
   await userEvent.click(screen.getByRole("button", { name: "Switch tenant" }));
   await act(async () => { complete(new Response(JSON.stringify({ items: [{ id: product, sku: "SKU", organization_id: organization }] }))); });
   expect(screen.getByLabelText("Product reference type")).toHaveValue("uuid");
-  expect(screen.queryByText(/exact saved references loaded/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/saved product references loaded/)).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Import reviewed rows" })).not.toBeInTheDocument();
 });
 
@@ -171,7 +178,7 @@ it("requires a new review after refreshing saved reference identities", async ()
   current = replacement;
   await userEvent.click(screen.getByRole("button", { name: "Refresh product references" }));
   expect(screen.queryByRole("button", { name: "Import reviewed rows" })).not.toBeInTheDocument();
-  await screen.findByText(/1 exact saved references loaded/);
+  await screen.findByText(/1 saved product references loaded/);
   await userEvent.click(screen.getByRole("button", { name: "Review sales rows" }));
   expect(screen.getByRole("table", { name: "Reviewed sales rows" })).toHaveTextContent(replacement);
   expect(screen.getByRole("table", { name: "Reviewed sales rows" })).not.toHaveTextContent(product);
@@ -190,7 +197,7 @@ it("does not publish a late first-tenant lookup into a second valid tenant looku
   await userEvent.selectOptions(screen.getByLabelText("Product reference type"), "sku");
   await act(async () => { completeFirst(new Response(JSON.stringify({ items: [{ id: product, sku: "SKU", organization_id: organization }] }))); });
   expect(screen.getByRole("status")).toHaveTextContent("Loading saved product references");
-  expect(screen.queryByText(/exact saved references loaded/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/saved product references loaded/)).not.toBeInTheDocument();
   await act(async () => { completeSecond(new Response(JSON.stringify({ items: [{ id: secondProduct, sku: "SKU", organization_id: secondTenant }] }))); });
   await review("source_id,sku,date,quantity_milli\n00001,SKU,2026-01-01,0");
   expect(screen.getByRole("table", { name: "Reviewed sales rows" })).toHaveTextContent(secondProduct);

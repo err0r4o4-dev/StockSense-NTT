@@ -1,5 +1,6 @@
 import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
+import { InfoDetails } from "../ui/info-details";
 import { useEffect, useRef, useState } from "react";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
@@ -129,7 +130,8 @@ function DispatchForm({ organizationId, canSubmit, onDenied }: { organizationId:
   const refresh = () => { changePage(0); void client.invalidateQueries({ queryKey: ["dispatch-transfers", organizationId, 0], exact: true, refetchType: "all" }); };
   return <form className="panel form-panel" noValidate onSubmit={(event) => { event.preventDefault(); newDispatch(); }}>
     <h2><Text value="Dispatch approved transfer" /></h2>
-    <p className="field-help"><Text value="Go rechecks source-branch access, approval expiry and reserved stock before dispatch. In-transit stock is not sellable. New records can shift offset pages; this is not a complete export." /></p>
+    <p className="field-help"><Text value="Dispatch an approved transfer." /></p>
+    <InfoDetails summary="About dispatch"><ul><li><Text value="Approval, branch access and reserved stock are checked before dispatch." /></li><li><Text value="Goods in transit are not available for sale." /></li></ul></InfoDetails>
     <button className="secondary-button" type="button" disabled={loading || Boolean(attempt) || working} onClick={refresh}><Text value="Refresh approved transfers" /></button>
     {loading ? <p role="status"><Text value="Loading approved transfers…" /></p> : query.isError ? <div className="form-error" role="alert"><p>{query.error instanceof ApiError && query.error.status === 403 ? tr("Approved transfers are not permitted for your current membership.") : tr("Unable to load approved transfers. Retry or contact your administrator.")}</p><button className="secondary-button" type="button" onClick={() => void query.refetch()}><Text value="Retry approved transfers" /></button></div> : !query.data?.items.length && <p><Text value="No approved transfers on this page." /></p>}
     {(ready || attempt) && <Field label={tr("Approved transfer")}><select className={fieldClass} value={attempt?.id ?? selected} disabled={!ready || Boolean(attempt) || working} onChange={(event) => setSelected(event.target.value)}>

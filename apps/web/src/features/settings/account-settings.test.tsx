@@ -30,7 +30,7 @@ it("shows the persisted subject and only the selected membership without mutatio
   expect(screen.getByText(branch)).toBeVisible();
   expect(screen.queryByText("Other private organization")).not.toBeInTheDocument();
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-  expect(screen.getAllByRole("button")).toHaveLength(1);
+  expect(screen.getAllByRole("button")).toHaveLength(2);
   const [url, options] = fetcher.mock.calls[0];
   expect(url).toBe("/api/v1/me");
   expect(options?.method).toBe("GET");
@@ -50,7 +50,8 @@ it("does not mistake unrestricted branches for administrator authority", async (
   mount(vi.fn(async () => response({ ...snapshot, memberships: [{ ...membership, branch_ids: [] }] })));
   expect(await screen.findByText(/no branch restriction recorded/i)).toBeVisible();
   expect(screen.getByText("viewer")).toBeVisible();
-  expect(screen.getByText(/server rechecks/i)).toBeVisible();
+  await userEvent.click(screen.getByText("About account access"));
+  expect(screen.getByText(/Each action still requires current role and branch access/i)).toBeVisible();
 });
 
 it("reports no current membership rather than falling back to another organization", async () => {

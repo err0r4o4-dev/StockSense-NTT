@@ -96,6 +96,9 @@ class EnvironmentTests(unittest.TestCase):
             values = {target: self.module.read_env(root / local) for target, (_, local) in self.module.FILES.items()}
             self.assertEqual(values["compose"]["AI_WORKER_TOKEN"], values["api"]["AI_WORKER_TOKEN"])
             self.assertEqual(values["api"]["AI_WORKER_TOKEN"], values["worker"]["AI_WORKER_TOKEN"])
+            self.assertEqual(values["compose"]["AI_EXPLANATION_PROVIDER"], values["worker"]["AI_EXPLANATION_PROVIDER"])
+            self.assertEqual(values["compose"]["BEDROCK_LIVE_INFERENCE_ENABLED"], values["worker"]["BEDROCK_LIVE_INFERENCE_ENABLED"])
+            self.assertEqual(values["compose"]["BEDROCK_MODEL_ID"], values["worker"]["BEDROCK_MODEL_ID"])
             self.assertNotEqual(values["compose"]["POSTGRES_PASSWORD"], values["test"]["POSTGRES_PASSWORD"])
             self.assertNotEqual(values["compose"]["POSTGRES_PASSWORD"], values["compose"]["POSTGRES_RUNTIME_PASSWORD"])
             self.assertIn("postgres://stocksense_runtime:", values["api"]["DATABASE_URL"])

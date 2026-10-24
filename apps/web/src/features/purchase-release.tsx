@@ -1,5 +1,6 @@
 import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
+import { InfoDetails } from "../ui/info-details";
 import { useEffect, useRef, useState } from "react";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -64,7 +65,8 @@ function ReleaseForm({ organizationId, documentId, canRelease, onDenied }: { org
   const uncertain = Boolean(attempt) && !working;
   return <form className="panel form-panel" noValidate onSubmit={form.handleSubmit((input) => { if (!attempt) send({ input, key: crypto.randomUUID(), uncertain: false }); })}>
     <h2><Text value="Release order" /></h2>
-    <p className="field-help"><Text value="Release only the current approved purchase order. Go rechecks approval version, expiry, branch and approver authority." /></p>
+    <p className="field-help"><Text value="Release the current approved purchase order." /></p>
+    <InfoDetails summary="About releasing an order"><ul><li><Text value="The current approval and access are checked when releasing." /></li></ul></InfoDetails>
     {documentId && attempt && attempt.input.id !== documentId && <p role="status"><Text value="An earlier operation for another document must be reconciled first." /></p>}<fieldset disabled={Boolean(attempt) || working}><Field label={tr("Purchase order ID")} error={form.formState.errors.id?.message}><input className={fieldClass} readOnly={Boolean(documentId)} {...form.register("id")} /></Field></fieldset>
     {working && <p role="status"><Text value="Releasing the order. Do not submit a replacement while its outcome is unknown." /></p>}
     {(mutation.isError || uncertain) && <p className="form-error" role="alert">{uncertain ? tr("The release outcome is unconfirmed. Retry the same release to reconcile it; do not create a replacement. Recovery details remain in this session only; after a reload, inspect saved orders before submitting again.") : tr("The server rejected this release. Check the saved order and approval before trying again.")}</p>}

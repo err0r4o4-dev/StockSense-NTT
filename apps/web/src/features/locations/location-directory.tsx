@@ -87,7 +87,7 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
   const label = labels[resource];
   return <section className="panel location-directory" aria-label={tr(label.title)}>
     <h2>{tr(label.title)}</h2>
-    <p className="field-help"><Text value="Browse records permitted by the server. Changes can shift pages; no total count is provided." /></p>
+    <p className="field-help"><Text value="Browse saved branches and locations." /></p>
     <button type="button" className="secondary-button" disabled={busy || denial.data > 0} onClick={refresh}>{tr(label.refresh)}</button>
     {busy ? <p role="status">{tr(label.loading)}</p>
       : !data ? <div role="alert" className="form-error"><p>{tr(denial.data > 0 ? "Permission required" : "Unable to load this data")}</p><button type="button" className="secondary-button" onClick={() => void retry()}>{tr(label.retry)}</button></div>

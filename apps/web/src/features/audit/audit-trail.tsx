@@ -1,6 +1,7 @@
 import { formatDate, formatNumber } from "../../i18n/core";
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
+import { InfoDetails } from "../../ui/info-details";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
@@ -44,7 +45,8 @@ export function AuditTrail({ organizationId }: { organizationId: string }) {
   if (!organizationId) return <section className="panel"><p><Text value="Select an organization to inspect saved audit events." /></p></section>;
   return <section className="panel" aria-label={tr("Saved audit trail")}>
     <h2><Text value="Saved events" /></h2>
-    <p className="field-help"><Text value="Administrator access is enforced by the API. This is not a complete export or a stable snapshot: new events can shift offset pages. Resource references are saved request paths, not inferred record details." /></p>
+    <p className="field-help"><Text value="Review saved audit events." /></p>
+    <InfoDetails summary="About audit events"><ul><li><Text value="This page shows recent events, not a complete export." /></li><li><Text value="Resource references are saved request paths." /></li></ul></InfoDetails>
     <button className="secondary-button" disabled={query.isFetching} onClick={refresh}><Text value="Refresh latest audit events" /></button>
     {query.isFetching || query.isPending ? <p role="status"><Text value="Loading saved audit events…" /></p>
       : query.isError ? <div className="form-error" role="alert"><p>{denied ? tr("Audit history is not permitted for your current membership.") : tr("Unable to load saved audit events. Try again or contact your administrator.")}</p><button className="secondary-button" onClick={() => void query.refetch()}><Text value="Retry audit events" /></button></div>

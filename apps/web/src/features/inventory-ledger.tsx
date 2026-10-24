@@ -1,5 +1,6 @@
 import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
+import { InfoDetails } from "../ui/info-details";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
@@ -35,7 +36,8 @@ export function InventoryLedger({ organizationId }: { organizationId: string }) 
   const denied = query.error instanceof ApiError && query.error.status === 403;
   return <section className="panel" aria-label={tr("Inventory movement history")}>
     <h2><Text value="Immutable movement ledger" /></h2>
-    <p className="field-help"><Text value="Saved signed quantities are integer thousandths, not a balance calculation. Go enforces branch access and append-only persistence. New movements can shift offset pages; this is not a complete export or a stable snapshot." /></p>
+    <p className="field-help"><Text value="Review saved stock movements." /></p>
+    <InfoDetails summary="About stock movements"><ul><li><Text value="Signed quantities show stock changes, not a balance." /></li><li><Text value="New movements can change the page order." /></li></ul></InfoDetails>
     {!organizationId ? <p><Text value="Select an organization to inspect saved movements." /></p> : <>
       <button className="secondary-button" disabled={query.isFetching} onClick={refresh}><Text value="Refresh latest movements" /></button>
       {query.isFetching || query.isPending ? <p role="status"><Text value="Loading saved movements…" /></p>

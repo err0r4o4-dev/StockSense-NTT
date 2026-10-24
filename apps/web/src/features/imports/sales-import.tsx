@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { ErrorText } from "../../i18n/error-text";
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
+import { InfoDetails } from "../../ui/info-details";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -17,6 +18,8 @@ import "./sales-import.css";
 
 const labels = { source_id: "Source row ID", product_id: "Product UUID", date: "Sale date", quantity_milli: "Quantity (thousandths)" };
 const emptyMapping = (): SalesMapping => ({ source_id: -1, product_id: -1, date: -1, quantity_milli: -1 });
+const isExcelFile = (name: string) => /\.xlsx$/i.test(name);
+const formatFileSize = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 
 export function SalesImport({ view }: { view?: string } = {}) {
   const { t: tr } = useI18n();
@@ -41,6 +44,7 @@ function ImportWorkspace({ organizationId, subject, historyLink }: { organizatio
   const branch = form.watch("branch_id");
   const [source, setSource] = useState("");
   const [fileName, setFileName] = useState("");
+  const [fileSize, setFileSize] = useState(0);
   const [parsed, setParsed] = useState<ParsedSalesCSV | ParsedSalesExcel>();
   const [mapping, setMapping] = useState<SalesMapping>(emptyMapping);
   const [referenceKind, setReferenceKind] = useState<ProductReferenceKind>("uuid");
@@ -79,6 +83,7 @@ function ImportWorkspace({ organizationId, subject, historyLink }: { organizatio
     setMapping(emptyMapping());
     setFileError("");
     setFileName(file?.name ?? "");
+    setFileSize(file?.size ?? 0);
     setReading(false);
     if (!file) return;
     const isCsv = /\.csv$/i.test(file.name);
@@ -111,7 +116,8 @@ function ImportWorkspace({ organizationId, subject, historyLink }: { organizatio
 
   return <section data-navigation-draft data-navigation-dirty={Boolean((fileName || source || branch) && !recovery.result)} className="panel sales-import" aria-label={tr("Sales CSV review")}>
     <h2><Text value="Review a sales export" /></h2>
-    <p className="field-help"><Text value="Use a UTF-8 CSV or native XLSX workbook with a header row, up to 4 MiB for Excel or 1 MiB for CSV, 10,000 rows and 50 columns. Choose saved product UUIDs, exact SKUs or barcodes. Quantities are integer thousandths: 1000 means one unit; an explicit 0 records zero sales." /></p>
+    <p className="field-help"><Text value="Upload a CSV or XLSX file, review the rows, then confirm the import." /></p>
+    <InfoDetails summary="About this import"><ul><li><Text value="Supported files: CSV up to 1 MiB or XLSX up to 4 MiB." /></li><li><Text value="Files can contain up to 10,000 rows and 50 columns." /></li><li><Text value="Quantities use thousandths; 1,000 equals one unit." /></li><li><Text value="Nothing is uploaded before you confirm the reviewed rows." /></li></ul></InfoDetails>
     <fieldset className="sales-import-fields" disabled={recovery.locked || !recovery.allowed}>
       <legend><Text value="Import context" /></legend>
       <ReferenceSelect resource="branches" label={tr("Import branch")} name="branch_id" register={form.register} paginated />
@@ -123,16 +129,19 @@ function ImportWorkspace({ organizationId, subject, historyLink }: { organizatio
         if (parsed) setMapping({ ...mapping, product_id: parsed.headers.indexOf(next === "uuid" ? "product_id" : next) });
       }}><option value="uuid"><Text value="Saved product UUID" /></option><option value="sku"><Text value="Exact saved SKU" /></option><option value="barcode"><Text value="Exact saved barcode" /></option></select></Field>
       <Field label={tr("Import source label")}><input className={fieldClass} value={source} maxLength={200} onChange={(event) => { setSource(event.target.value); }} /></Field>
-      <Field label={tr("Sales CSV file")}><input className={fieldClass} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => void readFile(event.target.files?.[0])} /></Field>
+      <Field label={tr("Sales CSV file")}><input className={`${fieldClass} sales-file-input`} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => void readFile(event.target.files?.[0])} /></Field>
+      <p className="sales-file-state" aria-live="polite">
+        {fileName ? <>{!parsed && <strong>{fileName}</strong>}{parsed && <span>{isExcelFile(fileName) ? "XLSX" : "CSV"} · {parsed.records.length} <Text value="row ready for review" /></span>}{fileSize > 0 && <span className="sales-file-size">{formatFileSize(fileSize)}</span>}</> : <Text value="No file selected" />}
+      </p>
     </fieldset>
     {referenceKind !== "uuid" && <div>
       {references.isFetching && <p role="status"><Text value="Loading saved product references…" /></p>}
       {references.isError && <div role="alert"><p>{<ErrorText error={references.error} />}</p><button className="secondary-button" disabled={recovery.locked || references.isFetching} onClick={() => { setReview(undefined); void references.refetch(); }}><Text value="Retry product references" /></button></div>}
-      {references.isSuccess && !references.isFetching && <><p className="field-help">{references.data.size} {" "}<Text value="exact saved references loaded. Matching preserves case and leading zeros. Review resolves each reference to a UUID; the API revalidates ownership, not the catalog snapshot." /></p><button className="secondary-button" disabled={recovery.locked} onClick={() => { setReview(undefined); void references.refetch(); }}><Text value="Refresh product references" /></button></>}
+      {references.isSuccess && !references.isFetching && <><p className="field-help">{references.data.size} {" "}<Text value="saved product references loaded." /></p><InfoDetails summary="About product references"><ul><li><Text value="Matching preserves case and leading zeros." /></li><li><Text value="Ownership is checked again when the import is saved." /></li></ul></InfoDetails><button className="secondary-button" disabled={recovery.locked} onClick={() => { setReview(undefined); void references.refetch(); }}><Text value="Refresh product references" /></button></>}
     </div>}
     {reading && <p role="status"><Text value="Reading sales file…" /></p>}
     {fileError && <p className="form-error" role="alert">{tr(fileError)}</p>}
-    {!parsed && !reading && !fileError && <p className="field-help"><Text value="Choose a UTF-8 CSV or native XLSX workbook to map its columns. Nothing is uploaded until you confirm the reviewed rows." /></p>}
+    {!parsed && !reading && !fileError && <p className="field-help"><Text value="Choose a CSV or XLSX file to map its columns." /></p>}
     {parsed && <>
       <p>{fileName}{"sheet" in parsed && parsed.sheet ? ` · ${parsed.sheet}` : ""}: {parsed.records.length} {" "}<Text value="data rows ready for review." /></p>
       <fieldset className="sales-import-fields" disabled={recovery.locked || !recovery.allowed}>

@@ -34,7 +34,8 @@ it("exposes exact signed quantity, saved reason and actor instead of depending o
   expect(table).toHaveTextContent("Backroom");
   expect(table).toHaveTextContent("Oct 20, 2026");
   expect(within(table).getByRole("columnheader", { name: "Signed quantity (thousandths)" })).toBeVisible();
-  expect(screen.getByText(/not a balance calculation/i)).toBeVisible();
+  await userEvent.click(screen.getByText("About stock movements"));
+  expect(screen.getByText(/not a balance/i)).toBeVisible();
   const call = fetcher.mock.calls.find(([url]) => String(url).includes("/inventory/movements"));
   expect(call?.[0]).toBe("/api/v1/inventory/movements?limit=21&offset=0");
   expect(new Headers(call?.[1]?.headers).get("X-Organization-ID")).toBe(organization);

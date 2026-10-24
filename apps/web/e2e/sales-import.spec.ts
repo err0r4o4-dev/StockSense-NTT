@@ -25,7 +25,7 @@ test.describe("CSV import presentation only (intercepted API)", () => {
         if (path.endsWith("/branches")) body = { items: [{ id: branch, name: "Central" }] };
         if (path.endsWith("/products")) body = { items: [{ id: product, organization_id: organization, sku: reference }] };
         if (path.endsWith("/product-barcodes")) body = { items: [{ product_id: product, organization_id: organization, barcode: reference }] };
-        if (path.endsWith("/imports")) body = { items: submitted ? [{ id: savedJob, organization_id: organization, source: "January export", row_count: 1, actor: "presentation-only", created_at: "2026-10-20T15:00:00Z" }] : [] };
+        if (path.endsWith("/imports")) body = { items: submitted ? [{ id: savedJob, organization_id: organization, source: "January export", row_count: 1, submitted_count: 1, duplicate_count: 0, status: "committed", actor: "presentation-only", created_at: "2026-10-20T15:00:00Z", completed_at: "2026-10-20T15:00:01Z" }] : [] };
         if (path.endsWith("/sales/import")) {
           expect(route.request().headers()["x-organization-id"]).toBe(organization);
           expect(route.request().postDataJSON()).toEqual({ source: "January export", rows: [{ source_id: "00001-ข้าว", product_id: product, branch_id: branch, date: "2026-01-01", quantity_milli: 0 }] });

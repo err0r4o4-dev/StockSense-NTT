@@ -1775,6 +1775,24 @@
           }
         }
       },
+      "ImportJob": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "An atomically committed sales import. New jobs record submitted_count = row_count + duplicate_count. All three lifecycle values are null together for historical jobs whose original counts and completion time were not recorded.",
+        "required": ["id", "organization_id", "source", "row_count", "submitted_count", "duplicate_count", "status", "actor", "created_at", "completed_at"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/UUID" },
+          "organization_id": { "$ref": "#/components/schemas/UUID" },
+          "source": { "type": "string" },
+          "row_count": { "type": "integer", "minimum": 0, "maximum": 10000, "description": "Rows inserted by this job; retained for compatibility." },
+          "submitted_count": { "type": "integer", "minimum": 1, "maximum": 10000, "nullable": true },
+          "duplicate_count": { "type": "integer", "minimum": 0, "maximum": 10000, "nullable": true },
+          "status": { "type": "string", "enum": ["committed"] },
+          "actor": { "type": "string" },
+          "created_at": { "$ref": "#/components/schemas/Timestamp" },
+          "completed_at": { "type": "string", "format": "date-time", "nullable": true, "description": "Server processing completion time, at or after created_at. Null for legacy jobs." }
+        }
+      },
       "SalesImportResult": {
         "type": "object",
         "additionalProperties": false,

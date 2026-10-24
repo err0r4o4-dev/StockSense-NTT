@@ -8,8 +8,8 @@ const organization = "00000000-0000-4000-8000-000000000001";
 const other = "00000000-0000-4000-8000-000000000002";
 const saved = (number = 1) => ({
   id: `00000000-0000-4000-8000-${String(number).padStart(12, "0")}`,
-  organization_id: organization, source: `Saved export ${number}`, row_count: number,
-  actor: "saved-cognito-subject", created_at: "2026-10-20T15:00:00Z",
+  organization_id: organization, source: `Saved export ${number}`, row_count: number, submitted_count: number + 1,
+  duplicate_count: 1, status: "committed", actor: "saved-cognito-subject", created_at: "2026-10-20T15:00:00Z", completed_at: "2026-10-20T15:00:01Z",
 });
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -30,6 +30,9 @@ it("loads only the active tenant's persisted import records with honest capped l
   expect(table).toHaveTextContent("Saved export 1");
   expect(table).toHaveTextContent("saved-cognito-subject");
   expect(table).toHaveTextContent("Oct 20, 2026");
+  expect(within(table).getByRole("columnheader", { name: "Submitted rows" })).toBeVisible();
+  expect(within(table).getByRole("columnheader", { name: "Duplicates" })).toBeVisible();
+  expect(table).toHaveTextContent(/committed/i);
   expect(table).not.toHaveTextContent("Saved export 21");
   expect(within(table).getByRole("columnheader", { name: "Inserted rows" })).toBeVisible();
   expect(screen.getByText(/latest 100/i)).toBeVisible();
@@ -60,6 +63,16 @@ it("keeps loading, empty and refresh states distinct without inventing job succe
   expect(screen.queryByText(/No saved sales imports/)).not.toBeInTheDocument();
 });
 
+it("preserves legacy committed jobs without inventing submitted counts, duplicates or completion times", async () => {
+  mount(vi.fn(async () => new Response(JSON.stringify({ items: [{ ...saved(), row_count: 0, submitted_count: null, duplicate_count: null, completed_at: null }] }))));
+  const table = await screen.findByRole("table", { name: "Saved sales import history" });
+  const cells = within(within(table).getAllByRole("row")[1]).getAllByRole("cell");
+  expect(cells[2]).toHaveTextContent("Not recorded");
+  expect(cells[3]).toHaveTextContent("0");
+  expect(cells[4]).toHaveTextContent("Not recorded");
+  expect(cells[8]).toHaveTextContent("Not recorded");
+});
+
 it.each([403, 503])("shows safe retryable history error %s without presenting cached rows", async (status) => {
   const fetcher = vi.fn(async () => new Response(JSON.stringify({ items: [saved()] })));
   mount(fetcher);
@@ -76,6 +89,13 @@ it.each([403, 503])("shows safe retryable history error %s without presenting ca
 it.each([
   { items: [{ ...saved(), organization_id: other }] },
   { items: [{ ...saved(), row_count: -1 }] },
+  { items: [{ ...saved(), duplicate_count: -1 }] },
+  { items: [{ ...saved(), submitted_count: 3 }] },
+  { items: [{ ...saved(), submitted_count: null }] },
+  { items: [{ ...saved(), completed_at: null }] },
+  { items: [{ ...saved(), completed_at: "2026-10-19T15:00:00Z" }] },
+  { items: [{ ...saved(), status: "failed" }] },
+  { items: [{ ...saved(), completed_at: "not-a-date" }] },
   { items: [{ ...saved(), row_count: "1" }] },
   { items: [{ ...saved(), created_at: "not-a-date" }] },
   { items: [saved(), saved()] },

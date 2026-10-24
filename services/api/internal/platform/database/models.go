@@ -112,6 +112,10 @@ type ImportJob struct {
 	RowCount       int32
 	Actor          string
 	CreatedAt      pgtype.Timestamptz
+	Status         string
+	SubmittedCount pgtype.Int4
+	DuplicateCount pgtype.Int4
+	CompletedAt    pgtype.Timestamptz
 }
 
 type InventoryBalance struct {
@@ -183,6 +187,8 @@ type Product struct {
 	Unit             string
 	SafetyStockMilli int64
 	CategoryID       pgtype.UUID
+	ArchivedAt       pgtype.Timestamptz
+	LifecycleVersion int64
 }
 
 type ProductBarcode struct {
@@ -309,10 +315,12 @@ type StockCountItem struct {
 }
 
 type Supplier struct {
-	ID             pgtype.UUID
-	OrganizationID pgtype.UUID
-	Name           string
-	LeadTimeDays   int32
+	ID               pgtype.UUID
+	OrganizationID   pgtype.UUID
+	Name             string
+	LeadTimeDays     int32
+	ArchivedAt       pgtype.Timestamptz
+	LifecycleVersion int64
 }
 
 type SupplierProduct struct {

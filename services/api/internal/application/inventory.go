@@ -70,7 +70,8 @@ func (api *API) inventoryRoutes(router chi.Router) {
 		if len(session.branches) > 0 {
 			return nil, denied()
 		}
-		return session.list("SELECT * FROM import_jobs WHERE organization_id=$1 ORDER BY created_at DESC LIMIT 100", session.org)
+		return session.list(`SELECT id,organization_id,source,row_count,submitted_count,duplicate_count,status,actor,created_at,completed_at
+FROM import_jobs WHERE organization_id=$1 ORDER BY created_at DESC,id DESC LIMIT 100`, session.org)
 	})
 	api.route(router, "POST", "/sales/import", "stock", func(session *session, _ *http.Request, data []byte) (any, error) {
 		var input struct {
@@ -90,7 +91,9 @@ func (api *API) inventoryRoutes(router chi.Router) {
 			return nil, invalid("Source and 1-10000 rows are required.")
 		}
 		var id string
-		err := session.tx.QueryRow(session.ctx, "INSERT INTO import_jobs(organization_id,source,row_count,actor) VALUES($1,$2,0,$3) RETURNING id", session.org, input.Source, session.actor).Scan(&id)
+		submitted := len(input.Rows)
+		err := session.tx.QueryRow(session.ctx, `INSERT INTO import_jobs(organization_id,source,row_count,submitted_count,duplicate_count,status,actor)
+VALUES($1,$2,0,$3,0,'processing',$4) RETURNING id`, session.org, input.Source, submitted, session.actor).Scan(&id)
 		if err != nil {
 			return nil, err
 		}
@@ -124,8 +127,11 @@ func (api *API) inventoryRoutes(router chi.Router) {
 			}
 			inserted += int(command.RowsAffected())
 		}
-		_, err = session.tx.Exec(session.ctx, "UPDATE import_jobs SET row_count=$3 WHERE organization_id=$1 AND id=$2", session.org, id, inserted)
-		return map[string]any{"id": id, "inserted": inserted, "duplicates": len(input.Rows) - inserted}, err
+		duplicates := submitted - inserted
+		_, err = session.tx.Exec(session.ctx, `UPDATE import_jobs
+SET row_count=$3, duplicate_count=$4, status='committed', completed_at=clock_timestamp()
+WHERE organization_id=$1 AND id=$2`, session.org, id, inserted, duplicates)
+		return map[string]any{"id": id, "inserted": inserted, "duplicates": duplicates}, err
 	})
 	api.route(router, "GET", "/dashboard", "read", func(session *session, _ *http.Request, _ []byte) (any, error) {
 		return session.object(`SELECT

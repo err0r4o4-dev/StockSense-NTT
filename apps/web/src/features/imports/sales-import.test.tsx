@@ -80,7 +80,7 @@ it("requires review before posting exact rows and shows the server reconciliatio
   expect(await screen.findByText(/No saved sales imports/)).toBeVisible();
   expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
   expect(screen.getByRole("table", { name: "Reviewed sales rows" })).toHaveTextContent("00001");
-  setHistory([{ id: product, organization_id: organization, source: "January export", row_count: 1, actor: "saved-actor", created_at: "2026-10-20T15:00:00Z" }]);
+  setHistory([{ id: product, organization_id: organization, source: "January export", row_count: 1, submitted_count: 1, duplicate_count: 0, status: "committed", actor: "saved-actor", created_at: "2026-10-20T15:00:00Z", completed_at: "2026-10-20T15:00:01Z" }]);
   await userEvent.click(screen.getByRole("button", { name: "Import reviewed rows" }));
   expect(await screen.findByRole("status")).toHaveTextContent("1 inserted, 0 duplicates");
   const request = fetch.mock.calls.find(([, init]) => init?.method === "POST")!;

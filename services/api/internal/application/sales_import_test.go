@@ -41,6 +41,21 @@ func requireSalesImportResult(t *testing.T, status int, result map[string]any, i
 	return job
 }
 
+func requireImportJobLifecycle(t *testing.T, fixture operationalFixture, job string, submitted, inserted, duplicates int) {
+	t.Helper()
+	var status string
+	var submittedCount, rowCount, duplicateCount int
+	var completedAt *time.Time
+	err := fixture.pool.QueryRow(context.Background(), `SELECT status,submitted_count,row_count,duplicate_count,completed_at
+FROM import_jobs WHERE organization_id=$1 AND id=$2`, fixture.org, job).Scan(&status, &submittedCount, &rowCount, &duplicateCount, &completedAt)
+	if err != nil {
+		t.Fatalf("read import lifecycle: %v", err)
+	}
+	if status != "committed" || submittedCount != submitted || rowCount != inserted || duplicateCount != duplicates || completedAt == nil {
+		t.Fatalf("import lifecycle: status=%q submitted=%d inserted=%d duplicates=%d completed_at=%v; want committed/%d/%d/%d/non-null", status, submittedCount, rowCount, duplicateCount, completedAt, submitted, inserted, duplicates)
+	}
+}
+
 func TestSalesImportRequiresExplicitExactQuantity(t *testing.T) {
 	fixture := newOperationalFixture(t)
 	for _, test := range []struct {
@@ -115,6 +130,7 @@ func TestSalesImportBatchReconciliationIsAtomic(t *testing.T) {
 	input := map[string]any{"source": "CSV review", "rows": []any{first}}
 	status, result := fixture.call("POST", "/sales/import", input, "sales-batch-replay")
 	job := requireSalesImportResult(t, status, result, 1, 0)
+	requireImportJobLifecycle(t, fixture, job, 1, 1, 0)
 	before := salesImportState(t, fixture, false)
 	status, result = fixture.call("POST", "/sales/import", input, "sales-batch-replay")
 	if requireSalesImportResult(t, status, result, 1, 0) != job || salesImportState(t, fixture, false) != before {
@@ -128,6 +144,7 @@ func TestSalesImportBatchReconciliationIsAtomic(t *testing.T) {
 	}
 	status, result = fixture.call("POST", "/sales/import", input, "")
 	duplicateJob := requireSalesImportResult(t, status, result, 0, 1)
+	requireImportJobLifecycle(t, fixture, duplicateJob, 1, 0, 1)
 	if duplicateJob == job {
 		t.Fatal("new request did not create its own duplicate-reconciliation job")
 	}
@@ -138,6 +155,20 @@ func TestSalesImportBatchReconciliationIsAtomic(t *testing.T) {
 		var count int
 		if err := fixture.pool.QueryRow(context.Background(), "SELECT row_count FROM import_jobs WHERE organization_id=$1 AND id=$2", fixture.org, expected.job).Scan(&count); err != nil || count != expected.rows {
 			t.Fatalf("incorrect import job row count: %d want %d: %v", count, expected.rows, err)
+		}
+	}
+	status, result = fixture.call("GET", "/imports", nil, "")
+	if status != 200 {
+		t.Fatalf("import history: %d %+v", status, result)
+	}
+	items, ok := result["items"].([]any)
+	if !ok || len(items) != 2 {
+		t.Fatalf("import history items: %#v", result["items"])
+	}
+	for _, raw := range items {
+		item, ok := raw.(map[string]any)
+		if !ok || item["status"] != "committed" || item["completed_at"] == nil {
+			t.Fatalf("import history omitted lifecycle fields: %#v", raw)
 		}
 	}
 	var jobs, audits, events, requests int

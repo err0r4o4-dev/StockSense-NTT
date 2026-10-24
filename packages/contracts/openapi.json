@@ -314,11 +314,6 @@
         "$ref": "#/components/x-get/Recommendations"
       }
     },
-    "/api/v1/simulations": {
-      "post": {
-        "$ref": "#/components/x-mutation/CreateSimulation"
-      }
-    },
     "/api/v1/purchase-orders": {
       "get": {
         "$ref": "#/components/x-list/PurchaseOrders"
@@ -681,23 +676,6 @@
             "example": {
               "branch_id": "00000000-0000-0000-0000-000000000001",
               "product_id": "00000000-0000-0000-0000-000000000002"
-            }
-          }
-        }
-      },
-      "SimulationInput": {
-        "required": true,
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/SimulationInput"
-            },
-            "example": {
-              "branch_id": "00000000-0000-0000-0000-000000000001",
-              "product_id": "00000000-0000-0000-0000-000000000002",
-              "transfer_milli": 1000,
-              "purchase_milli": 2000,
-              "arrival_day": 2
             }
           }
         }
@@ -2231,95 +2209,6 @@
             "type": "string"
           },
           "evaluated_at": {
-            "$ref": "#/components/schemas/Timestamp"
-          }
-        }
-      },
-      "SimulationInput": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "branch_id",
-          "product_id",
-          "transfer_milli",
-          "purchase_milli",
-          "arrival_day"
-        ],
-        "properties": {
-          "branch_id": {
-            "$ref": "#/components/schemas/UUID"
-          },
-          "product_id": {
-            "$ref": "#/components/schemas/UUID"
-          },
-          "transfer_milli": {
-            "$ref": "#/components/schemas/Milli"
-          },
-          "purchase_milli": {
-            "$ref": "#/components/schemas/Milli"
-          },
-          "arrival_day": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 89
-          }
-        }
-      },
-      "Simulation": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "id",
-          "organization_id",
-          "branch_id",
-          "product_id",
-          "input",
-          "result",
-          "created_at"
-        ],
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/UUID"
-          },
-          "organization_id": {
-            "$ref": "#/components/schemas/UUID"
-          },
-          "branch_id": {
-            "$ref": "#/components/schemas/UUID"
-          },
-          "product_id": {
-            "$ref": "#/components/schemas/UUID"
-          },
-          "input": {
-            "$ref": "#/components/schemas/SimulationInput"
-          },
-          "result": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "projection",
-              "hypothetical",
-              "limitations"
-            ],
-            "properties": {
-              "projection": {
-                "$ref": "#/components/schemas/Projection"
-              },
-              "hypothetical": {
-                "type": "boolean",
-                "enum": [
-                  true
-                ]
-              },
-              "limitations": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "created_at": {
             "$ref": "#/components/schemas/Timestamp"
           }
         }

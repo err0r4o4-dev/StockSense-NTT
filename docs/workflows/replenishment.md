@@ -1,6 +1,6 @@
 # Shelf replenishment
 
-Replenishment is a same-branch move from an existing backroom or warehouse to a distinct shelf location. It is not a transfer shipment, purchase receipt, or stock adjustment. Tasks and their product lines are persisted; no generated/demo records are returned.
+Replenishment is a same-branch move from an existing backroom or warehouse to a distinct shelf location. It is not a transfer shipment, purchase receipt, or stock adjustment. Tasks and their product lines are persisted.
 
 ## Registration and migration
 

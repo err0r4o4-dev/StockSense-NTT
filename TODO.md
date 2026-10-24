@@ -6,6 +6,17 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 
 ## Open delivery work
 
+### Submission readiness: deployed AI and signed workflow
+- [x] Verify committed source `c49a0eb` independently of in-progress workspace edits: web 1,372/1,372, AI 80/80, lint/typecheck/build and bundle 3/3 pass. Archive-only CRLF contract failure was traced to checkout line endings; regenerated artifacts match committed bytes and check passes. Evidence: `docs/deployment/submission-readiness-2026-10-25.md`.
+- [x] Verify the live staging frontend/API/login boundary and deployed worker/version: anonymous smoke 13/13; frontend `d4bc7a3`, Lambda Active, worker 1/1 HEALTHY. User completed interactive sign-in in ephemeral Playwright session `stocksense-submit-20261025`; authenticated `/me` and `/organizations` return 200, but the account has 0 memberships/organizations. No signed forecast or business transaction is claimed.
+- [?] Complete sales → forecast → risks/recommendations acceptance using the signed staging session and authorized history. Resume after the user identifies the organization to create/use and supplies authorized real sales/catalog data; this account currently has no accessible organization. Passwords/tokens are not needed. Session reload/refresh/logout and restricted-identity tests remain open.
+- [?] Coordinate latest frontend/API rollout and upgraded worker activation: newer inventory filters need the matching API, schema compatibility must be reviewed, and worker replacement must pass the existing vulnerability gate. Preserve current deployment and uncommitted work.
+
+### Remove plan simulations and generated demonstration data
+- [x] Remove simulation navigation, UI, API and published contracts; legacy bookmarks redirect to the dashboard and the retired API returns 404. Forecasts, risks and recommendations remain available. Chromium presentation checks pass 5/5 across EN/TH and 320/390/1440px with intercepted APIs, including exact catalog inputs at 390/1280px.
+- [x] Remove the standalone data generator and its CI/runtime-test dependencies; retain forecast scenario coverage with test-local inputs. Worker `pytest -q --tb=short` passes 80/80 using workspace-local cache/temp directories; source scans find no remaining generator dependencies.
+- [x] Update current operational documentation and review the final diff; preserve existing database records and historical verification reports. Web `npm test` 1,341/1,341, `npm run lint`, `npm run typecheck`, `npm run build`; API `go test ./...` 62 passed/114 skipped and `go vet ./...`; `node scripts/generate-contracts.mjs --check`, contract source tests, verifier unittest 38/38, bundle tests 3/3 and `git diff --check` pass. PostgreSQL/real-worker/signed-session acceptance was not run; existing bundle-size and design-detector advisories remain. Local changes only, no deployment or database changes.
+
 ### StockSense dropdowns
 - [x] Build the shared native-form-compatible dropdown; verify preview/commit/cancel, search of loaded choices, disabled/re-enabled options, controlled validation, refs, RHF reset and unsaved-change detection.
 - [x] Migrate all 22 production select sites across 16 files; translate organization roles separately and preserve reference permissions/paging. Independent source review found no defects.

@@ -4,7 +4,7 @@ const tasks = [
   ["/catalog/products", "Products"], ["/catalog/categories", "Product categories"], ["/catalog/suppliers", "Suppliers"], ["/catalog/supplier-terms", "Supplier catalog terms"],
   ["/locations/branches", "Branches"], ["/locations/storage", "Storage locations"],
   ["/inventory/balances", "Inventory balances"], ["/inventory/movements", "Stock movements"], ["/inventory/adjustments", "Adjust stock"], ["/inventory/counts", "Count stock"], ["/inventory/count-history", "Count history"],
-  ["/sales/new", "Import sales data"], ["/sales/history", "Sales import history"], ["/intelligence/forecasts", "Demand forecasts"], ["/intelligence/risks", "Risks and recommendations"], ["/intelligence/simulations", "Simulate a plan"],
+  ["/sales/new", "Import sales data"], ["/sales/history", "Sales import history"], ["/intelligence/forecasts", "Demand forecasts"], ["/intelligence/risks", "Risks and recommendations"],
   ["/purchase-orders/list", "Purchase order list"], ["/purchase-orders/new", "Create purchase order"], ["/purchase-orders/receive", "Receive purchase order"], ["/purchase-orders/receipts", "Purchase receipt history"],
   ["/approvals/inbox", "Pending approvals"], ["/approvals/history", "Approval history"], ["/approvals/policies", "Approval policies"],
   ["/transfers/list", "Transfer list"], ["/transfers/new", "Create transfer"], ["/transfers/dispatch", "Dispatch transfers"], ["/transfers/receive", "Receive transfers"], ["/transfers/receipts", "Transfer receipt history"],
@@ -24,6 +24,25 @@ test.describe("task submenus (intercepted presentation)", () => {
   });
 
   for (const width of [1440, 390, 320]) {
+    test(`retired simulation bookmarks and search stay unavailable at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      for (const locale of ["en", "th"]) {
+        await page.goto("/dashboard");
+        await page.evaluate((value) => localStorage.setItem("stocksense.locale", value), locale);
+        await page.goto("/intelligence/simulations");
+        await expect(page).toHaveURL(/\/dashboard$/);
+        await expect(page.locator('a[href="/intelligence/simulations"]')).toHaveCount(0);
+        await page.goto("/intelligence/forecasts");
+        await expect(page.getByRole("heading", { level: 1, name: locale === "th" ? "พยากรณ์ความต้องการ" : "Demand forecasts", exact: true })).toBeVisible();
+        const search = page.getByRole("searchbox");
+        await search.fill(locale === "th" ? "จำลองแผน" : "Simulate a plan");
+        await expect(page.locator('.workspace-search-results a[href="/intelligence/simulations"]')).toHaveCount(0);
+        await search.clear();
+        await page.goto("/intelligence/risks");
+        await expect(page.getByRole("heading", { level: 1, name: locale === "th" ? "ความเสี่ยงและคำแนะนำ" : "Risks and recommendations", exact: true })).toBeVisible();
+      }
+    });
+
     test(`remembers each submenu choice after reload at ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/catalog/products");

@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func TestLiveWorkerForecastRiskAndSimulation(t *testing.T) {
+func TestLiveWorkerForecastRiskAndRecommendations(t *testing.T) {
 	databaseURL, workerURL, workerToken := os.Getenv("STOCKSENSE_TEST_DATABASE_URL"), os.Getenv("STOCKSENSE_TEST_WORKER_URL"), os.Getenv("AI_WORKER_TOKEN")
 	if databaseURL == "" || workerURL == "" || workerToken == "" {
 		t.Skip("real PostgreSQL and Python worker integration require explicit test configuration")
@@ -63,14 +63,11 @@ func TestLiveWorkerForecastRiskAndSimulation(t *testing.T) {
 	var beforeHand, beforeLedger int64
 	_ = pool.QueryRow(context.Background(), "SELECT on_hand_milli FROM inventory_balances WHERE organization_id=$1 AND location_id=$2 AND product_id=$3", organization, location, product).Scan(&beforeHand)
 	_ = pool.QueryRow(context.Background(), "SELECT count(*) FROM inventory_movements WHERE organization_id=$1", organization).Scan(&beforeLedger)
-	simulation := request("POST", "/simulations", map[string]any{"branch_id": branch, "product_id": product, "transfer_milli": 0, "purchase_milli": 10000, "arrival_day": 0})
-	if simulation["result"].(map[string]any)["hypothetical"] != true {
-		t.Fatal("simulation not labeled")
-	}
+	request("GET", "/recommendations?branch_id="+branch+"&product_id="+product, nil)
 	var afterHand, afterLedger int64
 	_ = pool.QueryRow(context.Background(), "SELECT on_hand_milli FROM inventory_balances WHERE organization_id=$1 AND location_id=$2 AND product_id=$3", organization, location, product).Scan(&afterHand)
 	_ = pool.QueryRow(context.Background(), "SELECT count(*) FROM inventory_movements WHERE organization_id=$1", organization).Scan(&afterLedger)
 	if beforeHand != afterHand || beforeLedger != afterLedger {
-		t.Fatal("simulation mutated stock")
+		t.Fatal("recommendation lookup mutated stock")
 	}
 }

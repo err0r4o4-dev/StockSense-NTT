@@ -89,21 +89,6 @@ jobs:
         working-directory: services/ai-worker
         if: hashFiles('services/ai-worker/pyproject.toml', 'services/ai-worker/pytest.ini', 'services/ai-worker/tox.ini') != ''
 
-  synthetic:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - uses: astral-sh/setup-uv@v5
-      - run: uv sync --frozen
-        working-directory: data/synthetic
-        if: hashFiles('data/synthetic/pyproject.toml') != ''
-      - run: uv run pytest
-        working-directory: data/synthetic
-        if: hashFiles('data/synthetic/pyproject.toml') != ''
-
   integration:
     name: Real integration and browser E2E
     runs-on: ubuntu-latest

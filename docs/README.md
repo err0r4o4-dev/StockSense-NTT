@@ -22,7 +22,7 @@ Exact approval policy inputs: `docs/deployment/policy-precision-2026-10-21.md` (
 
 Exact descriptive unit conversion: `docs/deployment/unit-conversion-2026-10-21.md` (frontend/presentation only; real backend reacceptance pending).
 
-Exact catalog/simulation inputs: `docs/deployment/planning-quantities-2026-10-21.md` (frontend/presentation only; real backend/worker reacceptance pending).
+Historical catalog input verification: `docs/deployment/planning-quantities-2026-10-21.md` (frontend/presentation only; real backend/worker reacceptance pending).
 
 Exact versioned purchase revision quantities: `docs/deployment/revision-quantities-2026-10-21.md` (frontend/presentation only; real repricing/version reacceptance pending).
 
@@ -61,7 +61,7 @@ Production requires HTTPS, persistent encrypted BFF sessions, a separate migrati
 | API | Under `services/api`: `go test ./...`, `go vet ./...`, `go build ./...` |
 | Database integration | Set `STOCKSENSE_TEST_DATABASE_URL` to a disposable migrated test database before API tests; tests must not target production. |
 | Worker integration | Also set `STOCKSENSE_TEST_WORKER_URL` and `AI_WORKER_TOKEN` to a running local worker. |
-| Python | Under each of `services/ai-worker` and `data/synthetic`: `uv run --frozen pytest -q` |
+| Python | Under `services/ai-worker`: `uv run --frozen pytest -q` |
 | Contracts | `node scripts/generate-contracts.mjs --check` |
 | Production bundle graph | `node --test scripts/test_web_bundle.mjs` (in-memory Vite build, no service startup) |
 | sqlc | With sqlc 1.31.1: `sqlc -f services/api/sqlc.yaml diff` |

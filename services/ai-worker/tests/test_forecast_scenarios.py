@@ -1,4 +1,3 @@
-import csv
 import math
 from datetime import date, timedelta
 
@@ -6,19 +5,19 @@ import pytest
 
 from ai_worker.forecasting import chronological_evaluate, forecast
 from ai_worker.schema import ForecastRequest
-from synthetic_data.generate import generate_dataset
 
 
 @pytest.mark.parametrize("scenario", ["baseline_weekly_seasonality", "intermittent_weekly", "promotion_last_28_days"])
-def test_generated_scenarios_support_real_chronological_forecasts(tmp_path, scenario):
+def test_history_patterns_support_chronological_forecasts(scenario):
     end_date = date(2026, 10, 18)
-    generate_dataset(tmp_path, seed=17, end_date=end_date, scenario=scenario)
-    with (tmp_path / "sales.csv").open(newline="", encoding="utf-8") as file:
-        series = [
-            {"date": row["date"], "quantity_milli": int(row["quantity_milli"])}
-            for row in csv.DictReader(file)
-            if row["branch_code"] == "BKK-01" and row["product_sku"] == "SKU-0001"
-        ]
+    series = []
+    for index in range(365):
+        quantity = (index % 7 + 1) * 1000
+        if scenario == "intermittent_weekly" and index % 7 != 0:
+            quantity = 0
+        elif scenario == "promotion_last_28_days" and index >= 337:
+            quantity *= 2
+        series.append({"date": (end_date - timedelta(days=364 - index)).isoformat(), "quantity_milli": quantity})
     request = ForecastRequest.model_validate({"series": series, "horizon_days": 7})
     assert len(request.series) == 365
     result = forecast(request)

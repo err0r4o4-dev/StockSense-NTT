@@ -339,7 +339,7 @@ def verification_environment(base_env: Mapping[str, str]) -> dict[str, str]:
 
 
 def live_worker_check_command() -> list[str]:
-    return ["go", "test", "./internal/application", "-run=^TestLiveWorkerForecastRiskAndSimulation$", "-count=1", "-timeout=90s"]
+    return ["go", "test", "./internal/application", "-run=^TestLiveWorkerForecastRiskAndRecommendations$", "-count=1", "-timeout=90s"]
 
 
 def playwright_command(run_dir: Path, global_timeout_ms: int) -> list[str]:

@@ -152,10 +152,10 @@ jobs:
               source_tests.update(re.findall(r'^func (Test\w+)\(t \*testing\.T\)', source.read_text(encoding='utf-8'), re.MULTILINE))
           required.update(source_tests)
           allowed_skips = {
-              (application, 'TestLiveWorkerForecastRiskAndSimulation'),
+              (application, 'TestLiveWorkerForecastRiskAndRecommendations'),
               ('stocksense/services/api/tests/e2e', 'TestBrowserFixture'),
           }
-          required.discard('TestLiveWorkerForecastRiskAndSimulation')
+          required.discard('TestLiveWorkerForecastRiskAndRecommendations')
           temporary = Path(os.environ['RUNNER_TEMP'])
           passed = set()
           failures = []

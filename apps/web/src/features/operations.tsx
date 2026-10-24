@@ -7,10 +7,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { apiRequest, list } from "../lib/api";
-import { nonnegativeIntegerText } from "../lib/integer-text";
 import { DataState, Field, Page, RecordTable, fieldClass, useOrganization } from "../app";
 import { ReferenceSelect } from "./reference-selects";
-import { SimulationResult } from "./simulation-result";
 import { InventoryCounts } from "./inventory-counts";
 import { InventoryLedger } from "./inventory-ledger";
 import { InventoryBalances } from "./inventory-balances";
@@ -27,7 +25,7 @@ function ApiForm({ title, endpoint, schema, fields }: { title: string; endpoint:
   const { organizationId } = useOrganization(); const client = useQueryClient();
   const form = useForm({ resolver: zodResolver(schema) });
   const mutation = useMutation({ mutationFn: (body: Record<string, unknown>) => apiRequest<Item>(endpoint, { method: "POST", body, organizationId }), onSuccess: () => { form.reset(); client.invalidateQueries(); } });
-  return <form data-navigation-dirty={form.formState.isDirty} className="panel form-panel" noValidate onSubmit={form.handleSubmit((values) => mutation.mutate(values))}><div className="panel-heading"><h2>{tr(title)}</h2></div>{endpoint === "/simulations" && <p className="field-help"><Text value="Plan simulations do not change stock." /></p>}{fields.map((field) => field.resource ? <ReferenceSelect key={field.name} resource={field.resource} label={field.label} name={field.name} register={form.register} error={form.formState.errors[field.name]?.message as string} /> : <Field key={field.name} label={field.label} error={form.formState.errors[field.name]?.message as string}><input className={fieldClass} type={field.type ?? "text"} inputMode={field.inputMode} placeholder={field.placeholder} {...form.register(field.name)} /></Field>)}{mutation.isError && <p className="form-error" role="alert">{<ErrorText error={(mutation.error as Error)} />}</p>}<button className="button" disabled={mutation.isPending}>{mutation.isPending ? tr("Sending…") : title}</button>{endpoint === "/simulations" && mutation.data && <SimulationResult record={mutation.data} />}</form>;
+  return <form data-navigation-dirty={form.formState.isDirty} className="panel form-panel" noValidate onSubmit={form.handleSubmit((values) => mutation.mutate(values))}><div className="panel-heading"><h2>{tr(title)}</h2></div>{fields.map((field) => field.resource ? <ReferenceSelect key={field.name} resource={field.resource} label={field.label} name={field.name} register={form.register} error={form.formState.errors[field.name]?.message as string} /> : <Field key={field.name} label={field.label} error={form.formState.errors[field.name]?.message as string}><input className={fieldClass} type={field.type ?? "text"} inputMode={field.inputMode} placeholder={field.placeholder} {...form.register(field.name)} /></Field>)}{mutation.isError && <p className="form-error" role="alert">{<ErrorText error={(mutation.error as Error)} />}</p>}<button className="button" disabled={mutation.isPending}>{mutation.isPending ? tr("Sending…") : title}</button></form>;
 }
 
 export function Locations({ view }: { view?: string } = {}) {
@@ -61,31 +59,10 @@ export function Intelligence({ view }: { view?: string } = {}) {
   const risks = useQuery({ queryKey: ["risks", organizationId, filters], enabled: Boolean(organizationId) && Boolean(filters), queryFn: () => list<Item>(`/risks${filters}`, organizationId) });
   const recommendations = useQuery({ queryKey: ["recommendations", organizationId, filters], enabled: Boolean(organizationId) && Boolean(filters), queryFn: () => list<Item>(`/recommendations${filters}`, organizationId) });
   const explanation = useMutation({ mutationFn: () => apiRequest<Item>("/forecast-explanations", { method: "POST", body: filter, organizationId }) });
-  const optionalReference = z.preprocess((value) => value === "" ? undefined : value, uuid.optional());
-  const optionalQuantity = z.preprocess((value) => value === "" ? undefined : value, nonnegativeIntegerText(1_000_000_000_000).optional());
-  const optionalArrival = z.preprocess((value) => value === "" ? undefined : value, nonnegativeIntegerText(89).optional());
-  return <Page title={view ? ({forecasts: "Demand forecasts", risks: "Risks and recommendations", simulations: "Simulate a plan"}[view] ?? "Intelligence") : tr("Intelligence")} description={tr("Forecast demand, review stock risks and compare replenishment plans before taking action.")}>
+  return <Page title={view ? ({forecasts: "Demand forecasts", risks: "Risks and recommendations"}[view] ?? "Intelligence") : tr("Intelligence")} description={tr("Forecast demand, review stock risks and compare replenishment plans before taking action.")}>
     {(!view || view === "forecasts") && <ApiForm title={tr("Request forecast")} endpoint="/forecasts" schema={z.object({ branch_id: uuid, product_id: uuid })} fields={[
       { name: "branch_id", label: "Branch", resource: "branches" },
       { name: "product_id", label: "Product", resource: "products" },
-    ]} />}
-    {(!view || view === "simulations") && <ApiForm title={tr("Run simulation")} endpoint="/simulations" schema={z.object({
-      branch_id: uuid, product_id: uuid,
-      transfer_milli: nonnegativeIntegerText(1_000_000_000_000), purchase_milli: nonnegativeIntegerText(1_000_000_000_000),
-      arrival_day: nonnegativeIntegerText(89), transfer_arrival_day: optionalArrival, purchase_arrival_day: optionalArrival,
-      safety_stock_milli: optionalQuantity,
-      supplier_id: optionalReference, source_location_id: optionalReference,
-    })} fields={[
-      { name: "branch_id", label: "Branch", resource: "branches" },
-      { name: "product_id", label: "Product", resource: "products" },
-      { name: "supplier_id", label: "Supplier context (optional)", resource: "suppliers" },
-      { name: "source_location_id", label: "Source context (optional)", resource: "locations" },
-      { name: "transfer_milli", label: "Hypothetical transfer (thousandths)", inputMode: "numeric" },
-      { name: "purchase_milli", label: "Hypothetical purchase (thousandths)", inputMode: "numeric" },
-      { name: "arrival_day", label: "Arrival day", inputMode: "numeric" },
-      { name: "transfer_arrival_day", label: "Transfer arrival day (optional)", inputMode: "numeric" },
-      { name: "purchase_arrival_day", label: "Purchase arrival day (optional)", inputMode: "numeric" },
-      { name: "safety_stock_milli", label: "Scenario safety stock (optional, thousandths)", inputMode: "numeric" },
     ]} />}
     {(!view || view === "risks") && <form data-navigation-safe className="panel form-panel" onSubmit={filterForm.handleSubmit(setFilter)}>
       <h2><Text value="Risk and recommendation filter" /></h2>

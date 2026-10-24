@@ -1,6 +1,6 @@
 # Remaining AWS setup and release inputs
 
-The application already uses private PostgreSQL/RDS, Lambda/API Gateway, private ECS/Fargate forecasting, Cognito and private S3/CloudFront. Staging is available at https://d2j4h8wckxlww0.cloudfront.net. The frontend remains source `69ca4ed`; the later local UI is intentionally excluded from AWS deployment. The manual [frontend deployment](github-staging-web.md) and [backend artifact preparation](github-staging-backend.md) have different responsibilities. A prepared backend artifact does not change the application.
+The application already uses private PostgreSQL/RDS, Lambda/API Gateway, private ECS/Fargate forecasting, Cognito and private S3/CloudFront. Staging is available at https://d2j4h8wckxlww0.cloudfront.net. The live frontend source header was rechecked on 2026-10-25 Bangkok time and remains `d4bc7a349929bda8d23140fe0a2c411af927b03e`; local committed source `c49a0eb` and in-progress workspace edits are not deployed. See the [submission readiness evidence](submission-readiness-2026-10-25.md) for current checks and the signed-session handoff. The manual [frontend deployment](github-staging-web.md) and [backend artifact preparation](github-staging-backend.md) have different responsibilities. A prepared backend artifact does not change the application.
 
 ## Next runtime release
 

@@ -1,4 +1,4 @@
-# AI worker and synthetic data
+# AI worker
 
 `services/ai-worker` is a stateless internal HTTP service. It has no database client, queue consumer, or stock mutation capability.
 
@@ -81,36 +81,10 @@ Output must name a new file in an existing writable directory on a filesystem su
 
 Exit codes: `0` report created; `2` invalid arguments/input or output creation refused; `1` model evaluation failed. Errors omit raw input/model exception details and stdout does not print the report. Malformed excessively nested JSON is rejected safely at both CLI and HTTP boundaries. Run through the bounded local verification runner when evaluating untrusted inputs; the CLI itself is not an execution sandbox or hard model-runtime limiter. It adds no schedule, model registry, business savings or multi-cohort real-data effectiveness claim. Evidence: `docs/deployment/offline-evaluation-2026-10-20.md`.
 
-## Synthetic CSV data
-
-Generation is explicit and opt-in. From `data/synthetic`:
-
-```powershell
-$env:UV_CACHE_DIR = "$PWD\.uv-cache"
-uv run --python 3.12 python -m synthetic_data.generate --output .\out --seed 20261019 --end-date 2026-10-18
-```
-
-The generator writes deterministic UTF-8 CSV files for exactly three branches (`BKK-01`, `CNX-01`, `KKN-01`), 100 products, and 365 days ending on the inclusive `--end-date`: `sales.csv`, `products.csv`, `opening_stock.csv`, and `suppliers.csv`. If omitted, the end date defaults to yesterday according to the machine's local date. For the October 19, 2026 run above, coverage is October 19, 2025 through October 18, 2026. Use a recent explicit end date when feeding demo sales to the Go API's stale-sales checks.
-
-Reproducibility requires both a pinned seed and end date (and the same locked runtime/dependencies). The seed alone does not freeze a default date that changes each day. `provenance.json` records the resolved start/end dates, seed, generator version, scenario parameters, and an explicit synthetic-data warning; no wall-clock generation timestamp is included. All quantities are integer thousandths. Generator version `1.2` supports explicit `--scenario` selection:
-
-| Scenario | Exact transformation |
-| --- | --- |
-| `baseline_weekly_seasonality` (default) | Existing weekly variation, small seeded noise and mild product trends. Sales/reference CSV values remain unchanged for the same seed and end date. |
-| `intermittent_weekly` | Keep baseline demand only when `(day_index + product_index + branch_index) % 7 == 0`; other daily rows contain explicit zero, not missing observations. Indices start at zero from the dataset start. |
-| `promotion_last_28_days` | Double integer baseline quantities for the final 28 inclusive sales dates; preceding dates remain unchanged. |
-
-Append `--scenario intermittent_weekly` or `--scenario promotion_last_28_days` to the generation command. Each selected scenario covers all generated series, is recorded per sales row, and leaves product/supplier/opening-stock CSVs unchanged. Unknown names are rejected before files are written. These fixtures do not simulate receipts, inventory conservation, stockout-censored demand, supplier disruptions or measured business effects. Generation writes only the explicitly selected local output directory; it neither imports sales nor seeds a database.
-
-Generator tests verify exact transforms, full coverage, deterministic bytes, provenance and invalid-name safety. Worker tests read each scenario's generated CSV into the real request/model pipeline and verify dated nonnegative forecasts, measured metrics and holdout isolation. The generator source path is added only to pytest configuration, not worker runtime imports or dependencies. Evidence: `docs/deployment/forecast-fixtures-2026-10-20.md`.
-
-Never treat this output as observed inventory, sales, model evidence, or an integration test fixture for production behavior.
-
 ## Verification and operational limits
 
 ```powershell
 Set-Location services/ai-worker; uv run --python 3.12 pytest
-Set-Location ../../data/synthetic; uv run --python 3.12 pytest
 ```
 
 This service is HTTP-only. It is not SQS-ready: no queue polling, message acknowledgement, retry/dead-letter policy, tenant routing, or asynchronous worker behavior has been implemented. No production deployment, external model registry, database access, or monitoring integration is included.

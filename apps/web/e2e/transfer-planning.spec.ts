@@ -5,7 +5,7 @@ import { expect, test, type APIResponse, type Locator } from "@playwright/test";
 test.describe("real transfer planning", () => {
   test.skip(process.env.REAL_E2E !== "1", "Requires PostgreSQL, the isolated identity provider and the real AI worker.");
 
-  test("ranks timed alternatives and validates non-mutating source-constrained scenarios", async ({ page }, testInfo) => {
+  test("ranks timed alternatives and accounts for confirmed incoming stock", async ({ page }, testInfo) => {
     test.setTimeout(120_000);
     const run = randomUUID();
     const checked = async (response: APIResponse) => {
@@ -80,35 +80,6 @@ test.describe("real transfer planning", () => {
     await expect(transferRow.getByRole("cell", { name: String(best.transfer_milli), exact: true })).toBeVisible();
     await expect(transferRow.getByRole("cell", { name: "200", exact: true })).toBeVisible();
     const before = { balances: await get("/inventory"), movements: await get("/inventory/movements?limit=100") };
-    await openTask(page, "/intelligence/simulations");
-    const simulationForm = formFor("Run simulation");
-    const fillScenario = async (quantity: number, arrival: number) => {
-      await simulationForm.getByLabel("Branch", { exact: true }).selectOption(targetBranch.id);
-      await simulationForm.getByLabel("Product", { exact: true }).selectOption(product.id);
-      await simulationForm.getByLabel("Source context (optional)").selectOption(source.id);
-      await simulationForm.getByLabel("Hypothetical transfer (thousandths)").fill(String(quantity));
-      await simulationForm.getByLabel("Hypothetical purchase (thousandths)").fill("0");
-      await simulationForm.getByLabel("Arrival day").fill(String(arrival));
-    };
-    await fillScenario(best.transfer_milli, 1);
-    const simulation = await mutate(simulationForm.getByRole("button", { name: "Run simulation" }), "/simulations");
-    expect(simulation.result).toMatchObject({ hypothetical: true, constraints_validated: true, timing_policy_validated: true, timing_feasible: true, cost_minor: 200 });
-    expect(simulation.result.source_projection).toEqual(best.source_projection);
-    const result = page.getByRole("region", { name: "Simulation result" });
-    await expect(result.getByText("Configured constraints validated", { exact: true })).toBeVisible();
-    await expect(result.getByRole("rowheader", { name: "Source after transfer" })).toBeVisible();
-    await fillScenario(best.transfer_milli, 0);
-    const early = await mutate(simulationForm.getByRole("button", { name: "Run simulation" }), "/simulations");
-    expect(early.result).toMatchObject({ hypothetical: true, constraints_validated: false, timing_policy_validated: true, timing_feasible: false });
-    await expect(result.getByText("Timing conflicts with configured lead times", { exact: true })).toBeVisible();
-    await fillScenario(20001, 1);
-    const rejected = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/simulations" && response.request().method() === "POST");
-    await simulationForm.getByRole("button", { name: "Run simulation" }).click();
-    expect((await rejected).status()).toBe(409);
-    await expect(simulationForm.getByRole("alert")).toContainText("Scenario transfer exceeds verified source surplus");
-    expect(await get("/inventory")).toEqual(before.balances);
-    expect(await get("/inventory/movements?limit=100")).toEqual(before.movements);
-    await page.screenshot({ path: testInfo.outputPath("transfer-planning-constraints.png"), fullPage: true });
 
     const incomingSupplier = await post("/suppliers", { name: `Immediate supplier ${run}`, lead_time_days: 0 });
     await post("/supplier-products", { supplier_id: incomingSupplier.id, product_id: product.id, unit_cost_minor: 100, moq_milli: 1000, pack_milli: 1000 });

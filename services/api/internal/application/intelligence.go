@@ -209,9 +209,6 @@ func (api *API) intelligenceRoutes(router chi.Router) {
 	api.route(router, "GET", "/recommendations", "read", func(session *session, request *http.Request, _ []byte) (any, error) {
 		return session.recommendations(request.URL.Query().Get("branch_id"), request.URL.Query().Get("product_id"))
 	})
-	api.route(router, "POST", "/simulations", "plan", func(session *session, _ *http.Request, data []byte) (any, error) {
-		return session.simulate(data)
-	})
 }
 
 func (session *session) risks(branch, product string) ([]risk, error) {

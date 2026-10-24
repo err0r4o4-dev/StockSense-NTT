@@ -5,6 +5,7 @@ import { StagingFoundationStack } from '../lib/staging-foundation-stack.js';
 import { StagingApplicationStack } from '../lib/staging-application-stack.js';
 import { StagingBootstrapStack } from '../lib/staging-bootstrap-stack.js';
 import { StagingWebDeliveryStack } from '../lib/staging-web-delivery-stack.js';
+import { StagingBackendDeliveryStack } from '../lib/staging-backend-delivery-stack.js';
 
 const app = new cdk.App();
 const deployment = app.node.tryGetContext('deployment');
@@ -20,8 +21,10 @@ if (deployment === 'staging') {
   new StagingWebDeliveryStack(app, 'StockSenseStagingWebDelivery', {
     existingProviderArn: app.node.tryGetContext('githubOidcProviderArn'),
   });
+} else if (deployment === 'staging-backend-delivery') {
+  new StagingBackendDeliveryStack(app, 'StockSenseStagingBackendDelivery');
 } else if (deployment === undefined) {
   new StockSenseStack(app, 'StockSense');
 } else {
-  throw new Error('Unknown deployment profile; use staging, staging-web-delivery, or omit it for the legacy stack.');
+  throw new Error('Unknown deployment profile; use staging, staging-web-delivery, staging-backend-delivery, or omit it for the legacy stack.');
 }

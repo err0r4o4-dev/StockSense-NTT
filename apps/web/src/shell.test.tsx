@@ -220,11 +220,12 @@ it("shows failed dropdown logout without losing session or tenant data", async (
   expect(client.getQueryData(["inventory", "organization"])).toBeDefined();
 });
 
-it("shows distinct open and close icons as navigation is toggled", async () => {
+it("keeps the menu icon while exposing the open and closed navigation state", async () => {
   renderSessionShell();
   const user = userEvent.setup();
   const toggle = within(screen.getByRole("banner")).getByRole("button", { name: "Close navigation" });
-  expect(toggle.querySelector(".lucide-x")).toBeInTheDocument();
+  expect(toggle.querySelector(".lucide-menu")).toBeInTheDocument();
+  expect(toggle.querySelector(".lucide-x")).not.toBeInTheDocument();
   expect(toggle).toHaveAttribute("title", "Close navigation");
   await user.click(toggle);
   expect(toggle).toHaveAccessibleName("Open navigation");
@@ -232,7 +233,8 @@ it("shows distinct open and close icons as navigation is toggled", async () => {
   expect(toggle.querySelector(".lucide-menu")).toBeInTheDocument();
   await user.click(toggle);
   expect(toggle).toHaveAttribute("aria-expanded", "true");
-  expect(toggle.querySelector(".lucide-x")).toBeInTheDocument();
+  expect(toggle.querySelector(".lucide-menu")).toBeInTheDocument();
+  expect(toggle.querySelector(".lucide-x")).not.toBeInTheDocument();
 });
 
 it("keeps profile and sign out only in the account dropdown", async () => {

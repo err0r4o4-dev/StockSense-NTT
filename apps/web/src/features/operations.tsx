@@ -17,6 +17,7 @@ import { InventoryBalances } from "./inventory-balances";
 import { InventoryAdjustment } from "./inventory-adjustment";
 import { LocationDirectories } from "./locations/location-directory";
 import { LocationCreation } from "./locations/location-creation";
+import { TaskCreationPage } from "../task-creation-page";
 
 type Item = Record<string, unknown> & { id?: string };
 const uuid = z.string().uuid("Enter a UUID from a saved resource.");
@@ -31,10 +32,9 @@ function ApiForm({ title, endpoint, schema, fields }: { title: string; endpoint:
 
 export function Locations({ view }: { view?: string } = {}) {
   const { t: tr } = useI18n();
-  return <Page title={view === "branches" ? "Branches" : view === "storage" ? "Storage locations" : tr("Branches & locations")} description={tr("Model where inventory physically belongs.")}>
-    <details className="task-create"><summary><Text value={view === "branches" ? "Create branch" : "Create location"} /></summary><LocationCreation noun={view === "branches" ? "branch" : view === "storage" ? "location" : undefined} /></details>
+  return <TaskCreationPage title={view === "branches" ? "Branches" : view === "storage" ? "Storage locations" : tr("Branches & locations")} description={tr("Model where inventory physically belongs.")} actionLabel={view === "branches" ? "Add branch" : "Add location"} creation={<LocationCreation noun={view === "branches" ? "branch" : view === "storage" ? "location" : undefined} />}>
     <LocationDirectories resource={view === "branches" ? "branches" : view === "storage" ? "locations" : undefined} />
-  </Page>;
+  </TaskCreationPage>;
 }
 
 

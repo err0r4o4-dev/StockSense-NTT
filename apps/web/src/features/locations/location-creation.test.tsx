@@ -5,7 +5,8 @@ import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { OrganizationContext, useOrganization } from "../../app";
 import { SessionGate } from "../auth/session-gate";
-import { Locations } from "../operations";
+import { LocationCreation } from "./location-creation";
+import { LocationDirectories } from "./location-directory";
 
 const org = "00000000-0000-4000-8000-000000000001";
 const otherOrg = "00000000-0000-4000-8000-000000000002";
@@ -24,7 +25,7 @@ function Controls() {
 }
 function Workspace() {
   const [shown, setShown] = useState(true);
-  return <><button onClick={() => setShown((value) => !value)}>Toggle creation workspace</button>{shown && <Locations />}</>;
+  return <><button onClick={() => setShown((value) => !value)}>Toggle creation workspace</button>{shown && <><LocationCreation /><LocationDirectories /></>}</>;
 }
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); });
 function mount(write: (noun: Noun, init: RequestInit) => Promise<Response> = async () => json({}, 503), access: unknown = snapshot, withSessionGate = false) {

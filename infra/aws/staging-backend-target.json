@@ -1,0 +1,8 @@
+{
+  "account": "163362228763",
+  "region": "ap-southeast-1",
+  "publisherRoleArn": "arn:aws:iam::163362228763:role/StockSenseStagingBackendD-BackendArtifactPublisherA-ntPSYEek90g1",
+  "artifactsBucket": "stocksensestagingfoundation-artifacts82dd59a1-qehbxpbtscw5",
+  "workerRepository": "stocksensestagingfoundation-workerrepository770852d6-zuvhcgjqpgxl",
+  "migrationRepository": "stocksensestagingfoundation-migrationrepositorye2b2f2ab-yu0a36yub0vy"
+}

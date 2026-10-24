@@ -1,5 +1,6 @@
 import { useI18n } from "../../i18n/provider";
-import { formatDate, formatNumber } from "../../i18n/core";
+import { formatDate, formatNumber, formatMoney, formatQuantity } from "../../i18n/core";
+import { StatusBadge } from "../../ui/status-badge";
 import { Text } from "../../i18n/text";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -33,7 +34,7 @@ function DecisionForm({ order, onSuccess }: { order: PurchaseOrder; onSuccess: (
     <Field label={tr("Decision reason")} error={form.formState.errors.reason?.message}><textarea className={fieldClass} rows={3} maxLength={2000} {...form.register("reason")} /></Field>
     <p className="field-help"><Text value="A reason is required when requesting changes. The server revalidates role, branch, creator restrictions, expiry, document version and step." /></p>
     <MutationError error={mutation.error} />
-    <button className="button" disabled={mutation.isPending}>{mutation.isPending ? tr("Recording…") : tr("Record decision")}</button>
+    <button className={form.watch("action") === "reject" ? "button button-danger" : "button"} disabled={mutation.isPending}>{mutation.isPending ? tr("Recording…") : tr("Record decision")}</button>
   </form>;
 }
 
@@ -48,14 +49,14 @@ function PurchaseOrderApprovalInbox({ canDecide }: { canDecide: boolean }) {
       <div className="approval-heading"><div><h2><Text value="Pending purchase orders" /></h2><p><Text value="All pending orders in your authorized branches, not only requests assigned to your role." /></p></div><button className="secondary-button" disabled={orders.isFetching} onClick={() => { setSelected(null); void orders.refetch(); }}><Text value="Refresh orders" /></button></div>
       {saved && <p className="success" role="status"><Text value="Decision recorded. Supplier release remains a separate action." /></p>}
       <CollectionState query={orders} empty={tr("No pending purchase orders.")}>{(items) => <ul className="approval-order-list">{items.map((order) => <li key={order.id}>
-        <div><h3>{order.supplier_name}</h3><p>{order.location_name} {" "}<Text value="· Version" />{" "}{order.version} {" "}<Text value="· Step" />{" "}{order.approval_step_index + 1} {" "}<Text value="of" />{" "}{order.approval_steps?.length ?? 0}</p><p>{formatNumber(order.total_minor, locale)} {order.currency} {" "}<Text value="minor units" /></p></div>
+        <div><h3>{order.supplier_name}</h3><p>{order.location_name} {" "}<Text value="· Version" />{" "}{order.version} {" "}<Text value="· Step" />{" "}{order.approval_step_index + 1} {" "}<Text value="of" />{" "}{order.approval_steps?.length ?? 0}</p><p>{formatMoney(order.total_minor, order.currency, locale)}</p></div>
         <button className="secondary-button" aria-label={tr("Review {p0}", { p0: order.supplier_name })} aria-pressed={selected?.id === order.id} onClick={() => { setSelected(order); setSaved(false); }}><Text value="Review order" /></button>
       </li>)}</ul>}</CollectionState>
       {orders.isSuccess && <Pagination label={tr("Pending order pages")} offset={offset} next={orders.data.next_offset} busy={orders.isFetching} onChange={(value) => { setSelected(null); setOffset(value); }} />}
     </section>
     {selected && <section className="panel approval-review" aria-label={tr("Order review")}>
       <h2><Text value="Review" />{" "}{selected.supplier_name}</h2><p className="resource-id"><Text value="Order" />{" "}{selected.id}</p><OrderFacts order={selected} />
-      <h3><Text value="Ordered items" /></h3><ul>{selected.items.map((item) => <li className="resource-id" key={item.product_id}>{item.product_id} · {formatNumber(item.quantity_milli, locale)} {" "}<Text value="thousandths ·" />{" "}{formatNumber(item.unit_cost_minor, locale)} {" "}<Text value="minor units per unit" /></li>)}</ul>
+      <h3><Text value="Ordered items" /></h3><ul>{selected.items.map((item) => <li className="resource-id" key={item.product_id}>{item.product_id} · {formatQuantity(item.quantity_milli, locale)} {" "}<Text value="product units ·" />{" "}{formatMoney(item.unit_cost_minor, selected.currency, locale)} {" "}<Text value="per unit" /></li>)}</ul>
       <p><Text value="Current role:" />{" "}<strong>{selected.approval_steps?.[selected.approval_step_index]?.approver_role ? tr(selected.approval_steps[selected.approval_step_index].approver_role) : tr("Not set")}</strong></p>
       <p><Text value="Approval expires:" />{" "}{selected.approval_expires_at ? <time dateTime={selected.approval_expires_at}>{dateTime(selected.approval_expires_at, locale)}</time> : <Text value="Not set" />}</p>
       {canDecide ? <DecisionForm key={`${selected.id}:${selected.version}:${selected.approval_step_index}`} order={selected} onSuccess={() => { setSelected(null); setSaved(true); }} /> : <p><Text value="Your organization role cannot record approval decisions." /></p>}
@@ -79,7 +80,7 @@ function TransferDecisionForm({ transfer, onSuccess }: { transfer: TransferOrder
     <Field label={tr("Decision reason")} error={form.formState.errors.reason?.message}><textarea className={fieldClass} rows={3} maxLength={2000} {...form.register("reason")} /></Field>
     <p className="field-help"><Text value="The server revalidates role, branch, creator restrictions, expiry, document version and step." /></p>
     <MutationError error={mutation.error} />
-    <button className="button" disabled={mutation.isPending}>{mutation.isPending ? tr("Recording…") : tr("Record decision")}</button>
+    <button className={form.watch("action") === "reject" ? "button button-danger" : "button"} disabled={mutation.isPending}>{mutation.isPending ? tr("Recording…") : tr("Record decision")}</button>
   </form>;
 }
 
@@ -104,7 +105,7 @@ function TransferApprovalInbox({ canDecide }: { canDecide: boolean }) {
       <div className="approval-facts">
         <div><span><Text value="Source" /></span><strong>{selected.source_name ?? selected.source_location_id}</strong></div>
         <div><span><Text value="Destination" /></span><strong>{selected.destination_name ?? selected.destination_location_id}</strong></div>
-        <div><span><Text value="Status" /></span><span className={`status-pill status-${selected.status}`}>{tr(selected.status === "pending_approval" ? "pending" : selected.status)}</span></div>
+        <div><span><Text value="Status" /></span><StatusBadge value={selected.status} /></div>
         <div><span><Text value="Version" /></span><strong>{selected.version}</strong></div>
       </div>
       <h3><Text value="Transfer items" /></h3><ul>{selected.items.map((item) => <li className="resource-id" key={item.product_id}>{item.product_id} · {formatNumber(item.quantity_milli, locale)} {" "}<Text value="thousandths" /></li>)}</ul>

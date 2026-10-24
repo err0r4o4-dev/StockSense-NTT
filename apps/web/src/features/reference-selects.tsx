@@ -81,7 +81,7 @@ function DefaultReferenceSelect<T extends FieldValues>({
   }, [options, currentMissing]);
 
   return (
-    <><Field label={label} error={error ?? help}>
+    <><Field label={label} error={error ?? (query.isPending ? undefined : help)}>
       <select
         className={fieldClass}
         disabled={disabled || query.isPending || query.isError || (!options.length && !current)}
@@ -98,6 +98,7 @@ function DefaultReferenceSelect<T extends FieldValues>({
         ))}
       </select>
     </Field>
+    {query.isPending && <p className="field-help" role="status"><Text value="Loading choices…" /></p>}
     {query.isError && <button type="button" className="button" onClick={() => void query.refetch()}><Text value="Retry loading" />{" "}{resource}</button>}
     </>
   );

@@ -24,6 +24,44 @@ test.describe("task submenus (intercepted presentation)", () => {
   });
 
   for (const width of [1440, 390, 320]) {
+    test(`remembers each submenu choice after reload at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/catalog/products");
+      const openDrawer = async () => {
+        if (width <= 960) await page.getByRole("button", { name: /Open navigation|เปิดเมนูนำทาง/, exact: true }).click();
+      };
+      await openDrawer();
+      const groups = page.locator(".task-navigation .navigation-toggle");
+      await expect(groups).toHaveCount(9);
+      await expect(page.locator('.task-navigation .navigation-toggle[aria-expanded="true"]')).toHaveCount(9);
+      await page.screenshot({ path: testInfo.outputPath(`all-submenus-${width}.png`), fullPage: true, animations: "disabled" });
+      const catalog = page.locator('[aria-controls="navigation-catalog"]');
+      const inventory = page.locator('[aria-controls="navigation-inventory"]');
+      const transfers = page.locator('[aria-controls="navigation-transfers"]');
+      await catalog.click();
+      await inventory.click();
+      await transfers.click();
+      await transfers.click();
+      await page.reload();
+      await openDrawer();
+      await expect(catalog).toHaveAttribute("aria-expanded", "false");
+      await expect(catalog).toHaveClass(/current/);
+      await expect(inventory).toHaveAttribute("aria-expanded", "false");
+      await expect(transfers).toHaveAttribute("aria-expanded", "true");
+      await expect(page.locator('.task-navigation .navigation-toggle[aria-expanded="true"]')).toHaveCount(7);
+      await catalog.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator('.sidebar a[href="/catalog/products"]')).toHaveAttribute("aria-current", "page");
+      if (width <= 960) await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "TH", exact: true }).click();
+      await page.reload();
+      await openDrawer();
+      await expect(catalog).toHaveText("แค็ตตาล็อก");
+      await expect(catalog).toHaveAttribute("aria-expanded", "true");
+      await expect(inventory).toHaveAttribute("aria-expanded", "false");
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem("stocksense.navigation.expanded.v1")!))).toMatchObject({ "/catalog": true, "/inventory": false, "/transfers": true });
+    });
+
     test(`opens every task directly and operates the drawer at ${width}px`, async ({ page }, testInfo) => {
       test.setTimeout(90000);
       await page.setViewportSize({ width, height: 900 });

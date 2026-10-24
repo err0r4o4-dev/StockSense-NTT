@@ -7,7 +7,7 @@ import { OrganizationContext, Shell, useOrganization } from "./app";
 import { OperationalRoutes } from "./routes";
 import { I18nProvider } from "./i18n/provider";
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); localStorage.clear(); });
 
 function SwitchOrganization() { const { setOrganizationId } = useOrganization(); return <button onClick={() => setOrganizationId("00000000-0000-4000-8000-000000000002")}>Switch organization fixture</button>; }
 
@@ -31,6 +31,8 @@ it("opens submenu tasks with keyboard and retains active selection after switchi
   mount("/dashboard");
   const parent = screen.getByRole("button", { name: "Purchase orders" });
   parent.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(parent).toHaveAttribute("aria-expanded", "false");
   await userEvent.keyboard("{Enter}");
   await userEvent.click(screen.getByRole("link", { name: "Create purchase order" }));
   expect(await screen.findByRole("heading", { level: 1, name: "Create purchase order" })).toBeVisible();

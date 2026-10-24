@@ -84,7 +84,8 @@ it("searches workspace navigation and updates the breadcrumb after choosing a re
   render(<QueryClientProvider client={client}><MemoryRouter><OrganizationContext><Shell><p>Operational page</p></Shell></OrganizationContext></MemoryRouter></QueryClientProvider>);
   const search = screen.getByRole("searchbox", { name: "Search workspace" });
   await userEvent.type(search, "stock movements");
-  const result = screen.getByRole("link", { name: /Stock movements/ });
+  const results = document.getElementById(search.getAttribute("aria-controls")!)!;
+  const result = within(results).getByRole("link", { name: /Stock movements/ });
   expect(result).toBeVisible();
   await userEvent.click(result);
   expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent("Inventory");
@@ -128,8 +129,10 @@ it("reopens dismissed search results with the shortcut while search is already f
 it("offers breadcrumb links back to the parent workspace", async () => {
   renderSessionShell();
   const user = userEvent.setup();
-  await user.type(screen.getByRole("searchbox"), "product categories");
-  await user.click(screen.getByRole("link", { name: /Product categories/ }));
+  const search = screen.getByRole("searchbox");
+  await user.type(search, "product categories");
+  const results = document.getElementById(search.getAttribute("aria-controls")!)!;
+  await user.click(within(results).getByRole("link", { name: /Product categories/ }));
   const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
   await user.click(within(breadcrumb).getByRole("link", { name: "Catalog" }));
   expect(breadcrumb).not.toHaveTextContent("Product categories");

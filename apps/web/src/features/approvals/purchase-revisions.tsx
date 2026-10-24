@@ -10,6 +10,8 @@ import { apiRequest } from "../../lib/api";
 import { WorkflowSubmit } from "../workflow-submit";
 import { WorkflowCancel } from "../workflow-cancel";
 import { PurchaseRelease } from "../purchase-release";
+import { StatusBadge } from "../../ui/status-badge";
+import { DocumentProgress } from "../../ui/document-progress";
 import { ReferenceSelect } from "../reference-selects";
 import { CollectionState, MutationError, OrderFacts, Pagination, useCollection, useRefreshApprovals, type PurchaseOrder } from "./shared";
 
@@ -81,11 +83,11 @@ function RevisionWorkspace({ actions }: { actions: boolean }) {
     <div className="approval-heading"><div><h2><Text value="Revise saved orders" /></h2><p><Text value="Edit drafts or recall unreleased orders for another approval cycle." /></p></div><button className="secondary-button" disabled={orders.isFetching} onClick={() => { setSelected(null); void orders.refetch(); }}><Text value="Reload orders" /></button></div>
     {message && <p className="success" role="status">{tr(message)}</p>}
     <CollectionState query={orders} empty={tr("No saved purchase orders.")}>{(items) => <ul className="approval-order-list">{items.map((order) => <li key={order.id}>
-      <div><h3>{order.supplier_name}</h3><p>{order.location_name} · {tr(order.status === "pending_approval" ? "pending" : order.status)} {" "}<Text value="· Version" />{" "}{order.version}</p><p className="resource-id">{order.id}</p></div>
+      <div><h3>{order.supplier_name}</h3><p>{order.location_name} · <StatusBadge value={order.status} /> {" "}<Text value="· Version" />{" "}{order.version}</p><p className="resource-id">{order.id}</p></div>
       {(actions || order.status === "draft" || ["pending_approval", "approved", "rejected"].includes(order.status)) && <button className="secondary-button" aria-label={tr("{p0} {p1}", { p0: actions ? "Open document" : order.status === "draft" ? "Edit" : "Recall", p1: order.supplier_name })} onClick={() => { setSelected(order); setMessage(""); }}>{actions ? tr("Open document") : order.status === "draft" ? tr("Edit draft") : tr("Recall order")}</button>}
     </li>)}</ul>}</CollectionState>
     {orders.isSuccess && <Pagination label={tr("Saved order pages")} offset={offset} next={orders.data.next_offset} busy={orders.isFetching} onChange={(value) => { setSelected(null); setOffset(value); }} />}
-    {current && <section hidden={actions && orders.isFetching} className="approval-revision" aria-label={tr("Selected revision")}><h2>{current.supplier_name}</h2><OrderFacts order={current} />
+    {current && <section hidden={actions && orders.isFetching} className="approval-revision" aria-label={tr("Selected revision")}><h2>{current.supplier_name}</h2><DocumentProgress kind="purchase" status={current.status} /><OrderFacts order={current} />
       <button type="button" className="secondary-button" onClick={() => setSelected(null)}><Text value="Close revision" /></button>
       {current.status === "draft" ? <DraftEditor key={`${current.id}:${current.version}`} order={current} onSaved={() => { setSelected(null); setMessage("Draft revision saved. Submit it for a new approval."); }} /> : ["pending_approval", "approved", "rejected"].includes(current.status) ? <RecallForm key={`${current.id}:${current.version}`} order={current} onSaved={() => { setSelected(null); setMessage("Order recalled. Review the new draft before submitting again."); }} /> : null}
       {actions && <div className="document-actions">{current.status === "draft" && <WorkflowSubmit noun="purchase-orders" documentId={current.id} />}{current.status === "approved" && <PurchaseRelease documentId={current.id} />}{["draft", "pending_approval", "approved", "rejected"].includes(current.status) && <WorkflowCancel noun="purchase-orders" documentId={current.id} />}</div>}

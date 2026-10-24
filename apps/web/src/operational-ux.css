@@ -1,0 +1,116 @@
+/* Shared operational language. Keep the existing signed-in mint workspace. */
+.app-shell {
+  --ss-success-ink: #176344;
+  --ss-success-bg: #eaf6ee;
+  --ss-warning-ink: #854500;
+  --ss-warning-bg: #fff5db;
+  --ss-info-ink: #2058a5;
+  --ss-info-bg: #edf4ff;
+  --ss-danger: #b42318;
+  --ss-danger-bg: #fff1ee;
+  --ss-neutral-ink: #495d68;
+  --ss-neutral-bg: #eef2f4;
+}
+.app-shell .status-badge {
+  align-items: center;
+  background: var(--ss-neutral-bg);
+  border-radius: 6px;
+  color: var(--ss-neutral-ink);
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  padding: 4px 9px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.app-shell .status-badge[data-tone="success"] { background: var(--ss-success-bg); color: var(--ss-success-ink); }
+.app-shell .status-badge[data-tone="warning"] { background: var(--ss-warning-bg); color: var(--ss-warning-ink); }
+.app-shell .status-badge[data-tone="info"] { background: var(--ss-info-bg); color: var(--ss-info-ink); }
+.app-shell .status-badge[data-tone="danger"] { background: var(--ss-danger-bg); color: var(--ss-danger); }
+.app-shell .workspace-account-panel .sign-out-action { border-top: 1px solid var(--ss-line); border-radius: 0 0 6px 6px; color: var(--ss-danger); margin-top: 4px; }
+.app-shell .workspace-account-panel .sign-out-action:is(:hover, :focus-visible) { background: var(--ss-danger-bg); }
+.app-shell .workspace-account-panel p { color: var(--ss-danger); }
+.app-shell .button.button-danger { background: var(--ss-danger); color: #fff; }
+.app-shell .button.button-danger:hover:not(:disabled) { background: #8f1c13; }
+.app-shell .danger-text { color: var(--ss-danger); }
+.app-shell button:disabled { cursor: not-allowed; }
+.app-shell :is(button, a, input, select, textarea, summary):focus-visible { outline: 2px solid var(--ss-primary-deep); outline-offset: 3px; }
+.app-shell :is(.button, .secondary-button) { align-items: center; display: inline-flex; gap: 8px; justify-content: center; }
+.app-shell .page-title { margin-bottom: 24px; }
+.app-shell .page-title h1 { letter-spacing: -.02em; line-height: 1.4; }
+.app-shell .page-title p { max-width: 72ch; }
+.app-shell .section-toolbar { align-items: start; display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; margin-bottom: 20px; }
+.app-shell .section-toolbar h2 { margin: 0 0 6px; }
+.app-shell .section-toolbar p { margin: 0; max-width: 65ch; }
+.app-shell .inventory-filter-form { align-items: start; display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 24px; }
+.app-shell .inventory-filter-form .reference-select-group { min-width: 0; }
+.app-shell .inventory-filter-form .field { font-size: 13px; }
+.app-shell .inventory-filter-form .input { min-height: 44px; }
+.app-shell .filter-actions { display: flex; flex-wrap: wrap; gap: 10px; grid-column: 1 / -1; }
+.app-shell .filter-help { grid-column: 1 / -1; margin: 0; }
+.app-shell .field .quantity-entry-help { color: var(--ss-muted); font-size: 12px; font-weight: 400; line-height: 1.6; }
+.app-shell .table-wrap { background: var(--ss-surface); border: 1px solid var(--ss-line); border-radius: 10px; max-height: 65vh; overflow: auto; overscroll-behavior-inline: contain; scrollbar-color: #a5bdb5 #f2f7f5; scrollbar-width: thin; }
+.app-shell .table-wrap:focus-visible { outline: 2px solid var(--ss-primary-deep); outline-offset: 3px; }
+.app-shell table { font-variant-numeric: tabular-nums; min-width: 540px; }
+.app-shell th { background: #f4f8f6; color: #405b64; font-size: 12px; font-weight: 600; letter-spacing: 0; position: sticky; text-transform: none; top: 0; white-space: nowrap; z-index: 1; }
+.app-shell :is(th, td) { line-height: 1.6; padding: 14px 16px; vertical-align: top; }
+.app-shell td { font-size: 14px; overflow-wrap: anywhere; }
+.app-shell tbody tr:last-child td { border-bottom: 0; }
+.app-shell tbody tr:hover { background: #f5fbf8; }
+.app-shell .numeric-cell { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.app-shell .available-cell { color: var(--ss-ink); font-weight: 700; }
+.app-shell .table-primary { display: block; font-size: 14px; font-weight: 600; min-width: 110px; }
+.app-shell .table-secondary { color: var(--ss-muted); display: block; font-size: 12px; margin-top: 4px; }
+.app-shell .table-range { color: var(--ss-muted); font-size: 13px; margin: 0 0 12px; }
+.app-shell .mobile-stock-context { display: none; }
+.app-shell .inventory-table { min-width: 960px; }
+.app-shell .inventory-table th:first-child { width: 22%; }
+.app-shell .record-details { font-size: 13px; min-width: 100px; white-space: normal; }
+.app-shell .record-details summary { color: var(--ss-primary-deep); cursor: pointer; min-height: 32px; text-decoration: underline; text-underline-offset: 3px; }
+.app-shell .record-details dl { display: grid; gap: 12px; min-width: 190px; }
+.app-shell .record-details dt { color: var(--ss-muted); font-size: 12px; }
+.app-shell .record-details dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.app-shell .data-notes { border-top: 1px solid var(--ss-line); color: var(--ss-muted); font-size: 13px; margin-top: 24px; padding-top: 16px; }
+.app-shell .data-notes summary { cursor: pointer; min-height: 32px; }
+.app-shell .data-notes p { line-height: 1.7; max-width: 72ch; }
+.app-shell .table-loading { display: grid; gap: 12px; min-height: 200px; padding: 24px 0; }
+.app-shell .loading-line { background: #e5efea; border-radius: 6px; height: 30px; }
+.app-shell .loading-line:nth-child(2) { width: 88%; }
+.app-shell .loading-line:nth-child(3) { width: 94%; }
+.app-shell .table-loading p { color: var(--ss-muted); font-size: 13px; margin: 0; }
+.app-shell .count-actions { flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.app-shell .document-progress { background: #f4f9f6; border-radius: 10px; margin: 16px 0 24px; padding: 16px; }
+.app-shell .document-current-status { align-items: center; display: flex; flex-wrap: wrap; font-size: 13px; gap: 10px; margin: 0; }
+.app-shell .document-progress ol { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); list-style: none; margin: 20px 0 0; padding: 0; }
+.app-shell .document-progress li { color: var(--ss-muted); display: flex; font-size: 13px; gap: 8px; line-height: 1.6; }
+.app-shell .progress-step-number { align-items: center; background: white; border: 1px solid var(--ss-line); border-radius: 50%; display: inline-flex; flex: 0 0 24px; height: 24px; justify-content: center; }
+.app-shell .document-progress li[data-complete="true"] { color: var(--ss-success-ink); }
+.app-shell .document-progress li[aria-current="step"] { color: var(--ss-primary-deep); font-weight: 700; }
+.app-shell .document-progress li[aria-current="step"] .progress-step-number { background: var(--ss-primary-deep); border-color: var(--ss-primary-deep); color: white; }
+.app-shell .approval-order-list > li { gap: 20px; }
+.app-shell .approval-order-list h3 { font-size: 15px; }
+.app-shell .approval-order-list .resource-id { font-size: 12px; }
+.app-shell .navigation-confirm { max-width: min(480px, calc(100vw - 32px)); }
+.app-shell .navigation-confirm h2 { font-size: 20px; line-height: 1.5; }
+@media (min-width: 1280px) {
+  .app-shell .inventory-filter-form { grid-template-columns: 1.3fr 1fr 1fr 1fr; }
+}
+@media (max-width: 640px) {
+  .app-shell .inventory-filter-form { grid-template-columns: minmax(0, 1fr); }
+  .app-shell :is(.section-toolbar, .filter-actions) > button { min-height: 44px; }
+  .app-shell .inventory-table { min-width: 0; }
+  .app-shell .inventory-table .inventory-optional { display: none; }
+  .app-shell .inventory-table th:first-child { width: auto; }
+  .app-shell .inventory-table :is(th, td) { padding: 12px 8px; }
+  .app-shell .inventory-table .table-primary { min-width: 0; }
+  .app-shell .inventory-table .record-details { min-width: 0; }
+  .app-shell .inventory-table .record-details[open] { min-width: 180px; }
+  .app-shell .mobile-stock-context { color: var(--ss-muted); display: block; font-size: 12px; margin-top: 4px; }
+  .app-shell .document-progress ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-shell .record-details summary { min-height: 44px; }
+  .app-shell .filter-actions > button { flex: 1 1 120px; }
+}
+@media (forced-colors: active) {
+  .app-shell .status-badge { border: 1px solid CanvasText; }
+}

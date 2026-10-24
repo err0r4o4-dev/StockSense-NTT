@@ -17,6 +17,7 @@ import { TransferDispatch } from "./transfer-dispatch";
 import { PurchaseRelease } from "./purchase-release";
 import { WorkflowCancel } from "./workflow-cancel";
 import { WorkflowSubmit } from "./workflow-submit";
+import { StatusBadge } from "../ui/status-badge";
 
 export { GoodsReceiptsHistory } from "./goods-receipt-history";
 
@@ -40,7 +41,7 @@ function OrganizationPurchaseOrders({ view }: { view?: string }) {
   const schema = z.object({ supplier_id: uuid, location_id: uuid, expected_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD."), items: z.array(line).min(1) });
   const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema) });
   const create = useMutation({ mutationFn: (values: z.infer<typeof schema>) => apiRequest("/purchase-orders", { method: "POST", body: values, organizationId }), onSuccess: () => { form.reset(); client.invalidateQueries(); } });
-  return <Page title={view ? ({list: "Purchase order list", new: "Create purchase order", receive: "Receive purchase order", receipts: "Purchase receipt history"}[view] ?? "Purchase orders") : tr("Purchase orders")} description={tr("Prices and totals are sourced server-side from supplier-product terms.")}>
+  return <Page title={view ? ({list: "Purchase order list", new: "Create purchase order", receive: "Receive purchase order", receipts: "Purchase receipt history"}[view] ?? "Purchase orders") : tr("Purchase orders")} description={tr("Create purchase orders, track approvals and receive goods from your suppliers.")}>
     <p><Link to="/approvals"><Text value="Open the approval inbox" /></Link> {" "}<Text value="to approve, reject, or request changes on a saved document." /></p>
     {view === "new" && create.isSuccess && <p className="success" role="status"><Text value="Document created. Open the list to continue." /> <Link to="/purchase-orders/list"><Text value="Purchase order list" /></Link></p>}
     {(!view || view === "new") && <form data-navigation-dirty={form.formState.isDirty} className="panel form-panel" noValidate onSubmit={form.handleSubmit((values) => create.mutate(values))}>
@@ -73,7 +74,7 @@ export function Transfers({ view }: { view?: string } = {}) {
   const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema) });
   const create = useMutation({ mutationFn: (values: z.infer<typeof schema>) => apiRequest("/transfers", { method: "POST", body: values, organizationId }), onSuccess: () => { form.reset(); client.invalidateQueries(); } });
   const saveAsDraft = form.watch("draft");
-  return <Page title={view ? ({list: "Transfer list", new: "Create transfer", dispatch: "Dispatch transfers", receive: "Receive transfers", receipts: "Transfer receipt history"}[view] ?? "Transfers") : tr("Transfers")} description={tr("Submitted transfers require approval before stock is reserved; in-transit quantities are not sellable.")}>
+  return <Page title={view ? ({list: "Transfer list", new: "Create transfer", dispatch: "Dispatch transfers", receive: "Receive transfers", receipts: "Transfer receipt history"}[view] ?? "Transfers") : tr("Transfers")} description={tr("Move goods between locations, track dispatches and confirm receipts. Goods in transit are not available for sale.")}>
     <p><Link to="/approvals"><Text value="Open the approval inbox" /></Link> {" "}<Text value="to review and approve pending transfer requests." /></p>
     {view === "new" && create.isSuccess && <p className="success" role="status"><Text value="Document created. Open the list to continue." /> <Link to="/transfers/list"><Text value="Transfer list" /></Link></p>}
     {(!view || view === "new") && <form data-navigation-dirty={form.formState.isDirty} className="panel form-panel" noValidate onSubmit={form.handleSubmit((values) => create.mutate(values))}>
@@ -100,7 +101,7 @@ export function Transfers({ view }: { view?: string } = {}) {
               <div className="receipt-header">
                 <div>
                   <strong><Text value="Transfer" />{" "}{String(t.id)}</strong>
-                  <span className={`status-pill status-${String(t.status)}`}>{tr(String(t.status))}</span>
+                  <StatusBadge value={String(t.status)} />
                   {t.status === "pending_approval" && (
                     <span className="step-badge"><Text value="Step" />{" "}{Number(t.approval_step_index ?? 0) + 1}</span>
                   )}
@@ -138,7 +139,7 @@ export function Replenishments({ view }: { view?: string } = {}) {
     {(!view || view === "list") && <section className="panel"><h2><Text value="Replenishment tasks" /></h2>
       <FormError error={action.error} />
       <DataState query={rows} empty={tr("No replenishment tasks")}>{(items) => <div>{items.map((row) => <div className="count-row" key={String(row.id)}>
-        <div><strong>{String(row.source_name ?? row.source_location_id)} → {String(row.destination_name ?? row.destination_location_id)}</strong><p className="resource-id">{String(row.id)}</p><span>{tr(String(row.status ?? "draft"))}</span></div>
+        <div><strong>{String(row.source_name ?? row.source_location_id)} → {String(row.destination_name ?? row.destination_location_id)}</strong><p className="resource-id">{String(row.id)}</p><StatusBadge value={String(row.status ?? "draft")} /></div>
         <div className="count-actions"><button disabled={action.isPending || row.status !== "reserved"} onClick={() => action.mutate({ id: String(row.id), operation: "confirm" })}><Text value="Confirm" /></button><button disabled={action.isPending || row.status !== "reserved"} onClick={() => action.mutate({ id: String(row.id), operation: "cancel" })}><Text value="Cancel" /></button></div>
       </div>)}</div>}</DataState>
     </section>}

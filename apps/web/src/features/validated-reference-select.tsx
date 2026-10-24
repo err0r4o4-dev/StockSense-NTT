@@ -117,7 +117,7 @@ export function ValidatedReferenceSelect<T extends FieldValues>({ resource, labe
   const unavailable = !busy && !visible;
   const help = quarantined ? "Permission required" : busy ? "Loading choices…" : unavailable ? "Choices could not be loaded. Retry the page." : undefined;
   return <div className="reference-select-group" style={{ display: "grid", gap: "0.5rem" }}>
-    <Field label={label} error={error ?? help}>
+    <Field label={label} error={error ?? (busy ? undefined : help)}>
       <select className={fieldClass} disabled={disabled || !visible || query.fetchStatus !== "idle" || (!choices.length && !savedMissing)} {...registration} ref={(element) => { registration.ref(element); selectRef.current = element; }} onChange={(event) => {
         if (disabled) return;
         const state = client.getQueryState(queryKey);
@@ -133,6 +133,7 @@ export function ValidatedReferenceSelect<T extends FieldValues>({ resource, labe
         {choices.map((choice) => <option key={choice.id} value={choice.id}>{labelFor(choice)}</option>)}
       </select>
     </Field>
+    {busy && <p className="field-help" role="status"><Text value="Loading choices…" /></p>}
     {(unavailable || quarantined) && <button type="button" className="button" disabled={query.isFetching} onClick={() => void retry()}><Text value="Retry loading" />{" "}{resource}</button>}
     {moreAvailable && <div className="reference-select-actions" style={{ display: "grid", gap: "0.35rem" }}>
       <button type="button" className="button" disabled={query.fetchStatus !== "idle"} onClick={() => void loadMore()}>{tr(loadingMore ? "Loading more {p0}…" : moreError ? "Retry loading more {p0}" : "Load more {p0}", { p0: tr(resource) })}</button>

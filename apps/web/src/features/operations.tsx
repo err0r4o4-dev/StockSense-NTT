@@ -32,14 +32,18 @@ function ApiForm({ title, endpoint, schema, fields }: { title: string; endpoint:
 
 export function Locations({ view }: { view?: string } = {}) {
   const { t: tr } = useI18n();
-  return <TaskCreationPage title={view === "branches" ? "Branches" : view === "storage" ? "Storage locations" : tr("Branches & locations")} description={tr("Model where inventory physically belongs.")} actionLabel={view === "branches" ? "Add branch" : "Add location"} creation={<LocationCreation noun={view === "branches" ? "branch" : view === "storage" ? "location" : undefined} />}>
+  return <TaskCreationPage title={view === "branches" ? "Branches" : view === "storage" ? "Storage locations" : tr("Branches & locations")} description={tr("Manage your branches and the places where goods are stored.")} actionLabel={view === "branches" ? "Add branch" : "Add location"} creation={<LocationCreation noun={view === "branches" ? "branch" : view === "storage" ? "location" : undefined} />}>
     <LocationDirectories resource={view === "branches" ? "branches" : view === "storage" ? "locations" : undefined} />
   </TaskCreationPage>;
 }
 
 
 export function Inventory({ view }: { view?: string } = {}) {
-  const { t: tr } = useI18n(); const { organizationId } = useOrganization(); return <Page title={view ? ({ balances: "Inventory balances", movements: "Stock movements", adjustments: "Adjust stock", counts: "Count stock", "count-history": "Count history" }[view] ?? "Inventory") : tr("Inventory")} description={tr("Adjustments are signed deltas and the ledger remains server-authoritative.")}>{(!view || view === "adjustments") && <InventoryAdjustment />}{(!view || view === "counts" || view === "count-history") && <InventoryCounts view={view === "counts" ? "counts" : view === "count-history" ? "history" : "all"} />}{(!view || view === "balances") && <InventoryBalances key={`balances-${organizationId}`} organizationId={organizationId} />}{(!view || view === "movements") && <InventoryLedger key={`movements-${organizationId}`} organizationId={organizationId} />}</Page>; }
+  const { t: tr } = useI18n();
+  const { organizationId } = useOrganization();
+  const description = ({ balances: "Check stock on hand, reservations and availability by branch and location.", movements: "Review when stock changed, who recorded it and the reason for each movement.", adjustments: "Record stock increases or decreases with a reason. Check the product and location before saving.", counts: "Count physical stock, review differences and apply the confirmed count.", "count-history": "Review saved counts and their recorded outcomes." } as Record<string, string>)[view ?? ""] ?? "Track stock on hand, reservations and movements. Choose a task to view, count or adjust stock.";
+  return <Page title={view ? ({ balances: "Inventory balances", movements: "Stock movements", adjustments: "Adjust stock", counts: "Count stock", "count-history": "Count history" }[view] ?? "Inventory") : tr("Inventory")} description={tr(description)}>{(!view || view === "adjustments") && <InventoryAdjustment />}{(!view || view === "counts" || view === "count-history") && <InventoryCounts view={view === "counts" ? "counts" : view === "count-history" ? "history" : "all"} />}{(!view || view === "balances") && <InventoryBalances key={`balances-${organizationId}`} organizationId={organizationId} />}{(!view || view === "movements") && <InventoryLedger key={`movements-${organizationId}`} organizationId={organizationId} />}</Page>;
+}
 
 export { SalesImport } from "./imports/sales-import";
 
@@ -60,7 +64,7 @@ export function Intelligence({ view }: { view?: string } = {}) {
   const optionalReference = z.preprocess((value) => value === "" ? undefined : value, uuid.optional());
   const optionalQuantity = z.preprocess((value) => value === "" ? undefined : value, nonnegativeIntegerText(1_000_000_000_000).optional());
   const optionalArrival = z.preprocess((value) => value === "" ? undefined : value, nonnegativeIntegerText(89).optional());
-  return <Page title={view ? ({forecasts: "Demand forecasts", risks: "Risks and recommendations", simulations: "Simulate a plan"}[view] ?? "Intelligence") : tr("Intelligence")} description={tr("Forecasts, risks, and recommendations are served by the worker and API; the browser only presents their evaluated results.")}>
+  return <Page title={view ? ({forecasts: "Demand forecasts", risks: "Risks and recommendations", simulations: "Simulate a plan"}[view] ?? "Intelligence") : tr("Intelligence")} description={tr("Forecast demand, review stock risks and compare replenishment plans before taking action.")}>
     {(!view || view === "forecasts") && <ApiForm title={tr("Request forecast")} endpoint="/forecasts" schema={z.object({ branch_id: uuid, product_id: uuid })} fields={[
       { name: "branch_id", label: "Branch", resource: "branches" },
       { name: "product_id", label: "Product", resource: "products" },

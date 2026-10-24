@@ -32,7 +32,7 @@ it("localizes approval enums and numbers while preserving server-provided names"
   await screen.findByText("Original North Depot → Original South Shop");
   expect(screen.getByText("Original North Depot → Original South Shop")).toBeVisible();
   await screen.getByRole("button", { name: /ตรวจสอบรายการโอน/ }).click();
-  expect(screen.getByText("รอดำเนินการ")).toBeVisible();
+  expect(screen.getByText("รออนุมัติ")).toBeVisible();
   expect(screen.getByText("ผู้จัดการสาขา")).toBeVisible();
   expect(screen.getByText(/2,000/)).toBeVisible();
   expect(screen.getByText(/20 พ.ย. 2099/)).toBeVisible();

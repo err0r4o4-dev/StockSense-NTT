@@ -7,7 +7,7 @@ import { Inventory } from "./operations";
 
 const organization = "00000000-0000-4000-8000-000000000001";
 const otherOrganization = "00000000-0000-4000-8000-000000000002";
-const saved = { organization_id: organization, location_id: "00000000-0000-4000-8000-000000000003", product_id: "00000000-0000-4000-8000-000000000004", branch_id: "00000000-0000-4000-8000-000000000005", sku: "00001", product_name: "Saved rice", location_name: "Saved backroom", kind: "backroom", on_hand_milli: 123456, reserved_milli: 1250, available_milli: 122206, updated_at: "2026-10-20T15:00:00Z" };
+const saved = { organization_id: organization, location_id: "00000000-0000-4000-8000-000000000003", product_id: "00000000-0000-4000-8000-000000000004", branch_id: "00000000-0000-4000-8000-000000000005", sku: "00001", product_name: "Saved rice", location_name: "Saved backroom", kind: "backroom", unit: "kg", branch_name: "Central branch", on_hand_milli: 123456, reserved_milli: 1250, available_milli: 122206, updated_at: "2026-10-20T15:00:00Z" };
 const response = (items: unknown[]) => new Response(JSON.stringify({ items }));
 const region = () => screen.getByRole("region", { name: "Inventory balance snapshot" });
 function TenantSwitch() {
@@ -15,10 +15,10 @@ function TenantSwitch() {
   return <button onClick={() => setOrganizationId(otherOrganization)}>Switch balance tenant</button>;
 }
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); });
-function mount(balances: (url: string, options?: RequestInit) => Promise<Response>) {
+function mount(balances: (url: string, options?: RequestInit) => Promise<Response>, references: Record<string, unknown[]> = {}) {
   sessionStorage.setItem("stocksense.organizationId", organization);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 20_000 } } });
-  const fetcher = vi.fn<typeof fetch>(async (input, options) => /^\/api\/v1\/inventory(?:\?|$)/.test(String(input)) ? balances(String(input), options) : response([]));
+  const fetcher = vi.fn<typeof fetch>(async (input, options) => /^\/api\/v1\/inventory(?:\?|$)/.test(String(input)) ? balances(String(input), options) : response(references[String(input).split("?")[0]] ?? []));
   vi.stubGlobal("fetch", fetcher);
   render(<QueryClientProvider client={client}><OrganizationContext><TenantSwitch /><Inventory /></OrganizationContext></QueryClientProvider>);
   return { client, fetcher };
@@ -27,14 +27,62 @@ function mount(balances: (url: string, options?: RequestInit) => Promise<Respons
 it("shows saved quantities and identities explicitly, independent of response property order", async () => {
   const { fetcher } = mount(async () => response([saved]));
   const table = await screen.findByRole("table", { name: "Saved inventory balances" });
-  expect(within(table).getByRole("columnheader", { name: "On hand (thousandths)" })).toBeVisible();
-  expect(within(table).getByRole("columnheader", { name: "Reserved (thousandths)" })).toBeVisible();
-  for (const value of ["123,456", "1,250", "00001", "Saved rice", "Saved backroom", saved.branch_id, "Oct 20, 2026"]) expect(table).toHaveTextContent(value);
-  expect(within(table).getByRole("cell", { name: "122,206" })).toBeVisible();
-  expect(within(region()).getByText(/available is supplied by the server/i)).toBeVisible();
+  expect(within(table).getByRole("columnheader", { name: "On hand" })).toBeVisible();
+  expect(within(table).getByRole("columnheader", { name: "Reserved" })).toBeVisible();
+  for (const value of ["123.456", "1.25", "00001", "Saved rice", "Saved backroom", saved.branch_id, "Oct 20, 2026"]) expect(table).toHaveTextContent(value);
+  expect(within(table).getByRole("cell", { name: "122.206" })).toBeVisible();
+  expect(within(region()).getByText(/available stock excludes reserved goods/i)).toBeVisible();
   const call = fetcher.mock.calls.find(([url]) => String(url).startsWith("/api/v1/inventory?"));
   expect(call?.[0]).toBe("/api/v1/inventory?limit=21&offset=0");
   expect(new Headers(call?.[1]?.headers).get("X-Organization-ID")).toBe(organization);
+});
+
+it("searches the server across pages with literal Thai and symbols, and resets paging", async () => {
+  const { fetcher } = mount(async (url) => {
+    const params = new URL(url, "http://localhost").searchParams;
+    if (params.has("search")) return response([{ ...saved, product_name: "Match beyond the first page" }]);
+    return response(Array.from({ length: 21 }, (_, index) => ({ ...saved, product_id: `00000000-0000-4000-8000-${String(index + 10).padStart(12, "0")}` })));
+  });
+  await screen.findByRole("table", { name: "Saved inventory balances" });
+  await userEvent.click(within(region()).getByRole("button", { name: "Older balances" }));
+  await userEvent.type(screen.getByRole("searchbox", { name: "Search stock" }), "ข้าว_%");
+  await userEvent.selectOptions(screen.getByLabelText("Sort stock"), "available_asc");
+  await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+  expect(await screen.findByText("Match beyond the first page")).toBeVisible();
+  const call = fetcher.mock.calls.find(([url]) => String(url).includes("search="));
+  const params = new URL(String(call?.[0]), "http://localhost").searchParams;
+  expect(params.get("search")).toBe("ข้าว_%");
+  expect(params.get("sort")).toBe("available_asc");
+  expect(params.get("offset")).toBe("0");
+  expect(within(region()).getByRole("button", { name: "Newer balances" })).toBeDisabled();
+  await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(screen.getByRole("searchbox", { name: "Search stock" })).toHaveValue("");
+  expect(screen.getByLabelText("Sort stock")).toHaveValue("sku");
+});
+
+it("applies authorized branch and location selections and rejects a response ignoring their scope", async () => {
+  mount(async (url) => response([{ ...saved, branch_id: url.includes("branch_id=") ? otherOrganization : saved.branch_id }]), {
+    "/api/v1/branches": [{ id: saved.branch_id, organization_id: organization, name: "Central branch" }],
+    "/api/v1/locations": [{ id: saved.location_id, organization_id: organization, name: "Saved backroom" }],
+  });
+  await screen.findByRole("option", { name: "Central branch" });
+  await userEvent.selectOptions(screen.getByLabelText("Branch (all by default)"), saved.branch_id);
+  await userEvent.selectOptions(screen.getByLabelText("Location (all by default)"), saved.location_id);
+  await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+  expect(await within(region()).findByRole("alert")).toHaveTextContent("Unable to load saved balances");
+  expect(within(region()).queryByRole("table")).not.toBeInTheDocument();
+});
+
+it("accepts the production branch response shape without organization_id", async () => {
+  const { fetcher } = mount(async () => response([saved]), {
+    "/api/v1/branches": [{ id: saved.branch_id, name: "Central branch", code: "CENTRAL" }],
+  });
+  await screen.findByRole("option", { name: "Central branch (CENTRAL)" });
+  await userEvent.selectOptions(screen.getByLabelText("Branch (all by default)"), saved.branch_id);
+  await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+  await screen.findByRole("table", { name: "Saved inventory balances" });
+  const call = fetcher.mock.calls.find(([url]) => String(url).includes("branch_id="));
+  expect(new URL(String(call?.[0]), "http://localhost").searchParams.get("branch_id")).toBe(saved.branch_id);
 });
 
 it("pages composite product/location balances with a sentinel and no invented total", async () => {
@@ -46,7 +94,7 @@ it("pages composite product/location balances with a sentinel and no invented to
   expect(await screen.findByRole("cell", { name: /Older balance/ })).toBeVisible();
   expect(within(region()).getByRole("button", { name: "Older balances" })).toBeDisabled();
   await userEvent.click(within(region()).getByRole("button", { name: "Newer balances" }));
-  expect(await screen.findByRole("cell", { name: /^00001 · Balance 1\b/ })).toBeVisible();
+  expect(await screen.findByRole("cell", { name: /^Balance 1 00001/ })).toBeVisible();
 });
 
 it.each([
@@ -79,7 +127,7 @@ it("preserves zero and maximum persisted quantities without deriving availabilit
   mount(async () => response([{ ...saved, on_hand_milli: 0, reserved_milli: 0, available_milli: 0 }, { ...saved, location_id: "00000000-0000-4000-8000-000000000099", on_hand_milli: 1000000000000, reserved_milli: 1000000000000, available_milli: 0 }]));
   const table = await screen.findByRole("table", { name: "Saved inventory balances" });
   expect(within(table).getAllByRole("cell", { name: "0" })).toHaveLength(4);
-  expect(within(table).getAllByRole("cell", { name: "1,000,000,000,000" })).toHaveLength(2);
+  expect(within(table).getAllByRole("cell", { name: "1,000,000,000" })).toHaveLength(2);
 });
 
 it("hides cached quantities during refresh and denial, and retries without leaking diagnostics", async () => {
@@ -121,7 +169,7 @@ it("invalidates a fresh cached first page when refreshing from an empty older pa
   const { fetcher } = mount(async (url) => response(url.includes("offset=20") ? [] : latest ? [{ ...saved, product_name: "Updated saved balance" }] : Array.from({ length: 21 }, (_, index) => ({ ...saved, product_id: `00000000-0000-4000-8000-${String(index + 10).padStart(12, "0")}` }))));
   await screen.findByRole("table", { name: "Saved inventory balances" });
   await userEvent.click(within(region()).getByRole("button", { name: "Older balances" }));
-  expect(await within(region()).findByText(/No saved balances on this page/)).toBeVisible();
+  expect(await within(region()).findByText(/No stock records on this page/)).toBeVisible();
   expect(within(region()).getByRole("button", { name: "Newer balances" })).toBeEnabled();
   latest = true;
   await userEvent.click(within(region()).getByRole("button", { name: "Refresh latest balances" }));

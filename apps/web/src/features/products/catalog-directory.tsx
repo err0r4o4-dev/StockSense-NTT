@@ -2,7 +2,8 @@ import { useId, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { useOrganization } from "../../app";
-import { formatNumber } from "../../i18n/core";
+import { formatNumber, formatQuantity } from "../../i18n/core";
+import { StatusBadge } from "../../ui/status-badge";
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
 import { ApiError, apiRequest } from "../../lib/api";
@@ -67,10 +68,10 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
     setOffset(0);
     void client.invalidateQueries({ queryKey: [resource, organizationId, "directory", 0, search, category, status], exact: true, refetchType: "all" });
   };
-  const headings = resource === "products" ? ["SKU", "Name", "Unit", "Safety stock (thousandths)"] : ["Name", "Lead time (days)"];
+  const headings = resource === "products" ? ["SKU", "Name", "Unit", "Safety stock"] : ["Name", "Lead time (days)"];
   return <section className="panel catalog-directory" aria-label={tr(label.title)}>
     <h2>{tr(label.title)}</h2>
-    <p className="field-help"><Text value="Browse saved catalog records in server order. Changes can shift pages; no total count is provided." /></p>
+    <p className="field-help"><Text value="Find products or suppliers, check their details and manage active or archived records." /></p>
     {!organizationId ? <p><Text value="Select an organization to browse the catalog directory." /></p> : <>
       <label htmlFor={`${searchID}-status`}>{tr("Catalog status")}</label>
       <select id={`${searchID}-status`} className="input" value={status} onChange={(event) => { setStatus(event.target.value as CatalogStatus); setOffset(0); }}>
@@ -105,8 +106,8 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
                   <tbody>{items.map((item) => <tr key={item.id}>
                     {"sku" in item && <td>{item.sku}</td>}<td>{item.name}</td>
                     {"unit" in item && <td>{item.unit}</td>}
-                    {"safety_stock_milli" in item && <td>{formatNumber(item.safety_stock_milli, locale)}</td>}
-                    {"lead_time_days" in item && <td>{formatNumber(item.lead_time_days, locale)}</td>}<td>{item.archived_at ? tr("Archived") : tr("Active")}</td><CatalogLifecycleAction organizationId={organizationId} resource={resource} id={item.id} archived={Boolean(item.archived_at)} version={item.lifecycle_version} readReady={() => {
+                    {"safety_stock_milli" in item && <td className="numeric-cell">{formatQuantity(item.safety_stock_milli, locale)}</td>}
+                    {"lead_time_days" in item && <td className="numeric-cell">{formatNumber(item.lead_time_days, locale)}</td>}<td><StatusBadge value={item.archived_at ? "archived" : "active"} /></td><CatalogLifecycleAction organizationId={organizationId} resource={resource} id={item.id} archived={Boolean(item.archived_at)} version={item.lifecycle_version} readReady={() => {
                       const state = client.getQueryState([resource, organizationId, "directory", offset, search, category, status]);
                       if (state?.status !== "success" || state.fetchStatus !== "idle") return false;
                       try {

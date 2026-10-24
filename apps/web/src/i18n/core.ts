@@ -3,8 +3,9 @@ import workflowActions from "./workflow-actions.th.json";
 import common from "./common.th.json";
 import operations from "./operations.th.json";
 import workflows from "./workflows.th.json";
+import operationalUI from "./operational-ui.th.json";
 
-export const thai = { ...workflows, ...operations, ...common, ...workflowActions, ...navigation };
+export const thai = { ...workflows, ...operations, ...common, ...workflowActions, ...navigation, ...operationalUI };
 export type TranslationKey = keyof typeof thai;
 export type Locale = "en" | "th";
 export type Params = Record<string, string | number | undefined>;
@@ -27,6 +28,16 @@ export function createTranslator(locale: Locale) {
 
 export function formatNumber(value: number, locale: Locale): string {
   return new Intl.NumberFormat(locale === "th" ? "th-TH" : "en-US", { maximumFractionDigits: 20 }).format(value);
+}
+
+/** Exact presentation conversion only; stock availability is always supplied by Go. */
+export function formatQuantity(milli: number, locale: Locale): string {
+  if (!Number.isSafeInteger(milli)) throw new RangeError("Quantity must be a safe integer.");
+  const value = BigInt(Math.abs(milli));
+  const formatter = new Intl.NumberFormat(locale === "th" ? "th-TH" : "en-US");
+  const fraction = String(value % 1000n).padStart(3, "0").replace(/0+$/, "");
+  const decimal = formatter.formatToParts(1.1).find((part) => part.type === "decimal")?.value ?? ".";
+  return `${milli < 0 ? "-" : ""}${formatter.format(value / 1000n)}${fraction ? decimal + fraction : ""}`;
 }
 
 export function formatMoney(minor: number, currency: string, locale: Locale): string {

@@ -6,6 +6,20 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 
 ## Open delivery work
 
+### Forecast model upgrade and Nova 2 Lite
+- [x] Add chronological rolling-origin model selection with explicit data provenance and no future leakage. The worker now compares seasonal-naive and LightGBM across up to three recent seven-day origins before refitting the winner.
+- [x] Prepare metadata-verified Nova 2 Lite configuration while preserving grounded facts, disabled defaults, pricing and regional-policy gates.
+- [x] Verify the worker regression suite in an isolated network-disabled container; local Chronos-2 inference was not run because model weights/runtime are not installed. Evidence: `docs/deployment/forecast-model-upgrade-2026-10-24.md`.
+- [?] Run a Chronos-2 versus LightGBM benchmark and consider activation; requires an approved model-weight/runtime path plus authorized representative product-location sales history.
+
+### Professional operational UX
+- [x] Apply the approved EN/TH copy, semantic action/status colors, readable responsive tables and document progress; preserve existing operational safeguards. Full web suite 1,355/1,355, lint, typecheck, build and browser presentation checks pass.
+- [x] Add server-wide inventory search/filter/sort with exact display units and persisted names; verify tenant/branch scope, pagination, stale responses and contracts. Inventory regressions and contract source checks pass; authenticated Go/PostgreSQL runtime remains under the existing host Application Control limitation.
+- [x] Verify focused/full web checks, available API checks, EN/TH desktop/mobile browser behavior and independent review. `node .local/verify/operational-ux/browser.cjs` 10/10, `node --test scripts/test_inventory_read_contract.mjs` 4/4, `node scripts/generate-contracts.mjs --check`, `git diff --check`; plan: `docs/superpowers/plans/2026-10-24-operational-ux.md`.
+
+### Remember submenu choices
+- [x] Open every submenu by default and persist each group's latest explicit choice in versioned browser storage, including closed active groups after navigation/reload. Verified RED first; `npm test` 1,340/1,340, `npm run lint`, `npm run build` and diff review pass. `node .local/verify/submenu-memory/run.cjs` passes 3 Chromium reload/keyboard/EN-TH checks at 1440/390/320px with intercepted identity/API fixtures. Two existing search tests initially had ambiguous links with expanded navigation; scoped them to search results without weakening assertions. Existing bundle-size warning remains; real authentication/database acceptance was not run for this browser-only preference.
+
 ### Consistent creation actions
 - [x] Replace product/supplier/branch/location creation disclosures with emerald plus buttons beside page headings and retained inline forms. Verified RED first, focused 105/105, full web 1,330/1,330, lint/build and bundle 3/3; Chromium checks pass for 32 EN/TH route/viewport combinations (1440/768/390/320px), keyboard/focus, retained drafts and no accidental writes. Full-suite 20s invocation timed out; 180s rerun passed in 39s. Existing bundle/design warnings remain; browser identity/API fixtures only, no real authentication/database-write acceptance. Browser command: `node .local/verify/task-creation/verify.cjs`.
 
@@ -36,7 +50,7 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 
 ### GitHub staging frontend deployment
 - [x] Support bundled TrueType fonts as `font/ttf` with revalidation and verified asset-before-index publication. Original run `40108109696` rejection reproduced; publisher regressions 12 passed/1 Windows symlink skip, isolated source `a99760f` web 1,325/1,325, build, bundle 3/3 and AWS-free 22-object preview pass; workspace lint/contracts pass.
-- [?] Publish the reviewed TrueType publisher fix to `develop`; requires permission for commit/push, then a new manual workflow dispatch. Concurrent uncommitted UI edits are excluded; their broad check reported TS2322 and 29 task-creation/location test failures, so they require separate verification before release.
+- [x] Deploy approved frontend source `d4bc7a349929bda8d23140fe0a2c411af927b03e` in successful run `40111546836`. GitHub web 1,330/1,330, publisher 13/13 with no skips, lint/typecheck/contracts/build and bundle 3/3 pass; publication and independent artifact-based verification match all 22 objects, four `font/ttf` files and the live source header. SPA/API401/S3403 checks pass; signed-user acceptance remains open. Evidence: `docs/deployment/github-staging-web-2026-10-24-d4bc7a3.md`.
 - [x] Add a manual develop-only frontend release workflow, an isolated OIDC delivery stack and asset-first publication with version/commit evidence. Source verified by full infra 36/36, publisher 11 passed/1 Windows symlink skip, and independent review after exact-repository trust/checksum regressions.
 - [x] Verify denied identities/targets, publication failure recovery, cache headers and release integrity; full web 1,310/1,310, lint/typecheck/build, contracts and bundle 3/3 pass; strict delivery/staging/legacy synth pass. Existing >500 kB bundle/CDK feature-flag notices remain; signed-user acceptance is separate.
 - [x] Deploy the IAM-only delivery stack and configure non-secret GitHub variable STAGING_WEB_ROLE_ARN. CloudFormation CREATE_COMPLETE, live exact repo/develop/audience trust and scoped policy verified; Foundation/Application IDs and update times unchanged. Evidence: `docs/deployment/github-staging-web-2026-10-24.md`.

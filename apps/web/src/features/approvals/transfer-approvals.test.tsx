@@ -148,9 +148,9 @@ describe("transfer approvals UI", () => {
     mount(<Transfers />);
 
     expect(await screen.findByText(`Transfer ${transferId}`)).toBeInTheDocument();
-    expect(screen.getAllByText("pending_approval").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Pending approval").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Step 1")).toBeInTheDocument();
-    expect(screen.getAllByText("in_transit").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("In transit").length).toBeGreaterThanOrEqual(1);
   });
 
   it("sends transfer decisions to the approval inbox instead of exposing raw approve or reject forms", async () => {

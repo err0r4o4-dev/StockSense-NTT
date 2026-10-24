@@ -1,5 +1,6 @@
 import { ErrorText } from "../../i18n/error-text";
-import { formatDate, formatNumber, type Locale } from "../../i18n/core";
+import { formatDate, formatMoney, type Locale } from "../../i18n/core";
+import { StatusBadge } from "../../ui/status-badge";
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
 import type { ReactNode } from "react";
@@ -89,8 +90,8 @@ export function OrderFacts({ order }: { order: PurchaseOrder }) {
   const { t: tr, locale } = useI18n();
   return <dl className="approval-facts">
     <div><dt><Text value="Receiving location" /></dt><dd>{order.location_name}</dd></div>
-    <div><dt><Text value="Server total" /></dt><dd>{formatNumber(order.total_minor, locale)} {order.currency} {" "}<Text value="minor units" /></dd></div>
-    <div><dt><Text value="Document" /></dt><dd><Text value="Version" />{" "}{order.version} · {tr(order.status === "pending_approval" ? "pending" : order.status)}</dd></div>
+    <div><dt><Text value="Order total" /></dt><dd>{formatMoney(order.total_minor, order.currency, locale)}</dd></div>
+    <div><dt><Text value="Document" /></dt><dd><Text value="Version" />{" "}{order.version} · <StatusBadge value={order.status} /></dd></div>
     <div><dt><Text value="Expected date" /></dt><dd>{order.expected_date ? formatDate(order.expected_date.slice(0, 10), locale) : tr("Not set")}</dd></div>
   </dl>;
 }

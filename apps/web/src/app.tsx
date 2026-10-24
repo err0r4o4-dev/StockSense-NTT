@@ -1,6 +1,7 @@
 import { useNavigationDrawer } from "./use-navigation-drawer";
-import { NavigationGuard } from "./navigation-guard";
-import { formatNumber, formatDate, type Locale } from "./i18n/core";
+import { NavigationGuard, useUnsavedChanges } from "./navigation-guard";
+import { formatNumber, formatDate, formatQuantity, type Locale } from "./i18n/core";
+import { StatusBadge } from "./ui/status-badge";
 import { LanguageSelect } from "./i18n/language-select";
 import { WorkspaceHelp } from "./workspace-help";
 import { WorkspaceAccount } from "./workspace-account";
@@ -35,7 +36,7 @@ function ErrorState({ error, retry }: { error: unknown; retry: () => void }) {
   const { t: tr } = useI18n(); const api = error as ApiError; return <div className="state error" role="alert"><ShieldAlert aria-hidden="true" /><div><strong>{api.status === 403 ? tr("Permission required") : tr("Unable to load this data")}</strong><p>{<ErrorText error={error} />}</p></div><button onClick={retry}><Text value="Retry" /></button></div>; }
 function EmptyState({ title, children }: { title: string; children: ReactNode }) {
   const { t: tr } = useI18n(); return <div className="state empty"><Boxes aria-hidden="true" /><strong>{tr(title)}</strong><p>{children}</p></div>; }
-export function DataState({ query, empty, children }: { query: ReturnType<typeof useQuery<{ items: Item[] }>>; empty: string; children?: ReactNode | ((items: Item[]) => ReactNode) }) { if (query.isPending) return <div className="state" role="status"><Text value="Loading operational data…" /></div>; if (query.isError) return <ErrorState error={query.error} retry={() => void query.refetch()} />; if (!query.data.items.length) return <EmptyState title={empty}><Text value="Create the first record when the operational source is ready." /></EmptyState>; if (typeof children === "function") return <>{children(query.data.items)}</>; const columns = Object.keys(query.data.items[0]).filter((key) => key !== "id").slice(0, 5).map((key) => [key, key.replaceAll("_", " ")] as [string, string]); return <>{children}<RecordTable items={query.data.items} columns={columns} /></>; }
+export function DataState({ query, empty, children }: { query: ReturnType<typeof useQuery<{ items: Item[] }>>; empty: string; children?: ReactNode | ((items: Item[]) => ReactNode) }) { if (query.isPending) return <div className="state" role="status"><Text value="Loading operational data…" /></div>; if (query.isError) return <ErrorState error={query.error} retry={() => void query.refetch()} />; if (!query.data.items.length) return <EmptyState title={empty}><Text value="Records will appear here after they have been added. Check your filters or choose another task." /></EmptyState>; if (typeof children === "function") return <>{children(query.data.items)}</>; const columns = Object.keys(query.data.items[0]).filter((key) => key !== "id").slice(0, 5).map((key) => [key, key.replaceAll("_", " ")] as [string, string]); return <>{children}<RecordTable items={query.data.items} columns={columns} /></>; }
 
 export const fieldClass = "input";
 export function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
@@ -44,19 +45,36 @@ export function Field({ label, error, children }: { label: string; error?: strin
   const control = isValidElement<{ id?: string; "aria-describedby"?: string; "aria-invalid"?: boolean }>(children) ? children : null;
   const controlId = control?.props.id ?? generatedId;
   const errorId = `${controlId}-error`;
-  return <div className="field"><label htmlFor={controlId}>{tr(label)}</label>{control ? cloneElement(control, { id: controlId, ...(error ? { "aria-invalid": true, "aria-describedby": [control.props["aria-describedby"], errorId].filter(Boolean).join(" ") } : {}) }) : children}{error && <small id={errorId} role="alert">{tr(error)}</small>}</div>;
+  const quantityHelp = /thousandths|1\/1000|ส่วนพัน/.test(label);
+  const description = [control?.props["aria-describedby"], error ? errorId : undefined, quantityHelp ? `${controlId}-help` : undefined].filter(Boolean).join(" ");
+  return <div className="field"><label htmlFor={controlId}>{tr(label)}</label>{control ? cloneElement(control, { id: controlId, ...(description ? { "aria-describedby": description } : {}), ...(error ? { "aria-invalid": true } : {}) }) : children}{quantityHelp && <small id={`${controlId}-help`} className="quantity-entry-help">{tr("Quantity entry: 1,000 equals 1 product unit. Decimals are not accepted in this field.")}</small>}{error && <small id={errorId} role="alert">{tr(error)}</small>}</div>;
 }
 
-export function RecordTable({ items, columns }: { items: Item[]; columns: Array<[string, string]> }) {
-  const { t: tr, locale } = useI18n(); return <div className="table-wrap"><table><thead><tr>{columns.map(([key, label]) => <th key={key}>{tr(label)}</th>)}</tr></thead><tbody>{items.map((item, index) => <tr key={String(item.id ?? index)}>{columns.map(([key]) => <td key={key}>{["status", "kind", "severity", "role"].includes(key) ? tr(formatValue(item[key], locale, key)) : formatValue(item[key], locale, key)}</td>)}</tr>)}</tbody></table></div>; }
-function formatValue(value: unknown, locale: Locale, key: string) { if (typeof value === "number") return formatNumber(value, locale); if (typeof value === "string" && /(?:_at|_date)$/.test(key)) return formatDate(value, locale); return value === null || value === undefined || value === "" ? "—" : typeof value === "object" ? JSON.stringify(value) : String(value); }
+export function RecordTable({ items, columns, label = "Data records" }: { items: Item[]; columns: Array<[string, string]>; label?: string }) {
+  const { t: tr, locale } = useI18n();
+  return <div className="table-wrap" role="region" tabIndex={0} aria-label={tr(label)}><table>
+    <caption className="sr-only">{tr(label)}</caption>
+    <thead><tr>{columns.map(([key, title]) => <th scope="col" key={key} className={items.some((item) => typeof item[key] === "number") ? "numeric-cell" : undefined}>{tr(title)}</th>)}</tr></thead>
+    <tbody>{items.map((item, index) => <tr key={String(item.id ?? index)}>{columns.map(([key]) => <td key={key} className={typeof item[key] === "number" ? "numeric-cell" : undefined}>{typeof item[key] === "string" && ["status", "severity"].includes(key) ? <StatusBadge value={String(item[key])} /> : <RecordValue value={item[key]} locale={locale} name={key} />}</td>)}</tr>)}</tbody>
+  </table></div>;
+}
+
+function RecordValue({ value, locale, name }: { value: unknown; locale: Locale; name: string }) {
+  const { t } = useI18n();
+  if (value === null || value === undefined || value === "") return <>—</>;
+  if (typeof value === "number") return <>{Number.isSafeInteger(value) && name.endsWith("_milli") ? formatQuantity(value, locale) : formatNumber(value, locale)}</>;
+  if (typeof value === "boolean") return <>{t(value ? "Yes" : "No")}</>;
+  if (typeof value === "object") return <details className="record-details"><summary>{t("View details")}</summary><dl>{Object.entries(value).map(([key, nested]) => <div key={key}><dt>{t(key.replaceAll("_", " "))}</dt><dd><RecordValue value={nested} locale={locale} name={key} /></dd></div>)}</dl></details>;
+  if (typeof value === "string" && /(?:_at|_date)$/.test(name)) return <time dateTime={value}>{formatDate(value, locale)}</time>;
+  return <>{["kind", "role"].includes(name) ? t(String(value)) : String(value)}</>;
+}
 
 function CreateForm({ title, action, schema, children, onSuccess }: { title: string; action: string; schema: z.ZodObject<z.ZodRawShape>; children: (register: ReturnType<typeof useForm>["register"], errors: ReturnType<typeof useForm>["formState"]["errors"]) => ReactNode; onSuccess?: () => void }) {
   const { t: tr } = useI18n();
   const { organizationId } = useOrganization(); const queryClient = useQueryClient();
   const form = useForm({ resolver: zodResolver(schema) });
   const mutation = useMutation({ mutationFn: (values: Record<string, unknown>) => apiRequest(action, { method: "POST", body: values, organizationId: action === "/organizations" ? undefined : organizationId }), onSuccess: () => { form.reset(); queryClient.invalidateQueries(); onSuccess?.(); } });
-  return <form className="panel form-panel" noValidate onSubmit={form.handleSubmit((values) => mutation.mutate(values))}><div className="panel-heading"><h2>{tr(title)}</h2><p><Text value="Required values are sent directly to the operational API." /></p></div>{children(form.register, form.formState.errors)}{mutation.isError && <p className="form-error" role="alert">{<ErrorText error={(mutation.error as Error)} />}</p>}<button className="button" type="submit" disabled={mutation.isPending}>{mutation.isPending ? tr("Saving…") : title}</button></form>;
+  return <form className="panel form-panel" noValidate onSubmit={form.handleSubmit((values) => mutation.mutate(values))}><div className="panel-heading"><h2>{tr(title)}</h2><p><Text value="Complete the required fields, then save your changes." /></p></div>{children(form.register, form.formState.errors)}{mutation.isError && <p className="form-error" role="alert">{<ErrorText error={(mutation.error as Error)} />}</p>}<button className="button" type="submit" disabled={mutation.isPending}>{mutation.isPending ? tr("Saving…") : title}</button></form>;
 }
 
 const organizationStorageKey = "stocksense.organizationId";
@@ -181,6 +199,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const drawer = useNavigationDrawer(open, closeNavigation);
   const navigationVisible = drawer.mobile ? open : !collapsed;
   const { organizationId, setOrganizationId } = useOrganization();
+  const draftProtection = useUnsavedChanges(organizationId);
   const queryClient = useQueryClient();
   const logout = useMutation({
     mutationFn: async () => {
@@ -206,7 +225,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <button type="button" className="icon-button notifications-unavailable" aria-disabled="true" aria-label={tr("Notifications are not available yet")} title={tr("Notifications are not available yet")}><Bell aria-hidden="true" size={22} /><span className="notification-tooltip" aria-hidden="true">{tr("Notifications are not available yet")}</span></button>
           <div className="workspace-language"><LanguageSelect /></div>
         </div>
-        <WorkspaceAccount pending={logout.isPending} failed={logout.isError} onSignOut={() => logout.mutate()} />
+        <WorkspaceAccount pending={logout.isPending} failed={logout.isError} hasUnsavedChanges={draftProtection.hasChanges} onSignOut={() => logout.mutate()} />
       </div>
       <div className="workspace-header-subbar">
         <div className="workspace-location">
@@ -222,14 +241,14 @@ export function Shell({ children }: { children: ReactNode }) {
       <TaskNavigation onNavigate={closeNavigation} />
     </aside>
     <div className="content" inert={drawer.mobile && open}>
-      <NavigationGuard key={organizationId} />
+      <NavigationGuard key={organizationId} protection={draftProtection} />
       <main id="main" tabIndex={-1}>{children}</main>
     </div>
   </div>;
 }
 
 export function Dashboard() {
-  const { t: tr, locale } = useI18n(); const { organizationId } = useOrganization(); const query = useQuery({ queryKey: ["dashboard", organizationId], enabled: Boolean(organizationId), queryFn: () => apiRequest<Item>("/dashboard", { organizationId }) }); if (!organizationId) return <Page title={tr("Dashboard")}><p role="status"><Text value="Select an organization to view its dashboard." /></p></Page>; if (query.isPending) return <Page title={tr("Dashboard")}><div className="state"><Text value="Loading dashboard…" /></div></Page>; if (query.isError) return <Page title={tr("Dashboard")}><ErrorState error={query.error} retry={() => void query.refetch()} /></Page>; const data = query.data; const metrics = Object.entries(data).filter(([, value]) => typeof value === "number"); const series = Array.isArray(data.sales_series) ? data.sales_series as Array<Record<string, unknown>> : []; return <Page title={tr("Dashboard")} description={tr("Live operating signals from the API. No metrics are calculated in this browser.")}><div className="metrics">{metrics.length ? metrics.map(([key, value]) => <article className="metric" key={key}><span>{tr(key.replaceAll("_", " "))}</span><strong>{formatNumber(value as number, locale)}</strong></article>) : <EmptyState title={tr("No dashboard metrics yet")}><Text value="The dashboard will show measures when the API provides them." /></EmptyState>}</div><SalesTrend series={series} /></Page>; }
+  const { t: tr, locale } = useI18n(); const { organizationId } = useOrganization(); const query = useQuery({ queryKey: ["dashboard", organizationId], enabled: Boolean(organizationId), queryFn: () => apiRequest<Item>("/dashboard", { organizationId }) }); if (!organizationId) return <Page title={tr("Dashboard")}><p role="status"><Text value="Select an organization to view its dashboard." /></p></Page>; if (query.isPending) return <Page title={tr("Dashboard")}><div className="state"><Text value="Loading dashboard…" /></div></Page>; if (query.isError) return <Page title={tr("Dashboard")}><ErrorState error={query.error} retry={() => void query.refetch()} /></Page>; const data = query.data; const metrics = Object.entries(data).filter(([, value]) => typeof value === "number"); const series = Array.isArray(data.sales_series) ? data.sales_series as Array<Record<string, unknown>> : []; return <Page title={tr("Dashboard")} description={tr("Monitor inventory, outstanding work and sales trends for your organization.")}><div className="metrics">{metrics.length ? metrics.map(([key, value]) => <article className="metric" key={key}><span>{tr(key.replaceAll("_", " "))}</span><strong>{formatNumber(value as number, locale)}</strong></article>) : <EmptyState title={tr("No dashboard metrics yet")}><Text value="Your organization metrics will appear here when data is available." /></EmptyState>}</div><SalesTrend series={series} /></Page>; }
 
 export function Page({ title, description, actions, children }: { title: string; description?: string; actions?: ReactNode; children: ReactNode }) {
   const { t: tr } = useI18n();

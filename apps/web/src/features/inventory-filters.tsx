@@ -1,0 +1,35 @@
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { Search, RotateCcw } from "lucide-react";
+import { Field } from "../app";
+import { useI18n } from "../i18n/provider";
+import { ReferenceSelect } from "./reference-selects";
+
+export type InventoryFilter = { search: string; branch_id: string; location_id: string; sort: string };
+export const emptyInventoryFilter: InventoryFilter = { search: "", branch_id: "", location_id: "", sort: "sku" };
+const choices = z.object({ items: z.array(z.object({ id: z.string().uuid(), organization_id: z.string().uuid().optional(), name: z.string().min(1) }).passthrough()).max(21) });
+function validateChoices(value: unknown, organizationId: string) {
+  const result = choices.parse(value);
+  if (result.items.some((item) => item.organization_id !== undefined && item.organization_id !== organizationId) || new Set(result.items.map((item) => item.id)).size !== result.items.length) throw new Error("Invalid inventory filter choices.");
+  return result;
+}
+
+export function InventoryFilters({ onApply }: { onApply: (filter: InventoryFilter) => void }) {
+  const { t } = useI18n();
+  const { register, handleSubmit, reset, setError, formState: { errors } } = useForm<InventoryFilter>({ defaultValues: emptyInventoryFilter });
+  return <form data-navigation-safe className="inventory-filter-form" noValidate onSubmit={handleSubmit((value) => {
+    const search = value.search.trim();
+    if (Array.from(search).length > 200) { setError("search", { message: t("Use at most 200 characters for inventory search.") }); return; }
+    onApply({ ...value, search });
+  })}>
+    <Field label="Search stock" error={errors.search?.message}><input type="search" className="input" placeholder={t("Product name or SKU")} {...register("search")} /></Field>
+    <ReferenceSelect resource="branches" label={t("Branch (all by default)")} name="branch_id" register={register} paginated validatePage={validateChoices} />
+    <ReferenceSelect resource="locations" label={t("Location (all by default)")} name="location_id" register={register} paginated validatePage={validateChoices} />
+    <Field label="Sort stock"><select className="input" {...register("sort")}>
+      <option value="sku">{t("SKU")}</option><option value="name">{t("Product name")}</option>
+      <option value="available_asc">{t("Available: low to high")}</option><option value="available_desc">{t("Available: high to low")}</option><option value="updated_desc">{t("Recently updated")}</option>
+    </select></Field>
+    <div className="filter-actions"><button type="submit" className="button"><Search size={17} aria-hidden="true" />{t("Apply filters")}</button><button type="button" className="secondary-button" onClick={() => { reset(emptyInventoryFilter); onApply(emptyInventoryFilter); }}><RotateCcw size={16} aria-hidden="true" />{t("Clear filters")}</button></div>
+    <p className="field-help filter-help">{t("Search and filters cover all stock records you can access. Leave branch and location blank to include all.")}</p>
+  </form>;
+}

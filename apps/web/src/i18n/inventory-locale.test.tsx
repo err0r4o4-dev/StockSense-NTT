@@ -20,10 +20,10 @@ it("formats persisted balance values and timestamps in Thai while preserving ide
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<I18nProvider initialLocale="th"><QueryClientProvider client={client}><InventoryBalances organizationId={organization} /></QueryClientProvider></I18nProvider>);
 
-  const table = await screen.findByRole("table", { name: "ยอดคงเหลือสินค้าคงคลังที่บันทึกไว้" });
-  expect(table).toHaveTextContent("123,456");
-  expect(table).toHaveTextContent("1,250");
-  expect(table).toHaveTextContent("122,206");
+  const table = await screen.findByRole("table", { name: "รายการสินค้าคงเหลือ" });
+  expect(table).toHaveTextContent("123.456");
+  expect(table).toHaveTextContent("1.25");
+  expect(table).toHaveTextContent("122.206");
   expect(table).toHaveTextContent("20 ต.ค. 2026");
   expect(table).not.toHaveTextContent("2026-10-20T15:00:00Z");
   expect(table).toHaveTextContent("Saved rice");
@@ -32,5 +32,5 @@ it("formats persisted balance values and timestamps in Thai while preserving ide
   expect(table).toHaveTextContent(location);
   expect(table).toHaveTextContent(branch);
   expect(table).toHaveTextContent("ห้องเก็บสินค้า");
-  expect(within(table).getByText("1,250")).toBeVisible();
+  expect(within(table).getByRole("cell", { name: "1.25" })).toBeVisible();
 });

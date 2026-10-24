@@ -131,6 +131,23 @@ it.each([
   expect((fixture.posts()[1][1]?.headers as Headers).get("Idempotency-Key")).toBe((fixture.posts()[0][1]?.headers as Headers).get("Idempotency-Key"));
 });
 
+it("retains an unconfirmed import after a syntactically invalid success response", async () => {
+  let calls = 0;
+  const fixture = mount(async () => ++calls === 1
+    ? new Response("{", { status: 200, headers: { "Content-Type": "application/json" } })
+    : success());
+  await review();
+  await send();
+  await screen.findByRole("button", { name: "Retry original import" });
+  expect(screen.queryByText(/1 inserted/)).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Retry original import" }));
+  expect(await screen.findByRole("status")).toHaveTextContent("1 inserted");
+  const requests = fixture.posts();
+  expect(requests).toHaveLength(2);
+  expect(requests[1][1]?.body).toBe(requests[0][1]?.body);
+  expect((requests[1][1]?.headers as Headers).get("Idempotency-Key")).toBe((requests[0][1]?.headers as Headers).get("Idempotency-Key"));
+});
+
 it.each(["role", "branch", "subject", "paused", "malformed"])("blocks a queued import using current %s authority before HTTP", async (change) => {
   const fixture = mount();
   await review();

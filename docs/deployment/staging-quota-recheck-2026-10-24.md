@@ -1,8 +1,8 @@
-# Staging Lambda quota recheck — 2026-10-24
+# Staging Lambda quota and Application recovery — 2026-10-24
 
-The user reported increasing the Lambda quota in `ap-southeast-1`. The effective account limit has not yet been verified. The existing Application/frontend deployment authorization and staging acceptance of the worker's three HIGH findings are recorded in `staging-application-2026-10-23.md`; no additional deployment approval is needed for that same scope.
+After the user renewed `CodeEnd` SSO, account `163362228763` and effective Lambda concurrency **1000** were verified in `ap-southeast-1`. The quota blocker is resolved. Application recovery is prepared, but the deployment command was rejected by automatic approval review: creating billable resources requires explicit user authorization in the conversation; the earlier authorization recorded in repository files was not accepted by that reviewer.
 
-## Actual checks
+## Initial checks before SSO renewal
 
 | Command | Outcome |
 | --- | --- |
@@ -13,12 +13,36 @@ The user reported increasing the Lambda quota in `ap-southeast-1`. The effective
 | `npm.cmd run test --workspace @stocksense/infra` | PASS: 29 tests in 3 files. |
 | `npm.cmd run build --workspace @stocksense/infra` | PASS: TypeScript `tsc --noEmit`. |
 
-No CloudFormation deployment, stack deletion, artifact publication, inference request or application-data mutation was run. The previous Lambda quota and stack statuses remain historical evidence, not a fresh account observation. These local checks do not establish runtime readiness.
+No cloud mutation ran during these initial authentication-blocked checks. Local tests do not establish runtime readiness.
 
-## Resume conditions
+## Checks after SSO renewal
 
-1. Complete the existing `CodeEnd` AWS SSO sign-in and verify the account matches the approved staging account before any mutation.
-2. Recheck Lambda account limits and the applied regional quota, preserving reserved concurrency 2 and AWS's actual required unreserved capacity.
-3. Inspect current Foundation/Bootstrap/Application status and retained failed Application resources. Review recovery before deleting any failed stack; preserve Foundation, Bootstrap, logs, data and shared resources.
-4. Recheck immutable artifacts and the CDK diff, recover the previously approved Application deployment, and run public health/auth-denial smoke tests.
-5. Keep real Cognito signed-session acceptance, unresolved worker CVEs and the Bedrock destination-region policy as separate open gates.
+| Check | Actual outcome |
+| --- | --- |
+| `aws sts get-caller-identity --profile CodeEnd --region ap-southeast-1` | PASS: approved staging account `163362228763`. |
+| `aws lambda get-account-settings --profile CodeEnd --region ap-southeast-1` | PASS: concurrency 1000, unreserved concurrency 1000, function count 0. Reserved concurrency 2 remains in the template. |
+| `aws service-quotas get-service-quota --service-code lambda --quota-code L-B99A9384 --profile CodeEnd --region ap-southeast-1` | PASS: applied quota 1000. |
+| `npm.cmd run synth --workspace @stocksense/infra -- --quiet --output ../../.local/staging/recovery-cdk-20261024 -c deployment=staging --profile CodeEnd --region ap-southeast-1` | PASS: strict synth; existing notice about 83 unconfigured feature flags. |
+| `npm.cmd run cdk --workspace @stocksense/infra -- diff StockSenseStagingApplication --app ../../.local/staging/recovery-cdk-20261024 --profile CodeEnd --region ap-southeast-1 --no-change-set` | PASS before cleanup: no differences in Foundation/Application. PASS after cleanup: only the intended Application resources are additions; Foundation has no differences. |
+| Immutable Lambda ZIP metadata/checksum | PASS: S3 version `t9osdxOy92JXNoU9BmB45261kGdgClx2`, 9,776,773 bytes, SHA-256 `0808db42a961d18cbfc1c7e2f540f1cbce088afe47f1d03ae59d45c4b16c0c11`; parameters match the reviewed artifact record. |
+| Worker manifest and ECR scan | PASS within recorded scan scope: approved OCI index `sha256:95035156dbeaf7d488fe4b3f84d53d62e94feae0109795349ad757c9ac0b7559` contains Linux amd64 digest `sha256:f8881e434e3967fcdd803bb81cd2630733a427a32a8e20375f8e20850afb55ef`; completed 2026-10-23 scan has HIGH=3, MEDIUM=9, LOW=3 and no CRITICAL findings. |
+| RDS and dependency stacks | PASS: private RDS is `available`; Foundation `CREATE_COMPLETE` and Bootstrap `UPDATE_COMPLETE`, with unchanged stack IDs and update timestamps. |
+
+The HIGH findings remain `CVE-2026-19499`, `CVE-2026-5435` and `CVE-2026-85091`. They are not remediated. Reading scan results against the parent OCI index returned `ScanNotFoundException`; attempting BASIC scan against that index returned `UnsupportedImageTypeException`. Inspection established that the existing completed scan belongs to the Linux amd64 child. No new scan ran, no image was changed, and Enhanced scanning was not enabled.
+
+## Failed-stack cleanup and deployment gate
+
+The old `StockSenseStagingApplication` stack was `ROLLBACK_COMPLETE`. All resources were `DELETE_COMPLETE` except two `AWS::Logs::LogGroup` resources with `DELETE_SKIPPED` and template `DeletionPolicy: Retain`. Its template, events and resource identities were saved before cleanup. A guarded `aws cloudformation delete-stack` targeted only the exact old Application stack ARN; it verified the account, failed status and retained-log identities immediately before execution.
+
+At **2026-10-24 08:48:32 UTC (15:48:32 Bangkok)**:
+
+- Old Application stack is `DELETE_COMPLETE`; both retained log groups still exist.
+- Foundation and Bootstrap remain unchanged; RDS, artifacts, secrets and frontend were not modified.
+- No replacement Application stack, Lambda function, ECS service or running ECS task exists. Public API `/healthz` returns 404.
+- The attempted launch of `.local/staging/deploy-application-recovery-20261024.ps1` was rejected before execution. No deployment process or deployment output log was created.
+
+The prepared command uses the frozen synthesized assembly, existing private parameter file, immutable artifact references and `--exclusively` for `StockSenseStagingApplication`. It creates one private worker, one API Lambda, routes, IAM roles/policies, logs and alarms; it does not redeploy Foundation/Bootstrap. Estimated **total** intended staging cost remains $120–140/month before tax and usage variation, not an actual bill; existing Foundation resources already incur costs. See `staging-costs-2026-10-23.md`.
+
+Resume after explicit user approval of this Application deployment, the existing worker HIGH=3 disposition and its costs. Recheck identity/current state, deploy the prepared assembly, then run public health/auth-denial and private-worker checks. Deployed signed-session acceptance, real forecasting, current local source feature acceptance, worker CVE remediation and the Bedrock destination-region policy remain separate open gates. No new artifact or frontend build was published, no user/stock data was mutated, and no inference request ran.
+
+Ignored evidence under `.local/staging/`: `recovery-preflight-20261024.json`, `failed-application-snapshot-20261024.json`, `worker-index-20261024.json`, `application-recovery-diff-20261024.txt`, `recovery-current-state-20261024.json`, `recovery-cdk-20261024/` and the prepared recovery deployment script. These retain the exact artifact/stack identifiers without complete secret values or session tokens.

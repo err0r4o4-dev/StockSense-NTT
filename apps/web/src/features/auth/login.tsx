@@ -8,7 +8,7 @@ export function LoginScreen() {
       <aside className="login-story">
         <div className="login-story-inner">
           <div className="login-brand" aria-label="StockSense">
-            <img className="login-brand-mark" src="/brand/stocksense-mark.svg" alt="" width={40} height={45} />
+            <img className="login-brand-mark" src="/brand/stocksense-mark.svg" alt="" width={48} height={48} />
             <div>
               <span className="login-brand-name"><span>Stock</span><strong>Sense</strong></span>
               <span className="login-brand-tagline">SMART INVENTORY DECISIONS</span>
@@ -46,7 +46,7 @@ export function LoginScreen() {
         <LanguageSelect />
         <div className="login-action-content">
           <div className="login-action-brand" aria-hidden="true">
-            <img className="login-action-mark" src="/brand/stocksense-mark.svg" alt="" width={88} height={99} />
+            <img className="login-action-mark" src="/brand/stocksense-mark.svg" alt="" width={112} height={112} />
             <span className="login-action-name"><span>Stock</span><strong>Sense</strong></span>
             <span className="login-action-tagline">SMART INVENTORY DECISIONS</span>
           </div>

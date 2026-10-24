@@ -8,7 +8,7 @@ describe('staging frontend delivery boundary', () => {
     env: { account: '163362228763', region: 'ap-southeast-1' },
   })).toJSON();
 
-  it('trusts only the exact repository develop branch and STS audience', () => {
+  it('trusts only the verified immutable repository identity, develop branch and STS audience', () => {
     const resources = (template().Resources ?? {}) as Record<string, { Type: string; Properties: Record<string, any> }>;
     const role = Object.values(resources).find((resource) => resource.Type === 'AWS::IAM::Role')!;
     expect(role, 'a dedicated delivery role is required').toBeDefined();
@@ -17,9 +17,7 @@ describe('staging frontend delivery boundary', () => {
     expect(trust[0].Action).toBe('sts:AssumeRoleWithWebIdentity');
     expect(trust[0].Condition).toEqual({ StringEquals: {
       'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
-      'token.actions.githubusercontent.com:sub': {
-        'Fn::Join': ['', ['repo:', { Ref: 'GitHubRepository' }, ':ref:refs/heads/develop']],
-      },
+      'token.actions.githubusercontent.com:sub': 'repo:err0r4o4-dev@223836157/StockSense-NTT@1422569729:ref:refs/heads/develop',
     } });
     expect(trust[0].Principal.Federated).toEqual({ Ref: 'GitHubProvider' });
     expect(role.Properties.MaxSessionDuration).toBe(3600);

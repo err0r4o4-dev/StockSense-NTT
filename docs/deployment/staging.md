@@ -4,7 +4,7 @@ Foundation, Bootstrap and Application are deployed to account `163362228763`, re
 
 Foundation and the running Application create billable resources. The Foundation HTTP API now has the Application-owned routes and Lambda integration.
 
-GitHub frontend delivery preparation is recorded in [the operator guide](github-staging-web.md) and [2026-10-24 setup evidence](github-staging-web-2026-10-24.md). Its independent IAM-only stack and repository ARN variable are configured. Publishing the workflow/source to GitHub and testing the real dispatch remain blocked on explicit push authorization; no new frontend release is claimed.
+GitHub frontend delivery is operational; [manual release 40086740576, attempt 2](https://github.com/err0r4o4-dev/StockSense-NTT/actions/runs/40086740576) successfully published frontend source `69ca4ed6a92df84e6f0c6df0644f99c4da31e9c2`. Its IAM-only stack trusts the verified immutable GitHub repository identity on `develop`; OIDC, 16 public object hashes/headers, SPA delivery and anonymous API/S3 denial passed. See [the operator guide](github-staging-web.md) and [2026-10-24 release evidence](github-staging-web-2026-10-24.md). Full-system CI still has eight browser E2E failures, and newer uncommitted workspace-theme changes were not published. This frontend release does not deploy backend/worker or change business data.
 
 ## Flow and sizing
 

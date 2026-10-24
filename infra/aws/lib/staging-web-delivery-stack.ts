@@ -32,7 +32,9 @@ export class StagingWebDeliveryStack extends cdk.Stack {
       maxSessionDuration: cdk.Duration.hours(1),
       assumedBy: new iam.FederatedPrincipal(providerArn, { StringEquals: {
         'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
-        'token.actions.githubusercontent.com:sub': cdk.Fn.join('', ['repo:', repository.valueAsString, ':ref:refs/heads/develop']),
+        // Verified through GitHub's OIDC customization API and repository IDs.
+        // This repository uses immutable subjects; name-only subjects do not match.
+        'token.actions.githubusercontent.com:sub': 'repo:err0r4o4-dev@223836157/StockSense-NTT@1422569729:ref:refs/heads/develop',
       } }, 'sts:AssumeRoleWithWebIdentity'),
     });
     role.addToPolicy(new iam.PolicyStatement({
@@ -45,5 +47,6 @@ export class StagingWebDeliveryStack extends cdk.Stack {
     }));
     new cdk.CfnOutput(this, 'FrontendPublisherRoleArn', { value: role.roleArn });
     new cdk.CfnOutput(this, 'GitHubOidcProviderArn', { value: providerArn });
+    new cdk.CfnOutput(this, 'PublisherRepository', { value: repository.valueAsString });
   }
 }

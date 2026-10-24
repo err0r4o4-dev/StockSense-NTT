@@ -42,6 +42,7 @@ it("posts logout and clears tenant data only after the server ends the session",
   vi.stubGlobal("fetch", fetcher);
   const client = renderSessionShell();
   await userEvent.click(screen.getByRole("button", { name: "Select test organization" }));
+  await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
   await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
   expect(fetcher).toHaveBeenCalledWith("/auth/logout", { method: "POST", credentials: "include" });
   expect(client.getQueryData(["me"])).toBeNull();
@@ -56,6 +57,7 @@ it("preserves session and tenant data when logout is rejected", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 503 })));
   const client = renderSessionShell();
   await userEvent.click(screen.getByRole("button", { name: "Select test organization" }));
+  await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
   await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(/sign out/i);
   expect(client.getQueryData(["me"])).toEqual({ subject: "test-user" });
@@ -216,4 +218,29 @@ it("shows failed dropdown logout without losing session or tenant data", async (
   expect(within(panel).getByRole("button", { name: "Sign out" })).toBeEnabled();
   expect(client.getQueryData(["me"])).toEqual({ subject: "test-user" });
   expect(client.getQueryData(["inventory", "organization"])).toBeDefined();
+});
+
+it("shows distinct open and close icons as navigation is toggled", async () => {
+  renderSessionShell();
+  const user = userEvent.setup();
+  const toggle = within(screen.getByRole("banner")).getByRole("button", { name: "Close navigation" });
+  expect(toggle.querySelector(".lucide-x")).toBeInTheDocument();
+  expect(toggle).toHaveAttribute("title", "Close navigation");
+  await user.click(toggle);
+  expect(toggle).toHaveAccessibleName("Open navigation");
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(toggle.querySelector(".lucide-menu")).toBeInTheDocument();
+  await user.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(toggle.querySelector(".lucide-x")).toBeInTheDocument();
+});
+
+it("keeps profile and sign out only in the account dropdown", async () => {
+  renderSessionShell();
+  const sidebar = document.getElementById("primary-sidebar")!;
+  expect(within(sidebar).queryByRole("link", { name: "My account and access" })).not.toBeInTheDocument();
+  expect(within(sidebar).queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
+  expect(screen.getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/settings");
+  expect(screen.getAllByRole("button", { name: "Sign out" })).toHaveLength(1);
 });

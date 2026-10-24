@@ -11,7 +11,7 @@ import { cloneElement, createContext, isValidElement, useCallback, useContext, u
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, Boxes, Building2, LogOut, Menu, PlusCircle, Search, ShieldAlert, X } from "lucide-react";
+import { Bell, Boxes, Building2, Menu, PlusCircle, Search, ShieldAlert, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { TaskNavigation, RouteContext } from "./task-navigation";
 import { navigation } from "./navigation";
@@ -210,7 +210,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </div>
       <div className="workspace-header-subbar">
         <div className="workspace-location">
-          <button ref={drawer.trigger} className="icon-button menu" aria-controls="primary-sidebar" aria-expanded={navigationVisible} aria-label={tr(navigationVisible ? "Close navigation" : "Open navigation")} onClick={() => drawer.mobile ? (open ? closeNavigation() : setOpen(true)) : setCollapsed((value) => !value)}><Menu aria-hidden="true" /></button>
+          <button ref={drawer.trigger} className="icon-button menu" aria-controls="primary-sidebar" aria-expanded={navigationVisible} title={tr(navigationVisible ? "Close navigation" : "Open navigation")} aria-label={tr(navigationVisible ? "Close navigation" : "Open navigation")} onClick={() => drawer.mobile ? (open ? closeNavigation() : setOpen(true)) : setCollapsed((value) => !value)}>{navigationVisible ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}</button>
           <RouteContext />
         </div>
         <WorkspaceHelp />
@@ -220,8 +220,6 @@ export function Shell({ children }: { children: ReactNode }) {
     <aside ref={drawer.aside} id="primary-sidebar" inert={(drawer.mobile && !open) || (!drawer.mobile && collapsed)} className={open ? "sidebar open" : "sidebar"}>
       <button className="icon-button close" aria-label={tr("Close navigation")} onClick={closeNavigation}><X /></button>
       <TaskNavigation onNavigate={closeNavigation} />
-      <button className="logout" disabled={logout.isPending} onClick={() => logout.mutate()}><LogOut aria-hidden="true" size={19} />{logout.isPending ? tr("Signing out…") : tr("Sign out")}</button>
-      {logout.isError && <p role="alert"><Text value="Unable to sign out. Please try again." /></p>}
     </aside>
     <div className="content" inert={drawer.mobile && open}>
       <NavigationGuard key={organizationId} />

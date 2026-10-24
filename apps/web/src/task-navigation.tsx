@@ -10,7 +10,7 @@ export function TaskNavigation({ onNavigate }: { onNavigate: () => void }) {
   const { area: active } = navigationContext(pathname);
   const [expanded, setExpanded] = useState<Record<string, { open: boolean; pathname: string }>>({});
   // Reopen the active group on navigation; an explicit click may still collapse it.
-  return <nav aria-label={t("Primary navigation")} className="task-navigation">{navigation.map(({ path, label, icon: Icon, tasks }) => {
+  return <nav aria-label={t("Primary navigation")} className="task-navigation">{navigation.filter(({ path }) => path !== "/settings").map(({ path, label, icon: Icon, tasks }) => {
     if (!tasks.length) return <NavLink key={path} to={path} onClick={onNavigate}><Icon aria-hidden="true" size={19} />{t(label)}</NavLink>;
     const choice = expanded[path];
     const open = active?.path === path && choice?.pathname !== pathname ? true : choice?.open ?? active?.path === path;

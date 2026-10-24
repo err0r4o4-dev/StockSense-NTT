@@ -42,14 +42,14 @@ function OrganizationPurchaseOrders({ view }: { view?: string }) {
   const { organizationId } = useOrganization();
   const client = useQueryClient();
   const schema = z.object({ supplier_id: uuid, location_id: uuid, expected_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD."), items: z.array(line).min(1) });
-  const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema) });
+  const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { supplier_id: "", location_id: "", expected_date: "", items: [{ product_id: "", quantity_milli: "" }] } });
   const retained = useRetainedRequest([organizationId, "create", "purchase-orders"]);
   const create = useMutation({ mutationFn: (values: z.infer<typeof schema>) => retained.request("/purchase-orders", { method: "POST", body: values, organizationId }), onSuccess: () => { form.reset(); client.invalidateQueries(); } });
   return <Page title={view ? ({list: "Purchase order list", new: "Create purchase order", receive: "Receive purchase order", receipts: "Purchase receipt history"}[view] ?? "Purchase orders") : tr("Purchase orders")} description={tr("Create purchase orders, track approvals and receive goods from your suppliers.")}>
     <p><Link to="/approvals"><Text value="Open the approval inbox" /></Link> {" "}<Text value="to approve, reject, or request changes on a saved document." /></p>
     {view === "new" && create.isSuccess && <p className="success" role="status"><Text value="Document created. Open the list to continue." /> <Link to="/purchase-orders/list"><Text value="Purchase order list" /></Link></p>}
-    {(!view || view === "new") && <RoutedActionDialog title="Create purchase order" triggerLabel="Create purchase order" direct={view === "new"} returnTo="/purchase-orders/list" size="large"><DialogForm state={{ dirty: form.formState.isDirty, busy: create.isPending || retained.pending, uncertain: retained.uncertain, onDiscard: () => form.reset(), success: create.isSuccess }} data-navigation-dirty={form.formState.isDirty} className="panel form-panel" noValidate onSubmit={form.handleSubmit((values) => create.mutate(values))}>
-      <fieldset disabled={create.isPending || retained.locked}><h2><Text value="Create purchase order" /></h2>
+    {(!view || view === "new") && <RoutedActionDialog title="Create purchase order" triggerLabel="Create purchase order" direct={view === "new"} returnTo="/purchase-orders/list" size="large"><DialogForm state={{ dirty: form.formState.isDirty, busy: create.isPending || retained.pending || form.formState.isSubmitting, uncertain: retained.uncertain, onDiscard: () => form.reset(), success: create.isSuccess }} data-navigation-dirty={form.formState.isDirty} className="panel form-panel" noValidate onSubmit={form.handleSubmit((values) => create.mutate(values))}>
+      <fieldset disabled={create.isPending || retained.locked}>
       <ReferenceSelect resource="suppliers" label={tr("Supplier")} name="supplier_id" register={form.register} error={form.formState.errors.supplier_id?.message as string} />
       <ReferenceSelect resource="locations" label={tr("Receiving location")} name="location_id" register={form.register} error={form.formState.errors.location_id?.message as string} />
       <Field label={tr("Expected date")} error={form.formState.errors.expected_date?.message as string}><input className={fieldClass} type="date" {...form.register("expected_date")} /></Field>
@@ -75,15 +75,15 @@ function OrganizationTransfers({ view }: { view?: string } = {}) {
   const client = useQueryClient();
   const transfers = useQuery({ queryKey: ["transfers", organizationId], enabled: Boolean(organizationId) && !view, queryFn: () => list<Item>("/transfers", organizationId) });
   const schema = z.object({ source_location_id: uuid, destination_location_id: uuid, items: z.array(line).min(1), draft: z.boolean().default(false) });
-  const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema) });
+  const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { source_location_id: "", destination_location_id: "", items: [{ product_id: "", quantity_milli: "" }], draft: false } });
   const retained = useRetainedRequest([organizationId, "create", "transfers"]);
   const create = useMutation({ mutationFn: (values: z.infer<typeof schema>) => retained.request("/transfers", { method: "POST", body: values, organizationId }), onSuccess: () => { form.reset(); client.invalidateQueries(); } });
   const saveAsDraft = form.watch("draft");
   return <Page title={view ? ({list: "Transfer list", new: "Create transfer", dispatch: "Dispatch transfers", receive: "Receive transfers", receipts: "Transfer receipt history"}[view] ?? "Transfers") : tr("Transfers")} description={tr("Move goods between locations, track dispatches and confirm receipts. Goods in transit are not available for sale.")}>
     <p><Link to="/approvals"><Text value="Open the approval inbox" /></Link> {" "}<Text value="to review and approve pending transfer requests." /></p>
     {view === "new" && create.isSuccess && <p className="success" role="status"><Text value="Document created. Open the list to continue." /> <Link to="/transfers/list"><Text value="Transfer list" /></Link></p>}
-    {(!view || view === "new") && <RoutedActionDialog title="Create transfer" triggerLabel="Create transfer" direct={view === "new"} returnTo="/transfers/list" size="large"><DialogForm state={{ dirty: form.formState.isDirty, busy: create.isPending || retained.pending, uncertain: retained.uncertain, onDiscard: () => form.reset(), success: create.isSuccess }} data-navigation-dirty={form.formState.isDirty} className="panel form-panel" noValidate onSubmit={form.handleSubmit((values) => create.mutate(values))}>
-      <fieldset disabled={create.isPending || retained.locked}><h2><Text value="Create transfer" /></h2>
+    {(!view || view === "new") && <RoutedActionDialog title="Create transfer" triggerLabel="Create transfer" direct={view === "new"} returnTo="/transfers/list" size="large"><DialogForm state={{ dirty: form.formState.isDirty, busy: create.isPending || retained.pending || form.formState.isSubmitting, uncertain: retained.uncertain, onDiscard: () => form.reset(), success: create.isSuccess }} data-navigation-dirty={form.formState.isDirty} className="panel form-panel" noValidate onSubmit={form.handleSubmit((values) => create.mutate(values))}>
+      <fieldset disabled={create.isPending || retained.locked}>
       <ReferenceSelect resource="locations" label={tr("Source location")} name="source_location_id" register={form.register} error={form.formState.errors.source_location_id?.message as string} />
       <ReferenceSelect resource="locations" label={tr("Destination location")} name="destination_location_id" register={form.register} error={form.formState.errors.destination_location_id?.message as string} />
       <ReferenceSelect resource="products" label={tr("Product")} name="items.0.product_id" register={form.register} error={form.formState.errors.items?.[0]?.product_id?.message as string} />
@@ -128,13 +128,13 @@ function OrganizationReplenishments({ view }: { view?: string } = {}) {
   const client = useQueryClient();
   const rows = useQuery({ queryKey: ["replenishments", organizationId], enabled: Boolean(organizationId) && (!view || view === "list" || view === "new"), queryFn: () => list<Item>("/replenishments", organizationId) });
   const schema = z.object({ source_location_id: uuid, destination_location_id: uuid, items: z.array(line).min(1) });
-  const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema) });
+  const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { source_location_id: "", destination_location_id: "", items: [{ product_id: "", quantity_milli: "" }] } });
   const retained = useRetainedRequest([organizationId, "create", "replenishments"]);
   const create = useMutation({ mutationFn: (values: z.infer<typeof schema>) => retained.request("/replenishments", { method: "POST", body: values, organizationId }), onSuccess: () => { form.reset(); void client.invalidateQueries(); } });
   return <Page title={view === "new" ? "Create replenishment" : view === "list" ? "Replenishment list" : tr("Replenishments")} description={tr("Confirm a proposed replenishment only after reviewing the real source and destination.")}>
     {view === "new" && create.isSuccess && <p className="success" role="status"><Text value="Document created. Open the list to continue." /> <Link to="/replenishments/list"><Text value="Replenishment list" /></Link></p>}
-    {(!view || view === "new") && <RoutedActionDialog title="Create replenishment" triggerLabel="Create replenishment" direct={view === "new"} returnTo="/replenishments/list" size="large"><DialogForm state={{ dirty: form.formState.isDirty, busy: create.isPending || retained.pending, uncertain: retained.uncertain, onDiscard: () => form.reset(), success: create.isSuccess }} data-navigation-dirty={form.formState.isDirty} className="panel form-panel" noValidate onSubmit={form.handleSubmit((values) => create.mutate(values))}>
-      <fieldset disabled={create.isPending || retained.locked}><h2><Text value="Create replenishment" /></h2>
+    {(!view || view === "new") && <RoutedActionDialog title="Create replenishment" triggerLabel="Create replenishment" direct={view === "new"} returnTo="/replenishments/list" size="large"><DialogForm state={{ dirty: form.formState.isDirty, busy: create.isPending || retained.pending || form.formState.isSubmitting, uncertain: retained.uncertain, onDiscard: () => form.reset(), success: create.isSuccess }} data-navigation-dirty={form.formState.isDirty} className="panel form-panel" noValidate onSubmit={form.handleSubmit((values) => create.mutate(values))}>
+      <fieldset disabled={create.isPending || retained.locked}>
       <ReferenceSelect resource="locations" label={tr("Source location")} name="source_location_id" register={form.register} error={form.formState.errors.source_location_id?.message as string} />
       <ReferenceSelect resource="locations" label={tr("Destination location")} name="destination_location_id" register={form.register} error={form.formState.errors.destination_location_id?.message as string} />
       <ReferenceSelect resource="products" label={tr("Product")} name="items.0.product_id" register={form.register} error={form.formState.errors.items?.[0]?.product_id?.message as string} />
@@ -159,7 +159,7 @@ function ReplenishmentAction({ row, operation }: { row: Item; operation: "confir
   const label = operation === "confirm" ? "Confirm" : "Cancel";
   if (row.status !== "reserved") return <button disabled>{t(label)}</button>;
   return <ActionDialog title={label} triggerLabel={label} triggerIcon={false} size="small">
-    <DialogLifecycle dirty={false} busy={mutation.isPending} uncertain={retained.uncertain} success={mutation.isSuccess} />
+    <DialogLifecycle dirty={false} busy={mutation.isPending || retained.pending} uncertain={retained.uncertain} success={mutation.isSuccess} />
     <p>{String(row.source_name ?? row.source_location_id)} → {String(row.destination_name ?? row.destination_location_id)}</p>
     <p className="resource-id">{String(row.id)}</p>
     <FormError error={mutation.error} />

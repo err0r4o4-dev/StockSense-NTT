@@ -146,7 +146,6 @@ describe("transfer approvals UI", () => {
     }));
 
     mount(<Transfers />);
-    await user.click(screen.getByRole("button", { name: "Create transfer" }));
 
     expect(await screen.findByText(`Transfer ${transferId}`)).toBeInTheDocument();
     expect(screen.getAllByText("Pending approval").length).toBeGreaterThanOrEqual(1);
@@ -188,6 +187,7 @@ describe("transfer approvals UI", () => {
     mount(<Transfers />);
 
     await waitFor(() => expect(screen.getByLabelText("Source location")).not.toBeDisabled());
+    await user.click(screen.getByRole("button", { name: "Create transfer" }));
     await user.selectOptions(screen.getByLabelText("Source location"), sourceId);
     await user.selectOptions(screen.getByLabelText("Destination location"), destId);
     await user.selectOptions(screen.getByLabelText("Product"), productId);

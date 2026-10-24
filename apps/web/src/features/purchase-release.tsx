@@ -65,9 +65,8 @@ function ReleaseForm({ organizationId, documentId, canRelease, onDenied }: { org
   const working = mutation.isPending || pendingWrites > 0;
   const uncertain = Boolean(attempt) && !working;
   const dialog = useActionDialog();
-  useDialogForm({ dirty: form.formState.isDirty, busy: working, uncertain, onDiscard: () => form.reset(), success: mutation.isSuccess, successMessage: "Release confirmed by the server. Saved orders and approvals are refreshing." });
+  useDialogForm({ dirty: form.formState.isDirty, busy: working || form.formState.isSubmitting, uncertain, onDiscard: () => form.reset(), success: mutation.isSuccess, successMessage: "Release confirmed by the server. Saved orders and approvals are refreshing." });
   return <form id={dialog.formId} className="panel form-panel" noValidate onSubmit={form.handleSubmit((input) => { if (!attempt) send({ input, key: crypto.randomUUID(), uncertain: false }); })}>
-    <h2><Text value="Release order" /></h2>
     <p className="field-help"><Text value="Release the current approved purchase order." /></p>
     <InfoDetails summary="About releasing an order"><ul><li><Text value="The current approval and access are checked when releasing." /></li></ul></InfoDetails>
     {documentId && attempt && attempt.input.id !== documentId && <p role="status"><Text value="An earlier operation for another document must be reconciled first." /></p>}<fieldset disabled={Boolean(attempt) || working}><Field label={tr("Purchase order ID")} error={form.formState.errors.id?.message}><input className={fieldClass} readOnly={Boolean(documentId)} {...form.register("id")} /></Field></fieldset>

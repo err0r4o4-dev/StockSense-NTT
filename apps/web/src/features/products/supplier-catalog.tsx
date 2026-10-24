@@ -116,7 +116,7 @@ function SupplierTerms({ organizationId, supplierID, canWrite }: { organizationI
     {canWrite && <section hidden={!data}>
       <p><Text value="Saving replaces terms for the selected pair. Quantities are thousandths of the product base unit; cost is integer minor currency units. Purchase submission and release revalidate current terms." /></p>
       {notice && <p role="status">{tr(notice)}</p>}
-      <ActionDialog title={editing ? tr("Edit {p0} terms", { p0: editing.product_name }) : "Save product terms"} triggerLabel={editing ? "Edit supplier terms" : "Add supplier terms"} open={termsOpen} onOpenChange={setTermsOpen}>
+      <ActionDialog title={editing ? tr("Edit {p0} terms", { p0: editing.product_name }) : "Save product terms"} triggerLabel={editing ? "Edit supplier terms" : "Add supplier terms"} triggerIcon={!editing} open={termsOpen} onOpenChange={setTermsOpen}>
         <SupplierTermEditor key={editing?.product_id ?? "new"} organizationId={organizationId} supplierID={supplierID} term={editing} canWrite={canWrite} readReady={terms.ready} onSaved={() => { setEditing(null); setNotice("Supplier terms saved."); }} />
       </ActionDialog>
       {editing && <button type="button" disabled={saving || !data} onClick={() => { if (!writeLocked() && terms.ready()) { setEditing(null); setNotice(""); } }}><Text value="Discard term edits" /></button>}
@@ -137,7 +137,7 @@ function SupplierTermEditor({ organizationId, supplierID, term, canWrite, readRe
   const recovery = useSupplierTermsRecovery({ organizationId, supplierID, term, canWrite, readReady, canStart: eligibility.ready, onConfirmed: () => { form.reset({ product_id: "", unit_cost_minor: "", moq_milli: "", pack_milli: "" }); onSaved(); complete(""); } });
   const currentProduct = currentTerm ? { id: currentTerm.product_id, name: currentTerm.product_name, sku: currentTerm.sku } : recovery.attempt ? { id: recovery.attempt.body.product_id } : undefined;
   const fieldsLocked = recovery.locked || !recovery.allowed || !readReady();
-  useDialogForm({ dirty: form.formState.isDirty, busy: recovery.working, uncertain: recovery.uncertain, onDiscard: () => form.reset() });
+  useDialogForm({ dirty: form.formState.isDirty, busy: recovery.working || form.formState.isSubmitting, uncertain: recovery.uncertain, onDiscard: () => form.reset() });
   return <form id={formId} className="metadata-inline-form" aria-label={tr("Save supplier terms")} noValidate onSubmit={(event) => {
     // Do not let async input validation turn an ineligible submit into a new
     // command when details recover before its continuation runs.

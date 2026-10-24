@@ -1,5 +1,5 @@
 import { useRetainedRequest } from "../lib/use-retained-request";
-import { ActionDialog, DialogForm, DialogSubmit } from "../ui/action-dialog";
+import { ActionDialog, DialogForm, DialogLifecycle, DialogSubmit } from "../ui/action-dialog";
 import { ErrorText } from "../i18n/error-text";
 import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
@@ -8,7 +8,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { apiRequest, list } from "../lib/api";
+import { list } from "../lib/api";
 import { DataState, Field, Page, RecordTable, fieldClass, useOrganization } from "../app";
 import { ReferenceSelect } from "./reference-selects";
 import { InventoryCounts } from "./inventory-counts";
@@ -25,10 +25,10 @@ const uuid = z.string().uuid("Enter a UUID from a saved resource.");
 function ApiForm({ title, endpoint, schema, fields }: { title: string; endpoint: string; schema: z.ZodObject<z.ZodRawShape>; fields: Array<{ name: string; label: string; type?: string; inputMode?: "numeric"; placeholder?: string; resource?: "branches" | "locations" | "products" | "suppliers" }> }) {
   const { t: tr } = useI18n();
   const { organizationId } = useOrganization(); const client = useQueryClient();
-  const form = useForm({ resolver: zodResolver(schema) });
+  const form = useForm({ resolver: zodResolver(schema), defaultValues: Object.fromEntries(fields.map((field) => [field.name, ""])) });
   const retained = useRetainedRequest([organizationId, "forecast-request"]);
   const mutation = useMutation({ mutationFn: (body: Record<string, unknown>) => retained.request<Item>(endpoint, { method: "POST", body, organizationId }), onSuccess: () => { form.reset(); void client.invalidateQueries(); } });
-  return <ActionDialog title={title} triggerLabel={title}><DialogForm state={{ dirty: form.formState.isDirty, busy: mutation.isPending || retained.pending, uncertain: retained.uncertain, onDiscard: () => form.reset(), success: mutation.isSuccess }} data-navigation-dirty={form.formState.isDirty} className="panel form-panel" noValidate onSubmit={form.handleSubmit((values) => { if (retained.locked || mutation.isPending) return; mutation.mutate(values); })}><div className="panel-heading"><h2>{tr(title)}</h2></div><fieldset disabled={retained.locked}>{fields.map((field) => field.resource ? <ReferenceSelect key={field.name} resource={field.resource} label={field.label} name={field.name} register={form.register} error={form.formState.errors[field.name]?.message as string} /> : <Field key={field.name} label={field.label} error={form.formState.errors[field.name]?.message as string}><input className={fieldClass} type={field.type ?? "text"} inputMode={field.inputMode} placeholder={field.placeholder} {...form.register(field.name)} /></Field>)}</fieldset>{mutation.isError && <p className="form-error" role="alert">{<ErrorText error={(mutation.error as Error)} />}</p>}<DialogSubmit className="button" type={retained.locked ? "button" : "submit"} onClick={retained.locked ? () => mutation.mutate(form.getValues()) : undefined} disabled={mutation.isPending || retained.pending}>{mutation.isPending ? tr("Sending…") : retained.locked ? tr("Retry original request") : title}</DialogSubmit></DialogForm></ActionDialog>;
+  return <ActionDialog title={title} triggerLabel={title}><DialogForm state={{ dirty: form.formState.isDirty, busy: mutation.isPending || retained.pending || form.formState.isSubmitting, uncertain: retained.uncertain, onDiscard: () => form.reset(), success: mutation.isSuccess }} data-navigation-dirty={form.formState.isDirty} className="panel form-panel" noValidate onSubmit={form.handleSubmit((values) => { if (retained.locked || mutation.isPending) return; mutation.mutate(values); })}><fieldset disabled={retained.locked}>{fields.map((field) => field.resource ? <ReferenceSelect key={field.name} resource={field.resource} label={field.label} name={field.name} register={form.register} error={form.formState.errors[field.name]?.message as string} /> : <Field key={field.name} label={field.label} error={form.formState.errors[field.name]?.message as string}><input className={fieldClass} type={field.type ?? "text"} inputMode={field.inputMode} placeholder={field.placeholder} {...form.register(field.name)} /></Field>)}</fieldset>{mutation.isError && <p className="form-error" role="alert">{<ErrorText error={(mutation.error as Error)} />}</p>}<DialogSubmit className="button" type={retained.locked ? "button" : "submit"} onClick={retained.locked ? () => mutation.mutate(form.getValues()) : undefined} disabled={mutation.isPending || retained.pending}>{mutation.isPending ? tr("Sending…") : retained.locked ? tr("Retry original request") : title}</DialogSubmit></DialogForm></ActionDialog>;
 }
 
 export function Locations({ view }: { view?: string } = {}) {
@@ -65,23 +65,28 @@ export function Intelligence({ view }: { view?: string } = {}) {
   const forecasts = useQuery({ queryKey: ["forecasts", organizationId], enabled: Boolean(organizationId) && (!view || view === "forecasts"), queryFn: () => list<Item>("/forecasts", organizationId) });
   const risks = useQuery({ queryKey: ["risks", organizationId, filters], enabled: Boolean(organizationId) && Boolean(filters), queryFn: () => list<Item>(`/risks${filters}`, organizationId) });
   const recommendations = useQuery({ queryKey: ["recommendations", organizationId, filters], enabled: Boolean(organizationId) && Boolean(filters), queryFn: () => list<Item>(`/recommendations${filters}`, organizationId) });
-  const explanation = useMutation({ mutationFn: () => apiRequest<Item>("/forecast-explanations", { method: "POST", body: filter, organizationId }) });
+  const explanationRequest = useRetainedRequest([organizationId, "forecast-explanation", filter.branch_id, filter.product_id]);
+  const explanation = useMutation({ mutationFn: () => explanationRequest.request<Item>("/forecast-explanations", { method: "POST", body: filter, organizationId }) });
   return <Page title={view ? ({forecasts: "Demand forecasts", risks: "Risks and recommendations"}[view] ?? "Intelligence") : tr("Intelligence")} description={tr("Forecast demand, review stock risks and compare replenishment plans before taking action.")}>
     {(!view || view === "forecasts") && <ApiForm key={organizationId} title={tr("Request forecast")} endpoint="/forecasts" schema={z.object({ branch_id: uuid, product_id: uuid })} fields={[
       { name: "branch_id", label: "Branch", resource: "branches" },
       { name: "product_id", label: "Product", resource: "products" },
     ]} />}
-    {(!view || view === "risks") && <form data-navigation-safe className="panel form-panel" onSubmit={filterForm.handleSubmit(setFilter)}>
+    {(!view || view === "risks") && <form data-navigation-safe className="panel form-panel" onSubmit={filterForm.handleSubmit((values) => { setFilter(values); explanation.reset(); })}>
       <h2><Text value="Risk and recommendation filter" /></h2>
       <ReferenceSelect resource="branches" label={tr("Branch")} name="branch_id" register={filterForm.register} />
       <ReferenceSelect resource="products" label={tr("Product")} name="product_id" register={filterForm.register} />
       <button className="button"><Text value="Load intelligence" /></button>
-      <button className="button button-secondary" type="button" disabled={!filters || explanation.isPending} onClick={() => explanation.mutate()}>{explanation.isPending ? tr("Requesting explanation…") : tr("Explain current forecast")}</button>
     </form>}
+    {(!view || view === "risks") && (filters ? <ActionDialog key={`${organizationId}:${filters}`} title="Explain current forecast" triggerLabel="Explain current forecast" triggerIcon={false} size="small">
+      <DialogLifecycle dirty={false} busy={explanation.isPending || explanationRequest.pending} uncertain={explanationRequest.uncertain} success={explanation.isSuccess} />
+      <dl><dt>{tr("Branch")}</dt><dd className="resource-id">{filter.branch_id}</dd><dt>{tr("Product")}</dt><dd className="resource-id">{filter.product_id}</dd></dl>
+      {explanation.isError && <p className="form-error" role="alert"><ErrorText error={explanation.error as Error} /></p>}
+      <DialogSubmit type="button" className="button" disabled={explanation.isPending || explanationRequest.pending} onClick={() => explanation.mutate()}>{explanation.isPending ? tr("Requesting explanation…") : explanationRequest.locked ? tr("Retry original request") : tr("Explain current forecast")}</DialogSubmit>
+    </ActionDialog> : <button type="button" className="secondary-button" disabled>{tr("Explain current forecast")}</button>)}
     {(!view || view === "forecasts") && <section className="panel"><h2><Text value="Forecasts" /></h2><DataState query={forecasts} empty={tr("No forecast available")}>{(items) => <ForecastRows items={items} />}</DataState></section>}
     {(!view || view === "risks") && <section className="panel"><h2><Text value="Risks" /></h2>{filters ? <DataState query={risks} empty={tr("No risks detected")}>{(items) => <RiskRows items={items} />}</DataState> : <p><Text value="Select a branch and product to query current risks." /></p>}</section>}
     {(!view || view === "risks") && <section className="panel"><h2><Text value="Recommendations" /></h2>{filters ? <DataState query={recommendations} empty={tr("No recommendations available")}>{(items) => <RecommendationRows items={items} />}</DataState> : <p><Text value="Select a branch and product to compare evaluated alternatives." /></p>}</section>}
     {explanation.data && <section className="panel"><h2><Text value="AI explanation" /></h2><p><Text value="This explanation selects already-computed facts; it does not set quantities or approve actions." /></p><pre className="code-block">{JSON.stringify(explanation.data, null, 2)}</pre></section>}
-    {explanation.isError && <p className="form-error" role="alert"><ErrorText error={explanation.error as Error} /></p>}
   </Page>;
 }

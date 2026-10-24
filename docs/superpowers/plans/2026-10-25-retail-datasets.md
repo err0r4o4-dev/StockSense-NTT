@@ -21,7 +21,7 @@
 
 ## Tasks
 
-1. Download UCI with verified HTTPS, hash raw/archive members and preserve official metadata/license. Record actual Kaggle 401/no-auth and runnable official CLI commands.
+1. Download UCI with verified HTTPS, hash raw/archive members and preserve official metadata/license. Preserve the initial Kaggle 401/no-auth evidence and authenticated retry: official file listings pass; downloads for both competitions return 403 Forbidden. Keep runnable official CLI commands; resume after user competition-rule review/acceptance or access resolution.
 2. Write failing stdlib tests with hand-checked fixtures, then implement bounded writers and adapters (`common.py`, `sources.py`, thin `prepare_retail_datasets.py`). Verify deterministic reruns and rejection of changed input.
 3. Stream the complete UCI workbook, reconcile row counts and validate output hashes/bounds. Evaluate contiguous observed runs using the actual worker and a separate outer temporal holdout. Kaggle real runs remain blocked until credentials/rules exist.
 4. Write `docs/data/retail-datasets.md` with source terms, mappings, measured results, explicit synthetic scenario assumptions and local-only manual import review. Run preparation tests, worker suite, focused UI import tests and final diff/Git checks. Keep blockers visible in TODO.

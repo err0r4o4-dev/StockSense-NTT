@@ -160,3 +160,35 @@ it("drops old policy drafts and late errors when switching tenant", async () => 
   await waitFor(() => expect(screen.queryByRole("button", { name: "Save policy changes" })).not.toBeInTheDocument());
   expect(screen.queryByText("Old tenant policy error")).not.toBeInTheDocument();
 });
+
+it("replays the original policy update after concealment and a newer list version", async () => {
+  let version = policy.version;
+  let writes = 0;
+  const fetcher = vi.fn<typeof fetch>(async (input, options) => {
+    const url = String(input);
+    if (options?.method === "PATCH") {
+      version = 5;
+      if (++writes === 1) throw new TypeError("Response lost");
+      return response({ ...policy, version, name: "Original edit" });
+    }
+    return response({ items: url.includes("/approval-policies?") ? [{ ...policy, version }] : [], next_offset: null });
+  });
+  vi.stubGlobal("fetch", fetcher);
+  mount();
+  await openPolicies();
+  await userEvent.click(screen.getByRole("button", { name: "Edit Regional review" }));
+  fireEvent.change(active().getByLabelText("Policy name"), { target: { value: "Original edit" } });
+  await userEvent.click(screen.getByRole("button", { name: "Save policy changes" }));
+  await screen.findByRole("button", { name: "Retry original request" });
+  await userEvent.click(active().getByRole("button", { name: "Close" }));
+  await userEvent.click(screen.getByRole("button", { name: "Refresh policies" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Edit Regional review" })).toBeEnabled());
+  await userEvent.click(screen.getByRole("button", { name: "Edit Regional review" }));
+  await userEvent.click(active().getByRole("button", { name: "Retry original request" }));
+  await screen.findByText("Approval policy updated. Existing requests keep their approval snapshot.");
+  const requests = fetcher.mock.calls.filter(([, options]) => options?.method === "PATCH");
+  expect(requests).toHaveLength(2);
+  expect(requests[1][1]?.body).toBe(requests[0][1]?.body);
+  expect(JSON.parse(String(requests[1][1]?.body))).toMatchObject({ version: 4, name: "Original edit" });
+  expect(new Headers(requests[1][1]?.headers).get("Idempotency-Key")).toBe(new Headers(requests[0][1]?.headers).get("Idempotency-Key"));
+});

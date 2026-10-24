@@ -68,9 +68,9 @@ for (const def of definitions) {
     fireEvent.click(screen.getByRole("button", { name: "Toggle metadata" }));
     expect(await screen.findByLabelText(def.label)).toHaveValue(" Dry storage ");
     await act(async () => { client.setQueryData(["product-metadata-categories", org, 0], { items: [{ id: category, organization_id: org, name: "Remote name", created_at: timestamp, updated_at: timestamp }] }); });
-    const retry = await screen.findByRole("button", { name: def.retry });
-    await waitFor(() => expect(retry).toBeEnabled());
-    fireEvent.click(retry);
+    await screen.findByRole("button", { name: def.retry });
+    await waitFor(() => expect(screen.getByRole("button", { name: def.retry })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: def.retry }));
     await screen.findByText("Saved. The server returned the persisted metadata.");
     expect(writes(fetcher)).toHaveLength(2);
     expect(writes(fetcher)[0][0]).toBe(def.endpoint);
@@ -162,9 +162,9 @@ for (const def of definitions) {
     prepare(def); submit(def);
     await screen.findByText("Current catalog permission is required to manage categories.");
     await act(async () => { client.setQueryData(["organizations"], { items: [{ id: org, role: "organization_admin" }] }); });
-    const retry = await screen.findByRole("button", { name: def.retry });
-    await waitFor(() => expect(retry).toBeEnabled());
-    fireEvent.click(retry);
+    await screen.findByRole("button", { name: def.retry });
+    await waitFor(() => expect(screen.getByRole("button", { name: def.retry })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: def.retry }));
     await screen.findByText("Saved. The server returned the persisted metadata.");
     expect(writes(result.fetcher)).toHaveLength(2);
     expect(key(writes(result.fetcher)[1][1])).toBe(key(writes(result.fetcher)[0][1]));

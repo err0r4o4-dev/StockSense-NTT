@@ -92,7 +92,7 @@ export function ProductMetadataCreation({ kind, organizationId, productID, canWr
   const locked = Boolean(recovery.data) || groupPending > 0 || busy || !access.allowed || !startReady();
   if (!readable) return null;
   const canConfirm = mutation.isSuccess && !recovery.data && access.canSubmit();
-  const content = <DialogForm state={{ dirty: form.formState.isDirty, busy: working, uncertain, onDiscard: () => form.reset(blank), success: canConfirm, successMessage: "Saved. The server returned the persisted metadata." }} className="metadata-inline-form" aria-label={tr(definition.button)} noValidate onSubmit={(event) => {
+  const content = <DialogForm state={{ dirty: form.formState.isDirty, busy: working || form.formState.isSubmitting, uncertain, onDiscard: () => form.reset(blank), success: canConfirm, successMessage: "Saved. The server returned the persisted metadata." }} className="metadata-inline-form" aria-label={tr(definition.button)} noValidate onSubmit={(event) => {
     if (!canStart()) { event.preventDefault(); return; }
     void form.handleSubmit((values) => {
       if (client.getQueryData(attemptKey) || !canStart()) return;
@@ -111,5 +111,5 @@ export function ProductMetadataCreation({ kind, organizationId, productID, canWr
     {mutation.isSuccess && !recovery.data && access.canSubmit() && <p className="success" role="status"><Text value="Saved. The server returned the persisted metadata." /></p>}
     {mutation.error && <p className="form-error" role="alert"><ErrorText error={mutation.error} /></p>}
     </DialogForm>;
-  return <><ActionDialog title={definition.button} triggerLabel={locked ? undefined : definition.button} initialOpen={Boolean(recovery.data)}>{content}</ActionDialog>{locked && !recovery.data && <button type="button" className="button task-create-trigger" disabled>{tr(definition.button)}</button>}</>;
+  return <><ActionDialog title={definition.button} triggerLabel={locked && !recovery.data ? undefined : recovery.data ? definition.retry : definition.button} initialOpen={Boolean(recovery.data)}>{content}</ActionDialog>{locked && !recovery.data && <button type="button" className="button task-create-trigger" disabled>{tr(definition.button)}</button>}</>;
 }

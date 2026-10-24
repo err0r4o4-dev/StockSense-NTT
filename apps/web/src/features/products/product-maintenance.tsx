@@ -49,7 +49,7 @@ function ProductWorkspace({ organizationId, productID, canWrite, onSaved, readCo
       <p><Text value="Editing keeps the product identity, base unit, balances and history. Safety stock affects current planning; changing a SKU changes future catalog lookup, not historical records." /></p>
       {product.data.archived_at ? <p role="status"><Text value="This catalog record is archived. Restore it before editing." /></p> : access.allowed ? (!editorRecord && <button type="button" onClick={() => { if (writeAccess.canStart()) setEditorRecord(product.data); }}><Text value="Edit product details" /></button>) : <CatalogEditAccessNotice access={access} />}
     </>}
-    {editorRecord && access.allowed && <ActionDialog title="Edit product details" initialOpen onOpenChange={(open) => { if (!open) setEditorRecord(null); }}><ProductEditor organizationId={organizationId} product={editorRecord} access={writeAccess} concealed={!readable} onSaved={(updated) => { setEditorRecord(null); onSaved(updated); }} onReload={async () => { setEditorRecord(null); if (readContext) await readContext.retry(); else await product.refetch(); }} /></ActionDialog>}
+    {editorRecord && access.allowed && <ActionDialog title="Edit product details" triggerLabel="Edit product details" triggerIcon={false} initialOpen><ProductEditor organizationId={organizationId} product={editorRecord} access={writeAccess} concealed={!readable} onSaved={(updated) => { setEditorRecord(null); onSaved(updated); }} onReload={async () => { setEditorRecord(null); if (readContext) await readContext.retry(); else await product.refetch(); }} /></ActionDialog>}
   </section>;
 }
 
@@ -66,7 +66,7 @@ function ProductEditor({ organizationId, product, access, concealed, onSaved, on
     onConfirmed: onSaved, invalidate: ["products", "supplier-products", "inventory", "movements", "forecasts", "risks", "recommendations"],
   });
   const form = useForm<Input>({ resolver: zodResolver(schema), defaultValues: save.attempt?.input ?? { sku: save.original.sku, name: save.original.name, safety: String(save.original.safety_stock_milli) } });
-  useDialogForm({ dirty: form.formState.isDirty, busy: save.working, uncertain: save.uncertain });
+  useDialogForm({ dirty: form.formState.isDirty, busy: save.working || form.formState.isSubmitting, uncertain: save.uncertain, onDiscard: () => form.reset({ sku: save.original.sku, name: save.original.name, safety: String(save.original.safety_stock_milli) }) });
   // Keep the form controller and immutable attempt mounted while concealing its
   // fields. A recovering read must not replace an unsaved draft or expectations.
   if (concealed) return null;
@@ -79,7 +79,7 @@ function ProductEditor({ organizationId, product, access, concealed, onSaved, on
       <Field label={tr("Product SKU")} error={form.formState.errors.sku?.message}><input className={fieldClass} {...form.register("sku")} /></Field>
       <Field label={tr("Product display name")} error={form.formState.errors.name?.message}><input className={fieldClass} {...form.register("name")} /></Field>
       <Field label={tr("Product safety stock (thousandths)")} error={form.formState.errors.safety?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("safety")} /></Field>
-      <DialogSubmit className="button" disabled={save.locked}>{save.working ? tr("Saving product details…") : tr("Save product details")}</DialogSubmit>
+      <DialogSubmit className="button" disabled={save.locked || !access.canStart()}>{save.working ? tr("Saving product details…") : tr("Save product details")}</DialogSubmit>
     </fieldset>
     <button type="button" disabled={save.locked} onClick={close}><Text value="Discard product detail edits" /></button>
     <CatalogEditRetry uncertain={save.uncertain} retry={save.retry} />

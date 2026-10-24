@@ -21,17 +21,17 @@ const Context = createContext<DialogContext>(idle);
 export function useActionDialog() { return useContext(Context); }
 
 export function useDialogForm(state: DialogFormState) {
-  const context = useActionDialog();
+  const { register, changed, complete } = useActionDialog();
   const id = useId();
   const latest = useRef(state);
   latest.current = state;
-  useEffect(() => context.register(id, () => latest.current), [context.register, id]);
-  useEffect(() => context.changed(), [context.changed, state.dirty, state.busy, state.uncertain]);
+  useLayoutEffect(() => register(id, () => latest.current), [register, id]);
+  useLayoutEffect(() => changed(), [changed, state.dirty, state.busy, state.uncertain]);
   const wasSuccessful = useRef(Boolean(state.success));
   useEffect(() => {
-    if (state.success && !wasSuccessful.current) context.complete(state.successMessage);
+    if (state.success && !wasSuccessful.current) complete(state.successMessage);
     wasSuccessful.current = Boolean(state.success);
-  }, [state.success, state.successMessage, context.complete]);
+  }, [state.success, state.successMessage, complete]);
 }
 
 export function DialogLifecycle(state: DialogFormState) { useDialogForm(state); return null; }

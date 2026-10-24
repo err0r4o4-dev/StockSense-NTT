@@ -124,11 +124,11 @@ function CreationForm({ organizationId, noun, canSubmit, onDenied }: { organizat
   };
   const working = mutation.isPending || pending > 0;
   const uncertain = Boolean(attempt) && !working;
-  useDialogForm({ dirty: form.formState.isDirty, busy: working, uncertain, onDiscard: () => form.reset(blank), success: mutation.isSuccess && !attempt && canSubmit(), successMessage: "Creation confirmed by the server." });
+  useDialogForm({ dirty: form.formState.isDirty, busy: working || form.formState.isSubmitting, uncertain, onDiscard: () => form.reset(blank), success: mutation.isSuccess && !attempt && canSubmit(), successMessage: "Creation confirmed by the server." });
   return <form id={formId} className="panel form-panel" aria-label={tr(definition.title)} noValidate onSubmit={form.handleSubmit((input) => {
     if (!client.getQueryData(attemptKey)) send({ input: { ...input }, key: crypto.randomUUID(), uncertain: false });
   })}>
-    <div className="panel-heading"><h2>{tr(definition.title)}</h2><p><Text value="Required values are sent directly to the operational API." /></p></div>
+    {!formId && <div className="panel-heading"><h2>{tr(definition.title)}</h2></div>}
     <fieldset className="catalog-create-fields" aria-label={tr(definition.title)} disabled={Boolean(attempt) || working}>
       {definition.fields.map((field) => <Field key={field.name} label={tr(field.label)} error={form.formState.errors[field.name]?.message as string}>
         <input className={fieldClass} type="text" inputMode={field.numeric ? "numeric" : undefined} placeholder={field.name === "unit" ? "each" : undefined} {...form.register(field.name)} />

@@ -123,7 +123,7 @@ function AdjustmentForm({ organizationId, canSubmit, onDenied }: { organizationI
   const working = mutation.isPending || pendingWrites > 0;
   const uncertain = Boolean(attempt) && !working;
   const dialog = useActionDialog();
-  useDialogForm({ dirty: form.formState.isDirty, busy: working, uncertain, onDiscard: () => form.reset(), success: mutation.isSuccess, successMessage: "Adjustment accepted by the server. Saved balances and movements are refreshing." });
+  useDialogForm({ dirty: form.formState.isDirty, busy: working || form.formState.isSubmitting, uncertain, onDiscard: () => form.reset(), success: mutation.isSuccess, successMessage: "Adjustment accepted by the server. Saved balances and movements are refreshing." });
   return <form id={dialog.formId} className="form-panel" noValidate onSubmit={form.handleSubmit((input) => { if (!attempt) send({ input, key: crypto.randomUUID() }); })}>
     <fieldset className="inventory-adjustment-inputs" aria-label={tr("Adjustment inputs")} disabled={Boolean(attempt)}>
       <ReferenceSelect resource="locations" label={tr("Location")} name="location_id" register={form.register} error={form.formState.errors.location_id?.message} />

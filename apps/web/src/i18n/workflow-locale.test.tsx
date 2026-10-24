@@ -35,7 +35,7 @@ it("keeps an uncertain transfer submission and retries the same request after sw
   const first = fetcher.mock.calls.find(([, options]) => options?.method === "POST");
   const firstKey = new Headers(first?.[1]?.headers).get("Idempotency-Key");
 
-  await userEvent.click(screen.getByRole("button", { name: "Close", exact: true }));
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
   await userEvent.click(screen.getByRole("button", { name: "TH" }));
   await userEvent.click(screen.getByRole("button", { name: "ส่งคำขอโอนย้าย" }));
   expect(input).toHaveValue(id);

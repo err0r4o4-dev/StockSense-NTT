@@ -1,13 +1,13 @@
 # Real retail datasets for StockSense
 
-Prepared locally on 2026-10-25 Asia/Bangkok. No operational API requests, PostgreSQL changes, cloud resources, deployments or dependency installations were performed. Raw data and generated files are under Git-ignored `.local/datasets/`. Existing synthetic generators were previously removed; this tooling prepares source observations and does not restore automatic seeding.
+Prepared locally on 2026-10-25 Asia/Bangkok. No operational API requests, PostgreSQL changes, cloud resources or deployments were performed. Official Kaggle CLI 2.2.5 was obtained through an isolated uv tool environment; the AI worker environment was not changed. Raw data and generated files are under Git-ignored `.local/datasets/`. Existing synthetic generators were previously removed; this tooling prepares source observations and does not restore automatic seeding.
 
 ## Acquisition and terms
 
 | Source | Executed result | Terms/provenance |
 | --- | --- | --- |
-| [Walmart M5](https://www.kaggle.com/competitions/m5-forecasting-accuracy/data) | **BLOCKED**: official competition data API returned HTTP 401. No raw files downloaded. | Kaggle CLI absent; no Kaggle token environment variables, `kaggle.json` or access-token file found. Competition-rule acceptance and license could not be verified. No mirror or access bypass used. |
-| [Corporación Favorita](https://www.kaggle.com/competitions/favorita-grocery-sales-forecasting/data) | **BLOCKED**: official competition data API returned HTTP 401. No raw files downloaded. | Same authentication/terms blocker. Counts, dates, hashes and actual schemas remain unmeasured. |
+| [Walmart M5](https://www.kaggle.com/competitions/m5-forecasting-accuracy/data) | **AUTHENTICATED, DOWNLOAD BLOCKED**: official file listing succeeds (5 files, 450,472,284 listed bytes); actual download returns HTTP **403 Forbidden**, exit 1. No raw archive downloaded. | Locally saved OAuth credentials work. Kaggle says the account lacks resource access and may need to accept competition rules. Acceptance and data license remain unverified. No mirror or access bypass used. |
+| [Corporación Favorita](https://www.kaggle.com/competitions/favorita-grocery-sales-forecasting/data) | **AUTHENTICATED, DOWNLOAD BLOCKED**: official file listing succeeds (8 files, 479,884,308 listed bytes); actual download returns HTTP **403 Forbidden**, exit 1. No raw archive downloaded. | Same competition-specific access blocker. Listed sizes are compressed `.7z` files, not expanded CSV sizes. Counts, sales dates, raw hashes and column schemas remain unmeasured. |
 | [UCI Online Retail II](https://archive.ics.uci.edu/dataset/502/online+retail+ii) | **DOWNLOADED**, full official ZIP and both workbook sheets processed. | Official source page explicitly grants **CC BY 4.0**, [license](https://creativecommons.org/licenses/by/4.0/legalcode). Attribute Daqing Chen, *Online Retail II*, UCI Machine Learning Repository, [DOI 10.24432/C5CG6D](https://doi.org/10.24432/C5CG6D). This preparation changes/aggregates the original data; it is not endorsed by its creator. |
 
 UCI download URL: `https://archive.ics.uci.edu/static/public/502/online+retail+ii.zip`. Retrieved at `2026-10-24T20:14:22.722962+00:00` (2026-10-25 in Bangkok), using Python urllib with certificate verification. The network sandbox initially blocked access. Escalated read/download access succeeded; Windows curl also encountered certificate-revocation-server unavailability, so no TLS checks were disabled.
@@ -19,11 +19,11 @@ UCI download URL: `https://archive.ics.uci.edu/static/public/502/online+retail+i
 | `uci/raw/dataset-api.json` | 2,832 | `ada567e65f3d9481518ad7228da51860c2d5f45dfa6c7efebee8196853735c78` |
 | `uci/raw/source-page.html` | 85,208 | `69ea8966c4ce46afaf9b97ec1bbf647d9ef6146f3fc3620d03d28e3b092b547a` |
 
-Source evidence: `.local/datasets/access-status.json`, `uci/raw/provenance.json`, saved official page/API. The API describes the data as having no missing values, but the actual workbook measurements below contradict that description. Raw files contain original customer identifiers and stay local and ignored; derivatives omit those identifiers entirely.
+Source evidence: `.local/datasets/access-status.json`, `uci/raw/provenance.json`, saved official page/API. The authenticated Kaggle retry is recorded in `.local/datasets/kaggle-access-20261024T205608Z/access-check.json`, with official file-list JSON, SHA-256 hashes and the preserved earlier 401 access report. Latest evidence is **403 after authentication**, superseding the earlier missing-credentials blocker. The UCI API describes the data as having no missing values, but the actual workbook measurements below contradict that description. Raw files contain original customer identifiers and stay local and ignored; derivatives omit those identifiers entirely.
 
 Hashes above are computed locally from the downloaded bytes; no independently published upstream checksum was available. ZIP member CRC was checked during complete reading. The row total also matches the official UCI metadata.
 
-Initial free disk: 60,379,889,664 bytes. Python 3.12, pandas, numpy, LightGBM and pytest were already available in `services/ai-worker/.venv`; Kaggle, Firecrawl, openpyxl and xlrd were absent. XLSX reading uses streaming XML/ZIP from the standard library. Favorita's eventual full run needs another disk check: archive, expanded CSV, SQLite scratch, lineage and imports coexist during processing. Current free space is not a guarantee that the full Favorita preparation will fit.
+Initial free disk: 60,379,889,664 bytes; authenticated retry: 59,827,556,352 bytes free. Python 3.12, pandas, numpy, LightGBM and pytest were already available in `services/ai-worker/.venv`; Kaggle CLI 2.2.5 is now available through uv, while Firecrawl, openpyxl and xlrd were absent during preparation. XLSX reading uses streaming XML/ZIP from the standard library. Favorita's eventual full run needs another disk check: archive, expanded CSV, SQLite scratch, lineage and imports coexist during processing. Current free space is not a guarantee that the full Favorita preparation will fit.
 
 ## Measured UCI profile
 
@@ -131,19 +131,33 @@ Synthetic scenario specifications use historical observed means as a clearly ide
 
 ## Resume Kaggle acquisition
 
-Only authentication and competition-rule acceptance need user action. Sign in to Kaggle and accept the rules separately for both competitions; configure official Kaggle authentication locally, without putting credentials in this repository or chat. Current evidence is **401**, not a verified rule-rejection response. Acceptance status remains unknown until authenticated access succeeds.
+Authentication now works; do not generate or send another token. The official download command was executed independently for each competition and returned:
 
-The following official CLI commands are prepared but **not executed**. `uv tool run` would obtain the necessary official `kaggle` package in an isolated local cache, preserving the worker environment:
+```text
+403 Client Error: Forbidden for url: https://api.kaggle.com/v1/competitions.CompetitionApiService/DownloadDataFiles
+You don't have access to this resource.
+If this is a competition, you may need to accept its rules first at
+  https://www.kaggle.com/competitions/<competition>/rules
+```
+
+The user must review and accept the rules with the same Kaggle account for [M5](https://www.kaggle.com/competitions/m5-forecasting-accuracy/rules) and [Favorita](https://www.kaggle.com/competitions/favorita-grocery-sales-forecasting/rules). File listing alone does not establish rule acceptance or download permission. If both are already accepted, resolve account/competition access with Kaggle; the API does not distinguish that cause in this response. No manual dataset download is needed. Browser inspection was unavailable: the browser tool reported no available browsers or apps. No rules were accepted automatically.
+
+On the user's follow-up authorization, both official downloads were retried and still returned 403; evidence: `.local/datasets/kaggle-retry-20261024T210124Z.json`. Browser control was attempted through CUA and both supported Playwright Chrome connections. CUA had no available browser; Chrome CDP lacked `DevToolsActivePort`, and the Playwright extension was absent. No extension was installed or browser security setting changed. Both rule URLs were sent to the default browser with `Start-Process`; page load and acceptance could not be verified. The remaining handoff is the rule/access step in Kaggle, not downloading dataset files manually.
+
+The file-list commands below have **passed**; the download commands were **executed and blocked with 403**. Rerun downloads after competition access is granted. `--offline` applies to uv package resolution; the Kaggle CLI still uses the official network API. The already acquired CLI preserves the worker environment:
 
 ```powershell
 Set-Location -LiteralPath 'D:\!Project\StockSense-NTT'
 $taskPython = (Resolve-Path 'services/ai-worker/.venv/Scripts/python.exe').Path
 $env:UV_CACHE_DIR = Join-Path (Get-Location) '.local/uv-cache'
+$env:UV_TOOL_DIR = Join-Path (Get-Location) '.local/uv-tools'
 New-Item -ItemType Directory -Force '.local/datasets/m5/raw', '.local/datasets/favorita/raw' | Out-Null
-uv tool run --python $taskPython --from kaggle kaggle competitions files -c m5-forecasting-accuracy
-uv tool run --python $taskPython --from kaggle kaggle competitions files -c favorita-grocery-sales-forecasting
-uv tool run --python $taskPython --from kaggle kaggle competitions download -c m5-forecasting-accuracy -p '.local/datasets/m5/raw'
-uv tool run --python $taskPython --from kaggle kaggle competitions download -c favorita-grocery-sales-forecasting -p '.local/datasets/favorita/raw'
+uv tool run --offline --no-env-file --python $taskPython --from kaggle kaggle competitions files -c m5-forecasting-accuracy
+uv tool run --offline --no-env-file --python $taskPython --from kaggle kaggle competitions files -c favorita-grocery-sales-forecasting
+uv tool run --offline --no-env-file --python $taskPython --from kaggle kaggle competitions download -c m5-forecasting-accuracy -p '.local/datasets/m5/raw'
+if ($LASTEXITCODE -ne 0) { throw 'M5 download blocked; stop before extraction.' }
+uv tool run --offline --no-env-file --python $taskPython --from kaggle kaggle competitions download -c favorita-grocery-sales-forecasting -p '.local/datasets/favorita/raw'
+if ($LASTEXITCODE -ne 0) { throw 'Favorita download blocked; stop before extraction.' }
 ```
 
 If Kaggle returns a rules-acceptance error, stop and accept the official rules; do not use a mirror. Preserve competition archives and hash them before extraction:
@@ -174,7 +188,8 @@ Executed commands and final counts are recorded in `retail-datasets-validation.j
 - **PASS:** source-specific preparation/evaluation regression tests, complete standard-library scripts suite, actual worker suite, focused web CSV/SKU/import tests, generated OpenAPI check, raw Git-ignore checks and diff whitespace check.
 - **PASS:** complete UCI row reconciliation, raw/derivative hashes, no inferred dates, all generated sales file constraints and actual web-parser validation.
 - **PASS:** actual worker fallback inference and separately measured outer holdouts, with source/worker-code/dependency provenance saved locally.
-- **SKIP/BLOCKED:** actual M5/Favorita download/profiles/forecasts and authenticated competition terms, pending local Kaggle login and accepted rules.
+- **PASS (authenticated retry):** official CLI 2.2.5 authentication and both official file listings, with saved metadata/hash evidence. Credentials were neither displayed nor copied into this repository.
+- **FAIL/BLOCKED (authenticated retry):** actual M5/Favorita downloads return 403 Forbidden; competition access/rule acceptance still needs user action. No actual Kaggle rows, raw hashes, data schemas or forecasting metrics are claimed.
 - **SKIP:** UCI LightGBM selection due insufficient contiguous history; saved catalog UUID resolution, signed UI confirmation, operational imports, PostgreSQL integration, live risk/purchase/transfer acceptance and cloud operations were outside this authorized local preparation.
 
 The final source review was performed by the main agent. Concurrent user-owned UI changes were preserved. No independent task agent, commit or branch was created.

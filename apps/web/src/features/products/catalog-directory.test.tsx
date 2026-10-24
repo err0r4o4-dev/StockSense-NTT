@@ -342,7 +342,8 @@ it("wires both paginated directories into the catalog without replacing creation
   await directory("products").findByText("Products 1–20");
   await directory("suppliers").findByText("Suppliers 1–20");
   expect(screen.getByRole("heading", { name: "Product metadata" })).toBeVisible();
-  expect(screen.getByRole("region", { name: "Catalog creation access" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Add product" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Add supplier" })).toBeVisible();
 });
 
 it.each<Resource>(["products", "suppliers"])("requests a bounded tenant-owned %s directory with lookahead and read-only controls", async (resource) => {

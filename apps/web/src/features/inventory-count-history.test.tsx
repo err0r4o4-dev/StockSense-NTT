@@ -150,6 +150,9 @@ it.each(["apply", "cancel"] as const)("refreshes validated history after an auth
   }, organization, "inventory_operator");
   const button = await history().findByRole("button", { name: operation === "apply" ? "Apply snapshot" : "Cancel draft" });
   fireEvent.click(button);
+  const confirmation = screen.getByRole("dialog", { name: operation === "apply" ? "Apply snapshot" : "Cancel draft" });
+  expect(fetcher.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
+  fireEvent.click(within(confirmation).getByRole("button", { name: operation === "apply" ? "Apply snapshot" : "Cancel draft" }));
   await history().findByText(operation === "apply" ? "applied" : "cancelled", { exact: true });
   expect(history().queryByRole("button", { name: "Apply snapshot" })).not.toBeInTheDocument();
   expect(history().queryByRole("button", { name: "Cancel draft" })).not.toBeInTheDocument();

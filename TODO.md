@@ -7,16 +7,17 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 ## Open delivery work
 
 ### System-wide action dialogs
-- [/] Build the shared accessible centered dialog, dirty/pending/uncertain protection, sticky actions and dropdown integration; migrate organization and catalog/location creation launchers.
-- [ ] Migrate all existing catalog, workflow/inventory, approvals/policies, import and forecast action forms; retain page tables/search/filtering, direct URLs, permissions and original mutation recovery.
-- [ ] Verify full web regressions, EN/TH desktop/mobile browser flows and independent review. Plan: `docs/superpowers/plans/2026-10-25-system-action-dialogs.md`. No deployment or database changes.
+- [x] Build the shared centered native dialog, dirty/pending/uncertain protection, sticky actions and dropdown integration; migrate organization and catalog/location creation launchers. Keyboard/focus, discard, async validation and immutable retry regressions pass.
+- [x] Migrate catalog, workflow/inventory, approvals/policies, import and forecast action forms; retain page tables/search/filtering, direct URLs, permissions and original mutation recovery, including after refreshed record versions.
+- [x] Verify full web tests 1,364/1,364 across 84 files, lint, typecheck, build, bundle 3/3, contract drift and diff checks; EN/TH Chromium 80/80 and independent source review pass. Browser uses intercepted APIs; signed-session/PostgreSQL acceptance was not run. Existing bundle-size and test-harness warnings remain. Evidence: `docs/ux/action-dialogs.md`; plan: `docs/superpowers/plans/2026-10-25-system-action-dialogs.md`. No deployment or database changes.
 
 ### Real retail dataset preparation
 - [x] Download official UCI archive and source/license metadata; preserve raw SHA-256/CRC evidence outside Git. Process all 1,067,371 rows into 531,048 daily observations, 4,877 SKUs and 133 bounded CSVs. Final: `.local/datasets/uci/prepared-v3/`.
 - [x] Implement source-isolated streaming M5/Favorita/UCI adapters and local worker evaluation; fixture regressions cover Decimal precision, returns, duplicates, price joins, gaps, file bounds and immutable reuse. Full scripts suite 73/73 and worker 80/80 pass.
 - [x] Validate all UCI files with the actual web CSV parser; exact SKU and global source-ID checks pass, estimated request maximum 934,611 bytes. Actual fallback outer holdouts and explicitly synthetic planning scenarios: `.local/datasets/uci/evaluation-v2/`.
 - [x] Document source terms, measured profiles, field mappings, safe local-only preview and runnable authenticated commands: `docs/data/retail-datasets.md` and `docs/data/retail-datasets-validation.json`. No operational import or database mutation.
-- [?] Download/profile/validate actual M5 and Favorita data and authenticated terms: official APIs return 401; resume after local Kaggle authentication and separate competition-rule acceptance. Adapters currently have fixture evidence only.
+- [x] Verify the user's Kaggle login with official CLI 2.2.5: authenticated file lists succeed for M5 (5 files) and Favorita (8 files); preserve metadata/hash evidence in `.local/datasets/kaggle-access-20261024T205608Z/`. No credentials displayed or copied.
+- [?] Download/profile/validate actual M5 and Favorita data and terms: repeated authenticated downloads return 403 Forbidden; latest `.local/datasets/kaggle-retry-20261024T210124Z.json`. Rule URLs were sent to the default browser, but agent control is unavailable (no CUA browser, Chrome CDP endpoint or Playwright extension). User must accept both competitions' rules using the same account, or resolve Kaggle access if already accepted; no raw archives downloaded. Adapters currently have fixture evidence only.
 - [?] Measure LightGBM versus seasonal-naive on eligible real series: UCI's longest observed run is 11 days, below 28; resume with at least 35 contiguous observed days for a separate seven-day outer holdout, potentially from authenticated Kaggle sources. Do not fill missing rows or shift dates.
 
 ### Submission readiness: deployed AI and signed workflow

@@ -94,8 +94,7 @@ export function useCategoryManagement(organizationId: string, canWrite: boolean,
 }
 
 export function CategoryManagementForms({ management, readable = true }: { management: ReturnType<typeof useCategoryManagement>; readable?: boolean }) {
-  const { t: tr } = useI18n();
-  const { selected, confirmed, working, locked, canWrite, access, attempt, uncertain, error } = management;
+  const { selected, confirmed, working, canWrite, access, attempt, uncertain, error } = management;
   const feedback = <>
     {working && <p role="status"><Text value="Saving category…" /></p>}
     {uncertain && <div><p role="alert"><Text value="The category change is unconfirmed. Retry the same operation before starting another. Recovery remains in this session only; after a reload, inspect saved categories before saving again." /></p><DialogSubmit type="button" className="button" disabled={!access.allowed || working} onClick={management.retry}>{attempt?.operation === "create" ? <Text value="Retry same category creation" /> : <Text value="Retry same category rename" />}</DialogSubmit></div>}
@@ -115,7 +114,7 @@ function CategoryManagementForm({ management, operation }: { management: ReturnT
   const { t: tr } = useI18n();
   const { formId } = useActionDialog();
   const form = operation === "create" ? management.create : management.rename;
-  useDialogForm({ dirty: form.formState.isDirty, busy: management.working && management.attempt?.operation === operation, uncertain: management.uncertain && management.attempt?.operation === operation, onDiscard: () => form.reset(), success: management.confirmed && !management.uncertain, successMessage: "" });
+  useDialogForm({ dirty: form.formState.isDirty, busy: (management.working && management.attempt?.operation === operation) || form.formState.isSubmitting, uncertain: management.uncertain && management.attempt?.operation === operation, onDiscard: () => form.reset(), success: management.confirmed && !management.uncertain, successMessage: "" });
   return <form id={formId} className="metadata-inline-form" aria-label={tr(operation === "create" ? "Add category" : "Save category name")} noValidate onSubmit={operation === "create" ? management.createSubmit : management.renameSubmit}>
     <Field label={tr(operation === "create" ? "New category" : "Rename category")} error={form.formState.errors.name?.message}><input className={fieldClass} disabled={management.locked} {...form.register("name")} /></Field>
     <DialogSubmit className="button" disabled={management.locked}><Text value={operation === "create" ? "Add category" : "Save category name"} /></DialogSubmit>

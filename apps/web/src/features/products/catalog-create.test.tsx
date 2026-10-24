@@ -150,7 +150,7 @@ it("quarantines server denial until explicit access refresh", async () => {
   await screen.findAllByText("The server denied catalog creation. Refresh access before retrying.");
   expect(screen.queryByRole("button", { name: "Retry same creation" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Refresh catalog creation access" }));
-  await screen.findByRole("heading", { name: "Create supplier" });
+  await screen.findByRole("heading", { name: "Add supplier" });
   fireEvent.click(await dialogFor("supplier").findByRole("button", { name: "Retry same creation" }));
   await waitFor(() => expect(writes(fetcher)).toHaveLength(2));
   expect(new Headers(writes(fetcher)[1][1]?.headers).get("Idempotency-Key")).toBe(new Headers(writes(fetcher)[0][1]?.headers).get("Idempotency-Key"));
@@ -221,7 +221,7 @@ it("requires idle current permission reads before retry and preserves its attemp
   await screen.findAllByText("Checking catalog permissions…");
   expect(writes(fetcher)).toHaveLength(1);
   await act(async () => { resolve({ items: [{ id: organization, role: "organization_admin" }] }); await pending; });
-  await screen.findByRole("heading", { name: "Create supplier" });
+  await screen.findByRole("heading", { name: "Add supplier" });
   fireEvent.click(await dialogFor("supplier").findByRole("button", { name: "Retry same creation" }));
   await waitFor(() => expect(writes(fetcher)).toHaveLength(2));
   expect(new Headers(writes(fetcher)[1][1]?.headers).get("Idempotency-Key")).toBe(new Headers(writes(fetcher)[0][1]?.headers).get("Idempotency-Key"));
@@ -242,7 +242,7 @@ for (const noun of ["product", "supplier"] as const) {
     fill(noun); submit(noun);
     await screen.findAllByText("Current catalog permission is required to create products and suppliers.");
     await act(async () => { client.setQueryData(["organizations"], { items: [{ id: organization, role: "organization_admin" }] }); });
-    await screen.findByRole("heading", { name: `Create ${noun}` });
+    await screen.findByRole("heading", { name: `Add ${noun}` });
     fireEvent.click(await dialogFor(noun).findByRole("button", { name: "Retry same creation" }));
     await formFor(noun).findByText("Creation confirmed by the server.");
     expect(writes(result.fetcher)).toHaveLength(2);
@@ -267,11 +267,11 @@ for (const noun of ["product", "supplier"] as const) {
       if (status === 503) expect(state?.status).toBe("error"); else expect(state?.data).toEqual(response);
     });
     await act(async () => { client.setQueryData(["organizations"], { items: [{ id: organization, role: "organization_admin" }] }); });
-    expect((await screen.findAllByText("The server denied catalog creation. Refresh access before retrying."))[0]).toBeVisible();
-    expect(screen.queryByRole("heading", { name: `Create ${noun}` })).not.toBeInTheDocument();
+    expect((await screen.findAllByText("The server denied catalog creation. Refresh access before retrying."))[0]).toBeInTheDocument();
+    expect(screen.queryByRole("form", { name: `Create ${noun}` })).not.toBeInTheDocument();
     setMembershipResponse({ items: [{ id: organization, role: "organization_admin" }] });
     fireEvent.click(screen.getByRole("button", { name: "Refresh catalog creation access" }));
-    await screen.findByRole("heading", { name: `Create ${noun}` });
+    await screen.findByRole("heading", { name: `Add ${noun}` });
     fireEvent.click(await dialogFor(noun).findByRole("button", { name: "Retry same creation" }));
     await formFor(noun).findByText("Creation confirmed by the server.");
     expect(writes(fetcher)).toHaveLength(2);

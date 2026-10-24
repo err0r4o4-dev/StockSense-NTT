@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Component, type ReactNode } from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrganizationContext, useOrganization } from "../../app";
@@ -38,6 +38,11 @@ function renderMetadata(role = "organization_admin", switchable = false) {
 async function selectApples() {
   await screen.findByRole("option", { name: /Apples/ });
   await userEvent.selectOptions(screen.getByLabelText("Product"), productA);
+}
+
+function openDialog(name: string, trigger: string) {
+  if (!screen.queryByRole("dialog", { name })?.hasAttribute("open")) fireEvent.click(screen.getByRole("button", { name: trigger }));
+  return within(screen.getByRole("dialog", { name }));
 }
 
 function installApi({ failProducts = false, barcodeItems = [{ id: "40000000-0000-4000-8000-000000000001", product_id: productA, barcode: "001234" }], pendingBarcode, pendingCategory }: { failProducts?: boolean; barcodeItems?: Array<{ id: string; product_id: string; barcode: string }>; pendingBarcode?: Promise<Response>; pendingCategory?: Promise<Response> } = {}) {
@@ -114,6 +119,7 @@ describe("ProductMetadata", () => {
     const fetch = installApi();
     renderMetadata();
     await selectApples();
+    await userEvent.click(screen.getByRole("button", { name: "Assign category" }));
     await userEvent.selectOptions(screen.getByLabelText("Category"), "");
     await userEvent.click(screen.getByRole("button", { name: "Save category" }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining(`/products/${productA}/metadata`), expect.objectContaining({ method: "PATCH", body: JSON.stringify({ category_id: null }) })));
@@ -123,6 +129,7 @@ describe("ProductMetadata", () => {
     const fetch = installApi();
     renderMetadata();
     await selectApples();
+    await userEvent.click(screen.getByRole("button", { name: "Add barcode" }));
     await screen.findByText("001234");
     await userEvent.type(screen.getByLabelText("Barcode"), "000123");
     await userEvent.click(screen.getByRole("button", { name: "Add barcode" }));
@@ -133,6 +140,7 @@ describe("ProductMetadata", () => {
     installApi();
     renderMetadata();
     await selectApples();
+    await userEvent.click(screen.getByRole("button", { name: "Add unit" }));
     await userEvent.type(screen.getByLabelText("Unit name"), "case");
     await userEvent.type(screen.getByLabelText("Conversion (thousandths)"), "1.5");
     await userEvent.click(screen.getByRole("button", { name: "Add unit" }));
@@ -143,6 +151,7 @@ describe("ProductMetadata", () => {
     const fetch = installApi();
     renderMetadata();
     await selectApples();
+    await userEvent.click(screen.getByRole("button", { name: "Add unit" }));
     await userEvent.type(screen.getByLabelText("Unit name"), "case");
     fireEvent.change(screen.getByLabelText("Conversion (thousandths)"), { target: { value } });
     await userEvent.click(screen.getByRole("button", { name: "Add unit" }));
@@ -155,13 +164,15 @@ describe("ProductMetadata", () => {
     const fetch = installApi();
     renderMetadata();
     await selectApples();
+    const dialog = openDialog("Add unit", "Add unit");
     await userEvent.type(screen.getByLabelText("Unit name"), "case");
     fireEvent.change(screen.getByLabelText("Conversion (thousandths)"), { target: { value } });
-    await userEvent.click(screen.getByRole("button", { name: "Add unit" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Add unit" }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/product-units"), expect.objectContaining({ body: JSON.stringify({ product_id: productA, name: "case", conversion_milli: Number(value) }) })));
     await waitFor(() => expect(screen.getByLabelText("Conversion (thousandths)")).toHaveValue(""));
+    const reopened = openDialog("Add unit", "Add unit");
     await userEvent.type(screen.getByLabelText("Unit name"), "another");
-    await userEvent.click(screen.getByRole("button", { name: "Add unit" }));
+    await userEvent.click(reopened.getByRole("button", { name: "Add unit" }));
     expect(await screen.findByText("Enter an integer from 1 to 1000000000000.")).toBeVisible();
     expect(fetch.mock.calls.filter(([input, init]) => String(input).includes("/product-units") && init?.method === "POST")).toHaveLength(1);
   });
@@ -170,6 +181,7 @@ describe("ProductMetadata", () => {
     installApi();
     renderMetadata();
     await selectApples();
+    await userEvent.click(screen.getByRole("button", { name: "Add barcode" }));
     await screen.findByText("001234");
     await userEvent.type(screen.getByLabelText("Barcode"), "009");
     await userEvent.selectOptions(screen.getByLabelText("Product"), productB);
@@ -188,7 +200,9 @@ describe("ProductMetadata", () => {
     installApi();
     renderMetadata("viewer");
     await selectApples();
+    await userEvent.click(screen.getByRole("button", { name: "Assign category" }));
     expect(screen.getByRole("button", { name: "Save category" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByRole("button", { name: "Add barcode" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Add unit" })).toBeDisabled();
   });
@@ -231,8 +245,9 @@ describe("ProductMetadata", () => {
     installApi({ pendingBarcode });
     renderMetadata();
     await selectApples();
+    const dialog = openDialog("Add barcode", "Add barcode");
     await userEvent.type(screen.getByLabelText("Barcode"), "000123");
-    await userEvent.click(screen.getByRole("button", { name: "Add barcode" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Add barcode" }));
     await userEvent.selectOptions(screen.getByLabelText("Product"), productB);
     rejectBarcode(new Error("Late duplicate barcode"));
     await waitFor(() => expect(screen.getByLabelText("Barcode")).toHaveValue(""));
@@ -268,9 +283,10 @@ describe("ProductMetadata", () => {
     }));
     renderMetadata();
     await selectApples();
+    const dialog = openDialog("Add barcode", "Add barcode");
     fireEvent.change(await screen.findByLabelText("Barcode"), { target: { value: "000456" } });
     fireEvent.change(screen.getByLabelText("Unit name"), { target: { value: "unsaved carton" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add barcode" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Add barcode" }));
     await screen.findByRole("button", { name: "Retry same barcode creation" });
     fireEvent.click(screen.getByRole("button", { name: "More barcodes" }));
     await screen.findByText("0020");
@@ -296,8 +312,9 @@ describe("ProductMetadata", () => {
     const fetcher = installApi({ pendingCategory });
     renderMetadata();
     await screen.findByText("Pantry");
+    const dialog = openDialog("Add category", "Add category");
     await userEvent.type(screen.getByLabelText("New category"), "Frozen");
-    await userEvent.click(screen.getByRole("button", { name: "Add category" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Add category" }));
     expect(screen.getByLabelText("New category")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Add category" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Rename category" })).toBeDisabled();
@@ -313,7 +330,8 @@ describe("ProductMetadata", () => {
     client.setQueryData(["products", orgA], { items: [{ id: productA, category_id: category }] });
     await selectApples();
     await userEvent.selectOptions(screen.getByLabelText("Category"), "");
-    await userEvent.click(screen.getByRole("button", { name: "Save category" }));
+    const dialog = openDialog("Category assignment", "Assign category");
+    await userEvent.click(dialog.getByRole("button", { name: "Save category" }));
     await waitFor(() => expect(client.getQueryState(["products", orgA])?.isInvalidated).toBe(true));
   });
 
@@ -332,14 +350,15 @@ describe("ProductMetadata", () => {
     const client = renderMetadata();
     await selectApples();
     if (dirty) await userEvent.selectOptions(screen.getByLabelText("Category"), "");
+    const dialog = openDialog("Category assignment", "Assign category");
     const latestCategory = "40000000-0000-4000-8000-000000000001";
     client.setQueryData(["products", orgA, "metadata", "", 0], { items: [{ id: productA, organization_id: orgA, created_at: "2026-10-22T08:00:00Z", sku: "A-1", name: "Apples", unit: "each", safety_stock_milli: 0, category_id: latestCategory }] });
     expect(await screen.findByRole("alert")).toHaveTextContent("The saved category changed.");
-    expect(screen.getByRole("button", { name: "Save category" })).toBeDisabled();
+    expect(dialog.getByRole("button", { name: "Save category" })).toBeDisabled();
     expect(fetcher.mock.calls.some(([, request]) => request?.method === "PATCH")).toBe(false);
     await userEvent.click(screen.getByRole("button", { name: "Discard draft and reload category" }));
     expect(screen.getByLabelText("Category")).toHaveValue(latestCategory);
-    await userEvent.click(screen.getByRole("button", { name: "Save category" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Save category" }));
     await waitFor(() => expect(fetcher).toHaveBeenCalledWith(expect.stringContaining(`/products/${productA}/metadata`), expect.objectContaining({ body: JSON.stringify({ category_id: latestCategory }) })));
   });
 
@@ -348,7 +367,8 @@ describe("ProductMetadata", () => {
     renderMetadata();
     await selectApples();
     await userEvent.type(screen.getByLabelText("Barcode"), "000123");
-    await userEvent.click(screen.getByRole("button", { name: "Add barcode" }));
-    expect(await screen.findByText("Saved. The server returned the persisted metadata.")).toBeVisible();
+    const dialog = openDialog("Add barcode", "Add barcode");
+    await userEvent.click(dialog.getByRole("button", { name: "Add barcode" }));
+    expect(await screen.findAllByText("Saved. The server returned the persisted metadata.")).not.toHaveLength(0);
   });
 });

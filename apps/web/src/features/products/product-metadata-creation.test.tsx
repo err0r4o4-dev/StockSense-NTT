@@ -71,7 +71,7 @@ for (const def of definitions) {
     fireEvent.change(screen.getByLabelText("Product"), { target: { value: product } });
     expect(screen.getByLabelText(def.label)).toHaveValue(def.kind === "barcode" ? "000123" : " case ");
     fireEvent.click(await screen.findByRole("button", { name: def.retry }));
-    await screen.findByText("Saved. The server returned the persisted metadata.");
+    expect(await screen.findAllByText("Saved. The server returned the persisted metadata.")).not.toHaveLength(0);
     expect(screen.getByLabelText(def.label)).toHaveValue("");
     expect(posts(fetcher)).toHaveLength(2);
     expect(posts(fetcher)[0][1]?.body).toBe(JSON.stringify(def.body));
@@ -96,7 +96,7 @@ for (const def of definitions) {
     expect(screen.queryByText("Saved. The server returned the persisted metadata.")).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("button", { name: def.retry })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: def.retry }));
-    await screen.findByText("Saved. The server returned the persisted metadata.");
+    expect(await screen.findAllByText("Saved. The server returned the persisted metadata.")).not.toHaveLength(0);
     expect(posts(fetcher)).toHaveLength(2);
     expect(key(posts(fetcher)[1][1])).toBe(key(posts(fetcher)[0][1]));
   });
@@ -123,7 +123,7 @@ for (const def of definitions) {
     fireEvent.click(screen.getByRole("button", { name: def.refresh }));
     await waitFor(() => expect(screen.getByRole("button", { name: def.retry })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: def.retry }));
-    await screen.findByText("Saved. The server returned the persisted metadata.");
+    expect(await screen.findAllByText("Saved. The server returned the persisted metadata.")).not.toHaveLength(0);
     expect(key(posts(fetcher)[1][1])).toBe(key(posts(fetcher)[0][1]));
   });
 

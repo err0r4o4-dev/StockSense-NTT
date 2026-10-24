@@ -133,7 +133,6 @@ function DispatchForm({ organizationId, canSubmit, onDenied }: { organizationId:
   const dialog = useActionDialog();
   useDialogForm({ dirty: Boolean(selected), busy: working, uncertain, onDiscard: () => setSelected(""), success: mutation.isSuccess, successMessage: "Dispatch accepted by the server. Saved transfers, inventory and movements are refreshing." });
   return <form id={dialog.formId} className="panel form-panel" noValidate onSubmit={(event) => { event.preventDefault(); newDispatch(); }}>
-    <h2><Text value="Dispatch approved transfer" /></h2>
     <p className="field-help"><Text value="Dispatch an approved transfer." /></p>
     <InfoDetails summary="About dispatch"><ul><li><Text value="Approval, branch access and reserved stock are checked before dispatch." /></li><li><Text value="Goods in transit are not available for sale." /></li></ul></InfoDetails>
     <button className="secondary-button" type="button" disabled={loading || Boolean(attempt) || working} onClick={refresh}><Text value="Refresh approved transfers" /></button>

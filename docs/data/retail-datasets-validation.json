@@ -95,18 +95,40 @@
       }
     },
     "m5": {
-      "status": "BLOCKED",
-      "official_api_status": 401,
-      "reason": "Kaggle credentials absent; competition rule acceptance unverified",
+      "status": "AUTHENTICATED_DOWNLOAD_BLOCKED",
+      "official_api_status": 403,
+      "reason": "Official authenticated file listing succeeds; actual download is forbidden. Kaggle directs the user to competition rules. Acceptance/access requires user action.",
       "measured_profile": null,
-      "adapter_evidence": "fixtures only"
+      "adapter_evidence": "fixtures only",
+      "authentication": "PASS: local OAuth credentials; no secrets displayed/copied",
+      "listed_file_count": 5,
+      "listed_total_bytes": 450472284,
+      "official_files_manifest": ".local/datasets/kaggle-access-20261024T205608Z/m5-official-files.json",
+      "official_files_manifest_sha256": "b15ff3123d4a8eacd2a7316b1f10edba837f93ec034b9e4b3f35d521487c8cde",
+      "download_executed": true,
+      "download_exit_code": 1,
+      "downloaded_archives": 0,
+      "rules_url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/rules",
+      "rules_acceptance": "unverified",
+      "license": "Competition-specific terms remain unverified; no redistribution assumed"
     },
     "favorita": {
-      "status": "BLOCKED",
-      "official_api_status": 401,
-      "reason": "Kaggle credentials absent; competition rule acceptance unverified",
+      "status": "AUTHENTICATED_DOWNLOAD_BLOCKED",
+      "official_api_status": 403,
+      "reason": "Official authenticated file listing succeeds; actual download is forbidden. Kaggle directs the user to competition rules. Acceptance/access requires user action.",
       "measured_profile": null,
-      "adapter_evidence": "fixtures only"
+      "adapter_evidence": "fixtures only",
+      "authentication": "PASS: local OAuth credentials; no secrets displayed/copied",
+      "listed_file_count": 8,
+      "listed_total_bytes": 479884308,
+      "official_files_manifest": ".local/datasets/kaggle-access-20261024T205608Z/favorita-official-files.json",
+      "official_files_manifest_sha256": "40b20e32e07e8e4acb5638fd29896c0e744fc5bf6e440e77dc497734f798fb74",
+      "download_executed": true,
+      "download_exit_code": 1,
+      "downloaded_archives": 0,
+      "rules_url": "https://www.kaggle.com/competitions/favorita-grocery-sales-forecasting/rules",
+      "rules_acceptance": "unverified",
+      "license": "Competition-specific terms remain unverified; no redistribution assumed"
     }
   },
   "web_parser": {
@@ -219,13 +241,91 @@
       "command": "Local validation of all three synthetic purchase specifications against stated MOQ/pack constraints",
       "status": "PASS",
       "scenarios": 3
+    },
+    {
+      "command": "kaggle competitions files -c m5-forecasting-accuracy --format json",
+      "status": "PASS",
+      "files": 5
+    },
+    {
+      "command": "kaggle competitions files -c favorita-grocery-sales-forecasting --format json",
+      "status": "PASS",
+      "files": 8
+    },
+    {
+      "command": "kaggle competitions download -c m5-forecasting-accuracy -p .local/datasets/m5/raw -q",
+      "status": "FAIL/BLOCKED",
+      "http_status": 403,
+      "exit_code": 1
+    },
+    {
+      "command": "kaggle competitions download -c favorita-grocery-sales-forecasting -p .local/datasets/favorita/raw -q",
+      "status": "FAIL/BLOCKED",
+      "http_status": 403,
+      "exit_code": 1
     }
   ],
   "skipped": [
-    "Actual Kaggle downloads/profiles and authenticated terms",
+    "Kaggle profiles, preparation, evaluation and competition terms: authenticated downloads attempted but blocked with 403",
     "UCI LightGBM selection: no 28-day contiguous observed runs",
     "Saved tenant/branch/product UUID resolution and operational import",
     "PostgreSQL integration, AWS and operational transfer/purchase acceptance"
   ],
-  "source_review": "Main-agent source and artifact review; concurrent UI work preserved"
+  "source_review": "Main-agent source and artifact review; concurrent UI work preserved",
+  "kaggle_authenticated_retry": {
+    "checked_at_utc": "2026-10-24T20:56:08.524763+00:00",
+    "cli_version": "Kaggle CLI 2.2.5",
+    "evidence_path": ".local/datasets/kaggle-access-20261024T205608Z/access-check.json",
+    "free_disk_bytes": 59827556352,
+    "browser_inspection": "SKIP: browser tool returned no apps/browsers",
+    "scope": "Official Kaggle API only; no rule acceptance, operational import or database changes",
+    "local_verification": [
+      {
+        "command": "services/ai-worker/.venv/Scripts/python.exe -m unittest discover -s scripts -p 'test_*.py'",
+        "status": "PASS",
+        "tests": 73
+      },
+      {
+        "command": "services/ai-worker/.venv/Scripts/python.exe scripts/prepare_retail_datasets.py validate --output .local/datasets/uci/prepared-v3",
+        "status": "PASS",
+        "sales_files": 133,
+        "observations": 531048
+      },
+      {
+        "command": "Official-list SHA-256/count/size reconciliation and empty Kaggle raw-directory checks",
+        "status": "PASS"
+      },
+      {
+        "command": "git diff --check",
+        "status": "PASS"
+      },
+      {
+        "command": "git check-ignore .local/datasets/access-status.json .local/datasets/kaggle-access-20261024T205608Z/access-check.json .local/uv-cache",
+        "status": "PASS"
+      }
+    ]
+  },
+  "kaggle_followup_retry": {
+    "checked_at_utc": "2026-10-24T21:01:21.515427+00:00",
+    "free_disk_bytes": 59824259072,
+    "sources": {
+      "m5": {
+        "exit_code": 1,
+        "http_status": 403,
+        "archive_names": [],
+        "error_summary": "Authenticated download forbidden; Kaggle directs account to competition rules"
+      },
+      "favorita": {
+        "exit_code": 1,
+        "http_status": 403,
+        "archive_names": [],
+        "error_summary": "Authenticated download forbidden; Kaggle directs account to competition rules"
+      }
+    },
+    "evidence_path": ".local/datasets/kaggle-retry-20261024T210124Z.json",
+    "browser_control": "Unavailable: no CUA browsers; supported Chrome CDP attachment failed (DevToolsActivePort missing); extension attachment failed (Playwright extension absent). No browser security changes or extension installation.",
+    "default_browser_handoff": "Both official competition rules URLs sent to default browser via Start-Process; page load and acceptance unverified",
+    "rules_accepted_by_agent": false,
+    "data_transformed_this_retry": false
+  }
 }

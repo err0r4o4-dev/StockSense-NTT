@@ -158,7 +158,7 @@ for (const def of definitions) {
     denied = false; fireEvent.click(await retryRead(def));
     expect(await screen.findByLabelText(def.label)).toHaveValue(def.kind === "barcode" ? "000456" : " crate ");
     fireEvent.click(await screen.findByRole("button", { name: def.retry }));
-    await screen.findByText("Saved. The server returned the persisted metadata.");
+    await screen.findAllByText("Saved. The server returned the persisted metadata.");
     const writes = fetcher.mock.calls.filter(([, init]) => init?.method === "POST");
     expect(writes).toHaveLength(2);
     expect(writes[1][1]?.body).toBe(writes[0][1]?.body);

@@ -45,9 +45,11 @@ async function choose(index = 0) {
   fireEvent.change(view().getByLabelText("Catalog supplier"), { target: { value: suppliers[index].id } });
   await view().findByText("No saved terms for this supplier");
 }
-function fillTerms() {
-  fireEvent.change(view().getByLabelText("Catalog product"), { target: { value: product } });
-  for (const [label, value] of [["Unit cost (minor units)", "000175"], ["Minimum order (thousandths)", "2000"], ["Pack multiple (thousandths)", "1000"]]) fireEvent.change(view().getByLabelText(label), { target: { value } });
+async function fillTerms() {
+  if (!screen.queryByRole("dialog", { name: "Save product terms" })?.hasAttribute("open")) fireEvent.click(view().getByRole("button", { name: "Add supplier terms" }));
+  await screen.findByRole("option", { name: "Apple (APPLE)" });
+  fireEvent.change(screen.getByLabelText("Catalog product"), { target: { value: product } });
+  for (const [label, value] of [["Unit cost (minor units)", "000175"], ["Minimum order (thousandths)", "2000"], ["Pack multiple (thousandths)", "1000"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); localStorage.clear(); });
 
@@ -61,10 +63,9 @@ it("submits literal server search, starts its pages at zero and preserves select
   await view().findByRole("option", { name: "Farm 1" });
   fireEvent.click(await view().findByRole("button", { name: "Load more suppliers" }));
   await choose(24);
-  fireEvent.click(view().getByRole("button", { name: "Edit supplier details" }));
-  fireEvent.change(view().getByLabelText("Supplier display name"), { target: { value: "Unsaved name" } });
-  await view().findByRole("option", { name: "Apple (APPLE)" });
-  fillTerms();
+  await fillTerms();
+  fireEvent.click(screen.getByText("Edit supplier details"));
+  fireEvent.change(await screen.findByLabelText("Supplier display name"), { target: { value: "Unsaved name" } });
   const term = "ฟาร์ม %_\\&+";
   fireEvent.change(screen.getByLabelText("Find a catalog supplier"), { target: { value: `  ${term}  ` } });
   expect(requests).toHaveLength(2);
@@ -158,8 +159,7 @@ it("search and clear preserve an uncertain replacement and its original body/key
   let saves = 0;
   const { fetcher } = mount(async (url) => json({ items: url.searchParams.has("search") ? [] : suppliers.slice(0, 1) }), async (init) => ++saves === 1 ? json({}, 503) : json({ ...JSON.parse(String(init.body)), id: product, organization_id: org }));
   await choose();
-  await view().findByRole("option", { name: "Apple (APPLE)" });
-  fillTerms();
+  await fillTerms();
   await waitFor(() => expect(view().getByRole("button", { name: "Save supplier terms" })).toBeEnabled());
   fireEvent.click(view().getByRole("button", { name: "Save supplier terms" }));
   await view().findByRole("button", { name: "Retry same supplier terms" });

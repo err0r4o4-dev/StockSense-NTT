@@ -178,6 +178,7 @@ it("retains late rename confirmation while the category read is unavailable", as
 it("conceals category assignment during read failure without replacing its draft", async () => {
   const { client, fetcher } = await mount(undefined, undefined, true);
   fireEvent.change(await screen.findByLabelText("Product"), { target: { value: product.id } });
+  fireEvent.click(await screen.findByRole("button", { name: "Assign category" }));
   fireEvent.change(await screen.findByLabelText("Category"), { target: { value: category } });
   const form = screen.getByRole("form", { name: "Category assignment" });
   act(() => {

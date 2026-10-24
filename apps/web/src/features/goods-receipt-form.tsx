@@ -134,9 +134,8 @@ function ReceiptForm({ organizationId, noun, selectDocument, canSubmit, onDenied
   const working = mutation.isPending || pendingWrites > 0;
   const uncertain = Boolean(attempt) && !working;
   const dialog = useActionDialog();
-  useDialogForm({ dirty: form.formState.isDirty, busy: working, uncertain, onDiscard: () => form.reset(defaults()), success: mutation.isSuccess, successMessage: "Receipt accepted by the server. Saved document, receipt history and inventory are refreshing." });
+  useDialogForm({ dirty: form.formState.isDirty, busy: working || form.formState.isSubmitting, uncertain, onDiscard: () => form.reset(defaults()), success: mutation.isSuccess, successMessage: "Receipt accepted by the server. Saved document, receipt history and inventory are refreshing." });
   return <form id={dialog.formId} data-navigation-dirty={form.formState.isDirty} className="panel form-panel" noValidate onSubmit={form.handleSubmit((input) => { if (!attempt && selectionCurrent(input)) send({ input, key: crypto.randomUUID() }); })}>
-    <h2>{noun === "transfers" ? tr("Receive transfer") : tr("Receive order")}</h2>
     <p className="field-help"><Text value="Record accepted or rejected quantities for a saved document." /></p>
     <InfoDetails summary="About receipt quantities"><ul><li><Text value="Receipt quantities are records, not current stock." /></li><li><Text value="Remaining quantities, including rejected goods, are checked when saving." /></li></ul></InfoDetails>
     <fieldset className="receipt-inputs" aria-label={tr("Receipt inputs")} disabled={Boolean(attempt) || working}>

@@ -31,7 +31,7 @@ function mount({ write = async () => failure(503), role = "purchasing_manager" }
 const posts = (fetcher: ReturnType<typeof vi.fn<typeof fetch>>) => fetcher.mock.calls.filter(([, options]) => options?.method === "POST");
 async function release() {
   await screen.findByRole("button", { name: "Release order" });
-  const dialog = Array.from(document.querySelectorAll("dialog[open]")).find((element) => element.querySelector("h2")?.textContent === "Release order")!;
+  const dialog = Array.from(document.querySelectorAll<HTMLDialogElement>("dialog[open]")).find((element) => element.querySelector("h2")?.textContent === "Release order")!;
   const form = dialog.querySelector("form") as HTMLFormElement;
   await userEvent.type(within(form).getByLabelText("Purchase order ID"), orderId);
   await userEvent.click(within(dialog).getByRole("button", { name: "Release order" }));

@@ -46,6 +46,7 @@ async function openTerms() {
   await screen.findByRole("option", { name: "Farm" });
   fireEvent.change(screen.getByLabelText("Catalog supplier"), { target: { value: supplier } });
   await screen.findByText("No saved terms for this supplier");
+  if (!screen.queryByRole("dialog", { name: "Save product terms" })?.hasAttribute("open")) fireEvent.click(screen.getByRole("button", { name: "Add supplier terms" }));
 }
 
 it.each([{ items: null }, { items: [{ ...productRow, organization_id: "00000000-0000-4000-8000-000000000002" }] }, { items: [{ ...productRow, id: "not-a-uuid" }] }, { items: [productRow, productRow] }])("rejects unsafe product choices in supplier terms before exposing labels %j", async (invalid) => {

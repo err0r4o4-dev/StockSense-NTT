@@ -30,7 +30,7 @@ function DraftEditor({ order, onSaved }: { order: PurchaseOrder; onSaved: () => 
   const { t: tr } = useI18n();
   const { organizationId } = useOrganization();
   const refresh = useRefreshApprovals();
-  const retained = useRetainedRequest([organizationId, "purchase-revision", order.id, order.version]);
+  const retained = useRetainedRequest([organizationId, "purchase-revision", order.id]);
   const form = useForm<z.input<typeof draftSchema>, unknown, z.output<typeof draftSchema>>({ resolver: zodResolver(draftSchema), defaultValues: {
     supplier_id: order.supplier_id, location_id: order.location_id, expected_date: order.expected_date.slice(0, 10),
     items: order.items.map((item) => ({ product_id: item.product_id, quantity_milli: String(item.quantity_milli) })),
@@ -40,7 +40,7 @@ function DraftEditor({ order, onSaved }: { order: PurchaseOrder; onSaved: () => 
     mutationFn: (values: z.infer<typeof draftSchema>) => retained.request(`/purchase-orders/${order.id}`, { method: "PATCH", organizationId, body: { ...values, version: order.version } }),
     onSuccess: async () => { onSaved(); await refresh(); },
   });
-  return <ActionDialog title={"Edit draft"} triggerLabel={"Edit draft"} initialOpen size="large"><DialogForm state={{ dirty: form.formState.isDirty, busy: mutation.isPending || retained.pending, uncertain: retained.uncertain, onDiscard: () => form.reset() }} data-navigation-dirty={form.formState.isDirty} className="form-panel" noValidate onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
+  return <ActionDialog title={"Edit draft"} triggerLabel={"Edit draft"} triggerIcon={false} initialOpen size="large"><DialogForm state={{ dirty: form.formState.isDirty, busy: mutation.isPending || retained.pending || form.formState.isSubmitting, uncertain: retained.uncertain, onDiscard: () => form.reset() }} data-navigation-dirty={form.formState.isDirty} className="form-panel" noValidate onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
     <fieldset disabled={mutation.isPending || retained.locked}><h3><Text value="Edit draft · Version" />{" "}{order.version}</h3>
     <p><Text value="Every save reprices against current supplier terms on the server. Previous approvals never authorize the changed draft." /></p>
     <ReferenceSelect resource="suppliers" label={tr("Revision supplier")} name="supplier_id" register={form.register} error={form.formState.errors.supplier_id?.message} current={{ id: order.supplier_id, name: order.supplier_name }} />
@@ -61,13 +61,13 @@ function RecallForm({ order, onSaved }: { order: PurchaseOrder; onSaved: () => v
   const { t: tr } = useI18n();
   const { organizationId } = useOrganization();
   const refresh = useRefreshApprovals();
-  const retained = useRetainedRequest([organizationId, "purchase-recall", order.id, order.version]);
+  const retained = useRetainedRequest([organizationId, "purchase-recall", order.id]);
   const form = useForm<{ reason: string }>({ resolver: zodResolver(z.object({ reason: z.string().trim().min(1, "Explain why this order needs revision.").max(2000) })), defaultValues: { reason: "" } });
   const mutation = useMutation({
     mutationFn: (values: { reason: string }) => retained.request(`/purchase-orders/${order.id}/recall`, { method: "POST", organizationId, body: { ...values, version: order.version } }),
     onSuccess: async () => { onSaved(); await refresh(); },
   });
-  return <ActionDialog title="Recall to draft" triggerLabel="Recall to draft" initialOpen size="small"><DialogForm state={{ dirty: form.formState.isDirty, busy: mutation.isPending || retained.pending, uncertain: retained.uncertain, onDiscard: () => form.reset() }} data-navigation-dirty={form.formState.isDirty} className="form-panel" onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
+  return <ActionDialog title="Recall to draft" triggerLabel="Recall to draft" triggerIcon={false} initialOpen size="small"><DialogForm state={{ dirty: form.formState.isDirty, busy: mutation.isPending || retained.pending || form.formState.isSubmitting, uncertain: retained.uncertain, onDiscard: () => form.reset() }} data-navigation-dirty={form.formState.isDirty} className="form-panel" onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
     <fieldset disabled={mutation.isPending || retained.locked}><h3><Text value="Recall to draft" /></h3><p><Text value="Recall invalidates the current approvals and increments the document version. Released orders cannot be recalled." /></p>
     <Field label={tr("Recall reason")} error={form.formState.errors.reason?.message}><textarea className={fieldClass} rows={3} maxLength={2000} {...form.register("reason")} /></Field>
     </fieldset><MutationError error={mutation.error} />

@@ -31,44 +31,48 @@
 
 **Interfaces:** `ActionDialog({title, triggerLabel?, children, size?: 'small'|'large', open?, onOpenChange?, initialOpen?, onDiscard?})`; `useActionDialog()` exposes `formId`, `complete(message?)`, `close()`; `useDialogForm({dirty, busy?, uncertain?, onDiscard?, success?, successMessage?})` registers lifecycle locally; `DialogSubmit` portals a native button to the dialog footer with the owning form ID (inline outside dialogs). Use unique form IDs, retained children and an explicit discard callback for forms whose hook lives above the wrapper.
 
-- [ ] Write and run failing tests for role/name, focus, dirty/discard, pending/uncertain state, success and Select integration.
-- [ ] Implement local native-dialog lifecycle, sticky action footer, safe retained drafts and translations; update all four TaskCreationPage launchers plus organization creation.
-- [ ] Run focused tests/typecheck, review core diff and establish the interface for remaining tasks.
+- [x] Write and run failing tests for role/name, focus, dirty/discard, pending/uncertain state, success and Select integration.
+- [x] Implement local native-dialog lifecycle, sticky action footer, safe retained drafts and translations; update all four TaskCreationPage launchers plus organization creation.
+- [x] Run focused tests/typecheck, review core diff and establish the interface for remaining tasks.
 
 ### Task 2: Catalog forms
 
 **Ownership:** `apps/web/src/features/products/**` and their tests only. Consume the shared interface from Task 1. No shared/core edits.
 
-- [ ] Add failing integration tests for metadata add and detail edit dialogs; run RED.
-- [ ] Migrate category creation/rename/assignment, barcode/unit creation, product/supplier detail editors, supplier terms creation/editing and catalog archive/restore confirmation surfaces. Keep reads/filtering on the page and all existing recovery checks.
-- [ ] Report lifecycle from RHF/recovery; close only on confirmed callbacks; preserve tests' domain assertions and run the focused cluster.
+- [x] Add failing integration tests for metadata add and detail edit dialogs; run RED.
+- [x] Migrate category creation/rename/assignment, barcode/unit creation, product/supplier detail editors, supplier terms creation/editing and catalog archive/restore confirmation surfaces. Keep reads/filtering on the page and all existing recovery checks.
+- [x] Report lifecycle from RHF/recovery; close only on confirmed callbacks; preserve tests' domain assertions and run the focused cluster.
 
 ### Task 3: Workflows and inventory operations
 
 **Ownership:** `features/workflows.tsx`, `goods-receipt-form.tsx`, `transfer-dispatch.tsx`, `purchase-release.tsx`, `workflow-submit.tsx`, `workflow-cancel.tsx`, `inventory-counts.tsx`, `inventory-adjustment.tsx`, and their tests. Consume Task 1 interface.
 
-- [ ] Add failing direct-action URL/list-backdrop and action recovery regressions; run RED.
-- [ ] Migrate creation, adjustment/count, submission/release/cancel, dispatch/receipt forms. Direct `/new` URLs open over their list and close to it. Preserve current document/version/quantity/authority behavior.
-- [ ] Keep immutable retry attempts; report lifecycle and confirmed success; run focused workflow/inventory tests.
+- [x] Add failing direct-action URL/list-backdrop and action recovery regressions; run RED.
+- [x] Migrate creation, adjustment/count, submission/release/cancel, dispatch/receipt forms. Direct `/new` URLs open over their list and close to it. Preserve current document/version/quantity/authority behavior.
+- [x] Keep immutable retry attempts; report lifecycle and confirmed success; run focused workflow/inventory tests.
 
 ### Task 4: Approvals and policies
 
 **Ownership:** `features/approvals/**` and tests only.
 
-- [ ] Add and run RED for decision/policy/revision dialogs.
-- [ ] Migrate order revision/recall, decision/reason, policy create/edit and policy state confirmation forms. Add/remove rows stays within the active form. Preserve version and approval snapshot guards.
-- [ ] Run focused approval tests; review semantic actions and lifecycle.
+- [x] Add and run RED for decision/policy/revision dialogs.
+- [x] Migrate order revision/recall, decision/reason, policy create/edit and policy state confirmation forms. Add/remove rows stays within the active form. Preserve version and approval snapshot guards.
+- [x] Run focused approval tests; review semantic actions and lifecycle.
 
 ### Task 5: Imports and intelligence
 
 **Ownership:** parent: `features/imports/sales-import.tsx`, `features/operations.tsx`, page wiring, integration/E2E tests and translations.
 
-- [ ] Add and run RED for direct import URL and forecast-request modal.
-- [ ] Keep history/results/risk filters visible; wrap import workspace in a large modal and forecast request in a normal modal. Preserve file-review state and original import recovery; no upload before confirmation.
-- [ ] Run focused import/intelligence checks; verify all non-safe forms are accounted for in a source inventory.
+- [x] Add and run RED for direct import URL and forecast-request modal.
+- [x] Keep history/results/risk filters visible; wrap import workspace in a large modal and forecast request in a normal modal. Preserve file-review state and original import recovery; no upload before confirmation.
+- [x] Run focused import/intelligence checks; verify all non-safe forms are accounted for in a source inventory.
 
 ### Task 6: Whole-system verification
 
-- [ ] Run full web tests, lint, typecheck, build, bundle and contract-drift checks; fix affected regressions without weakening safeguards.
-- [ ] Run batched EN/TH Chromium desktop/mobile coverage for launchers, direct URLs, dirty/cancel, pending/recovery, dropdown and focus. Inspect both device classes together; one fix pass and one confirmation pass.
-- [ ] Obtain independent source review; resolve findings; review final diff, update this plan and TODO with exact commands/results/limits. Record browser fixture and signed-session/PostgreSQL limits; retain existing bundle/design advisories honestly.
+- [x] Run full web tests, lint, typecheck, build, bundle and contract-drift checks; fix affected regressions without weakening safeguards.
+- [x] Run batched EN/TH Chromium desktop/mobile coverage for launchers, direct URLs, dirty/cancel, pending/recovery, dropdown and focus. Inspect both device classes together; one fix pass and one confirmation pass.
+- [x] Obtain independent source review; resolve findings; review final diff, update this plan and TODO with exact commands/results/limits. Record browser fixture and signed-session/PostgreSQL limits; retain existing bundle/design advisories honestly.
+
+## Verification outcome
+
+Full web: 84 files / 1,364 tests; lint, typecheck and build passed. Bundle 3/3, contract drift and final diff checks passed. Chromium EN/TH desktop/mobile: 80/80 with intercepted APIs. Independent source review findings were resolved and scoped retained-request re-review found no bypass. See `docs/ux/action-dialogs.md` for coverage, command evidence, existing warnings and signed-session/PostgreSQL limits. No deployment or database changes.

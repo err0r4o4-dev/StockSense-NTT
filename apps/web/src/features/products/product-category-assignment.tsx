@@ -37,7 +37,7 @@ export function ProductCategoryAssignment({ organizationId, product, categories,
   const form = useForm<Input>({ resolver: zodResolver(inputSchema), defaultValues: save.attempt?.input ?? { category: reviewedCategory } });
   const locked = save.locked || busy || !access.allowed || !startReady();
   const selectedCategory = save.attempt?.input.category ?? product.category_id;
-  const assignmentForm = <DialogForm state={{ dirty: form.formState.isDirty, busy: save.working, uncertain: save.uncertain, onDiscard: () => form.reset(), success: confirmed, successMessage: "" }} className="metadata-inline-form" aria-label={tr("Category assignment")} noValidate onSubmit={(event) => {
+  const assignmentForm = <DialogForm state={{ dirty: form.formState.isDirty, busy: save.working || form.formState.isSubmitting, uncertain: save.uncertain, onDiscard: () => form.reset(), success: confirmed, successMessage: "" }} className="metadata-inline-form" aria-label={tr("Category assignment")} noValidate onSubmit={(event) => {
       if (!canStart()) { event.preventDefault(); return; }
       void form.handleSubmit((values) => { if (!categoryChanged) { setConfirmed(false); save.submit(values); } })(event);
     }}>
@@ -61,7 +61,7 @@ export function ProductCategoryAssignment({ organizationId, product, categories,
         form.reset({ category: product.category_id ?? "" }); setReviewedCategory(product.category_id ?? ""); setConfirmed(false); save.resetError();
       }}><Text value="Discard draft and reload category" /></button>
     </div>}
-    <ActionDialog title="Category assignment" triggerLabel="Assign category" initialOpen={Boolean(save.attempt)}>{assignmentForm}    {save.working && <p role="status"><Text value="Saving category assignment…" /></p>}
+    <ActionDialog title="Category assignment" triggerLabel="Assign category" triggerIcon={false} initialOpen={Boolean(save.attempt)}>{assignmentForm}    {save.working && <p role="status"><Text value="Saving category assignment…" /></p>}
     {save.uncertain && <div><p role="alert"><Text value="The category assignment is unconfirmed. Retry the same assignment before changing or discarding. Recovery remains in this session only; after a reload, inspect saved metadata before saving again." /></p><DialogSubmit type="button" className="button" disabled={!access.allowed || busy || save.working} onClick={save.retry}><Text value="Retry same category assignment" /></DialogSubmit></div>}
     {!access.allowed && <div><p><Text value="Current catalog permission is required to assign a category." /></p><button type="button" disabled={access.checking} onClick={() => void access.refresh()}><Text value="Refresh category assignment access" /></button></div>}
     {save.error && <p className="form-error" role="alert"><ErrorText error={save.error} /></p>}</ActionDialog>

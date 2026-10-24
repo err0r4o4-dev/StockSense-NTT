@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { OrganizationContext } from "../../app";
 import { ProductMetadata } from "./product-metadata";
@@ -60,6 +60,7 @@ function fill(def: Definition) {
   fireEvent.change(screen.getByLabelText(def.label), { target: { value: def.input } });
   if (def.kind === "unit") fireEvent.change(screen.getByLabelText("Conversion (thousandths)"), { target: { value: "00012000" } });
 }
+function dialogFor(def: Definition) { return within(screen.getByRole("dialog", { name: def.kind === "category" ? "Category assignment" : def.button })); }
 
 for (const def of definitions) {
   it(`does not defer an ineligible ${def.kind} submit into a new command after archive/restore in the same event batch`, async () => {
@@ -79,11 +80,11 @@ for (const def of definitions) {
     fill(def);
     await act(async () => { fixture.archive(); });
     await screen.findByText("This catalog record is archived. Restore it before editing.");
-    expect(screen.getByRole("button", { name: def.button })).toBeDisabled();
+    expect(dialogFor(def).getByRole("button", { name: def.button })).toBeDisabled();
     expect(screen.getByLabelText(def.label)).toBeDisabled();
     expect(fixture.writes()).toHaveLength(0);
     await act(async () => { fixture.restore(); });
-    await waitFor(() => expect(screen.getByRole("button", { name: def.button })).toBeEnabled());
+    await waitFor(() => expect(dialogFor(def).getByRole("button", { name: def.button })).toBeEnabled());
     expect(screen.getByLabelText(def.label)).toHaveValue(def.input);
   });
 
@@ -127,6 +128,11 @@ for (const def of definitions) {
     expect(requests[1][1]?.body).toBe(requests[0][1]?.body);
     expect(new Headers(requests[1][1]?.headers).get("Idempotency-Key")).toBe(new Headers(requests[0][1]?.headers).get("Idempotency-Key"));
     expect(fixture.client.getQueryData(["product", org, id])).toMatchObject({ archived_at: "2026-10-22T09:00:00Z", lifecycle_version: 2 });
-    expect(screen.getByRole("button", { name: def.button })).toBeDisabled();
+    if (def.kind === "category") {
+      fireEvent.click(screen.getByRole("button", { name: "Assign category" }));
+      expect(dialogFor(def).getByRole("button", { name: def.button })).toBeDisabled();
+    } else {
+      expect(screen.getByRole("button", { name: def.button })).toBeDisabled();
+    }
   });
 }

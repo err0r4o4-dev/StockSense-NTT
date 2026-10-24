@@ -54,7 +54,7 @@ function PolicyForm({ policy, onSaved, onBusy }: {
     expires_after_hours: String(policy.expires_after_hours), require_distinct_approvers: policy.require_distinct_approvers,
     steps: policy.steps?.length ? policy.steps : [{ approver_role: policy.approver_role, allow_self_approval: policy.allow_self_approval }],
   } : { name: "", min_amount_minor: "0", branch_id: "", category_id: "", risk_level: "", expires_after_hours: "24", require_distinct_approvers: true, steps: [{ ...defaultStep }] } });
-  const retained = useRetainedRequest([organizationId, "policy", policy?.id ?? "create", policy?.version ?? 0]);
+  const retained = useRetainedRequest([organizationId, "policy", policy?.id ?? "create"]);
   const steps = useFieldArray({ control: form.control, name: "steps" });
   const mutation = useMutation({
     mutationFn: (values: PolicyValues) => retained.request(policy ? `/approval-policies/${policy.id}` : "/approval-policies", {
@@ -71,8 +71,8 @@ function PolicyForm({ policy, onSaved, onBusy }: {
     onSettled: () => onBusy(false),
   });
   const errors = form.formState.errors;
-  return <DialogForm state={{ dirty: form.formState.isDirty, busy: mutation.isPending || retained.pending, uncertain: retained.uncertain, onDiscard: () => form.reset(), success: mutation.isSuccess }} data-navigation-dirty={form.formState.isDirty} className="form-panel approval-policy-form" noValidate onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
-    <h2>{policy ? tr("Edit {p0}", { p0: policy.name }) : tr("Create approval policy")}</h2>
+  return <DialogForm state={{ dirty: form.formState.isDirty, busy: mutation.isPending || retained.pending || form.formState.isSubmitting, uncertain: retained.uncertain, onDiscard: () => form.reset(), success: mutation.isSuccess }} data-navigation-dirty={form.formState.isDirty} className="form-panel approval-policy-form" noValidate onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
+    {policy && <h3>{tr("Edit {p0}", { p0: policy.name })}</h3>}
     {policy && <p><Text value="Reviewed policy version" />{" "}{policy.version}<Text value=". Changes apply only to future submissions. Editing does not change whether the policy is active." /></p>}
     <p><Text value="Policies are evaluated on submission. The highest matching amount threshold wins; branch-specific rules win equal-threshold ties. Existing requests keep their policy snapshot." /></p>
     <fieldset className="approval-policy-fields" disabled={mutation.isPending || retained.locked}>
@@ -121,7 +121,7 @@ function PolicyStateForm({ selection, onSaved, onBusy }: {
   const refresh = useRefreshApprovals();
   const { policy, action } = selection;
   const deactivate = action === "deactivate";
-  const retained = useRetainedRequest([organizationId, "policy-state", policy.id, policy.version, action]);
+  const retained = useRetainedRequest([organizationId, "policy-state", policy.id, action]);
   const mutation = useMutation({
     mutationFn: () => retained.request(`/approval-policies/${policy.id}/${action}`, { method: "POST", organizationId, body: { version: policy.version } }),
     retry: false,
@@ -132,12 +132,12 @@ function PolicyStateForm({ selection, onSaved, onBusy }: {
     },
     onSettled: () => onBusy(false),
   });
-  return <section className="panel" aria-label={tr("Policy status confirmation")}><DialogLifecycle dirty={false} busy={mutation.isPending} uncertain={retained.uncertain} />
+  return <section className="panel" aria-label={tr("Policy status confirmation")}><DialogLifecycle dirty={false} busy={mutation.isPending || retained.pending} uncertain={retained.uncertain} />
     <h2>{deactivate ? tr("Deactivate") : tr("Reactivate")} {policy.name}?</h2>
     <p><Text value="Reviewed policy version" />{" "}{policy.version}. {deactivate ? tr("Future submissions require another matching active policy; otherwise submission is blocked.") : tr("Future submissions can match this policy again.")} {" "}<Text value="Already-submitted requests keep their approval snapshot and decision history." /></p>
     <MutationError error={mutation.error} />
     <div className="approval-sections">
-      <DialogSubmit type="button" className="button" disabled={mutation.isPending || retained.pending} onClick={() => mutation.mutate()}>{mutation.isPending ? tr("Saving…") : retained.locked ? tr("Retry original request") : deactivate ? tr("Confirm deactivation") : tr("Confirm reactivation")}</DialogSubmit>
+      <DialogSubmit type="button" className={deactivate ? "button button-danger" : "button"} disabled={mutation.isPending || retained.pending} onClick={() => mutation.mutate()}>{mutation.isPending ? tr("Saving…") : retained.locked ? tr("Retry original request") : deactivate ? tr("Confirm deactivation") : tr("Confirm reactivation")}</DialogSubmit>
     </div>
   </section>;
 }

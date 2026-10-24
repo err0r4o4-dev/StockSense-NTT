@@ -28,13 +28,13 @@ function DecisionForm({ order, onSuccess }: { order: PurchaseOrder; onSuccess: (
   const { t: tr } = useI18n();
   const { organizationId } = useOrganization();
   const refresh = useRefreshApprovals();
-  const retained = useRetainedRequest([organizationId, "purchase-decision", order.id, order.version, order.approval_step_index]);
+  const retained = useRetainedRequest([organizationId, "purchase-decision", order.id]);
   const form = useForm<z.infer<typeof decisionSchema>>({ resolver: zodResolver(decisionSchema), defaultValues: { action: "approve", reason: "" } });
   const mutation = useMutation({
     mutationFn: (values: z.infer<typeof decisionSchema>) => retained.request(`/purchase-orders/${order.id}/${values.action}`, { method: "POST", organizationId, body: { reason: values.reason, version: order.version, step_index: order.approval_step_index } }),
     onSuccess: async () => { onSuccess(); await refresh(); },
   });
-  return <DialogForm state={{ dirty: form.formState.isDirty, busy: mutation.isPending || retained.pending, uncertain: retained.uncertain, onDiscard: () => form.reset() }} className="form-panel" data-navigation-dirty={form.formState.isDirty} onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
+  return <DialogForm state={{ dirty: form.formState.isDirty, busy: mutation.isPending || retained.pending || form.formState.isSubmitting, uncertain: retained.uncertain, onDiscard: () => form.reset() }} className="form-panel" data-navigation-dirty={form.formState.isDirty} onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
     <fieldset disabled={mutation.isPending || retained.locked}><Field label={tr("Decision")}><Select className={fieldClass} {...form.register("action")}><option value="approve"><Text value="Approve current step" /></option><option value="reject"><Text value="Reject order" /></option><option value="request-changes"><Text value="Request changes" /></option></Select></Field>
     <Field label={tr("Decision reason")} error={form.formState.errors.reason?.message}><textarea className={fieldClass} rows={3} maxLength={2000} {...form.register("reason")} /></Field>
     <p className="field-help"><Text value="Add a reason when requesting changes." /></p>
@@ -77,13 +77,13 @@ function TransferDecisionForm({ transfer, onSuccess }: { transfer: TransferOrder
   const { t: tr } = useI18n();
   const { organizationId } = useOrganization();
   const refresh = useRefreshApprovals();
-  const retained = useRetainedRequest([organizationId, "transfer-decision", transfer.id, transfer.version, transfer.approval_step_index]);
+  const retained = useRetainedRequest([organizationId, "transfer-decision", transfer.id]);
   const form = useForm<z.infer<typeof decisionSchema>>({ resolver: zodResolver(decisionSchema), defaultValues: { action: "approve", reason: "" } });
   const mutation = useMutation({
     mutationFn: (values: z.infer<typeof decisionSchema>) => retained.request(`/transfers/${transfer.id}/${values.action}`, { method: "POST", organizationId, body: { reason: values.reason, version: transfer.version, step_index: transfer.approval_step_index } }),
     onSuccess: async () => { onSuccess(); await refresh(); },
   });
-  return <DialogForm state={{ dirty: form.formState.isDirty, busy: mutation.isPending || retained.pending, uncertain: retained.uncertain, onDiscard: () => form.reset() }} className="form-panel" data-navigation-dirty={form.formState.isDirty} onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
+  return <DialogForm state={{ dirty: form.formState.isDirty, busy: mutation.isPending || retained.pending || form.formState.isSubmitting, uncertain: retained.uncertain, onDiscard: () => form.reset() }} className="form-panel" data-navigation-dirty={form.formState.isDirty} onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
     <fieldset disabled={mutation.isPending || retained.locked}><Field label={tr("Decision")}><Select className={fieldClass} {...form.register("action")}><option value="approve"><Text value="Approve current step" /></option><option value="reject"><Text value="Reject transfer" /></option></Select></Field>
     <Field label={tr("Decision reason")} error={form.formState.errors.reason?.message}><textarea className={fieldClass} rows={3} maxLength={2000} {...form.register("reason")} /></Field>
     <p className="field-help"><Text value="Record the decision for the current approval step." /></p>

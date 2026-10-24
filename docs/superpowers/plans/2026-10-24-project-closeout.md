@@ -71,11 +71,11 @@
 
 **Files:** Existing Go tests under `services/api/internal/application`, `services/api/internal/platform`, `services/api/tests/e2e`; no source changes unless a failing regression identifies a defect.
 
-- [ ] Run migrations and restricted-role startup checks on the disposable database.
-- [ ] Run Go build, vet, focused tests, full tests, and race tests in the approved environment.
-- [ ] Run PostgreSQL/RLS/RBAC tests for tenant and branch isolation, idempotency, concurrency, ledger, audit, outbox, receiving, rollback, archive lifecycle, and exact integer inputs.
-- [ ] Run backend CSV import reconciliation and persisted-history checks against the real API/database.
-- [ ] Record exact passes, skips, and failures; do not mark TODO items complete from source review alone.
+- [x] Run migrations and restricted-role startup checks on the disposable database; native owner/restricted runs passed with graceful cleanup.
+- [?] Finish final full Go/race acceptance: earlier focused/full non-race runs passed, but the final refresh after sqlc model reconciliation received new Application Control denials on application/server/E2E test executables. Vet/build and database tests passed; resume executable checks only after administrator review. Race also requires an approved C toolchain.
+- [x] Run existing PostgreSQL/RLS/RBAC suites for tenant/branch isolation, idempotency, concurrency, ledger, audit, outbox, receiving, rollback, archive lifecycle and exact integer inputs; earlier full native non-race run passed. This does not close race or real Cognito browser gates.
+- [x] Run backend CSV import reconciliation and persisted-history checks through real Go handlers/disposable PostgreSQL, including lifecycle counts, duplicate-only/mixed batches, rollback and unchanged stock. Tests supply fixture identities; real Cognito remains Task 5.
+- [x] Record exact passes, skips and failures in `docs/deployment/server-import-job-lifecycle-2026-10-24.md`; no source-only completion claim.
 
 ### Task 5: Run signed-session browser acceptance
 
@@ -101,5 +101,5 @@
 
 - [ ] Reconcile screen, contract, and phase statuses against dated evidence.
 - [ ] Run final web, worker, Go, PostgreSQL, browser, CDK, contract-drift, and security checks in the approved environment.
-- [ ] Prioritize remaining implementation after acceptance: server import lifecycle, purchasing/supplier confirmation, settings, simulations, risk alerts, reporting, and signed POS/outbox consumers. Native Excel parsing is now completed locally in `apps/web/src/features/imports/excel.ts`; backend lifecycle and external acceptance remain open.
+- [ ] Prioritize remaining implementation after acceptance: purchasing/supplier confirmation, settings, simulations, risk alerts, reporting and signed POS/outbox consumers. Native Excel parsing and synchronous import lifecycle/history are implemented with bounded local evidence; final full Go/race, real Cognito and broader background import scope remain open.
 - [ ] Perform recovery/load/release review only after all external gates pass; preserve every unresolved limitation in the roadmap.

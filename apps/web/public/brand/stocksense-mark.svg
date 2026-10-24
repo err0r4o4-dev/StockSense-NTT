@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="144" viewBox="0 0 128 144" fill="none" role="img" aria-labelledby="title description">
+  <title id="title">StockSense</title>
+  <desc id="description">An emerald ribbon forms the letter S around three rising inventory intelligence bars.</desc>
+  <defs>
+    <linearGradient id="top" x1="28" y1="53" x2="91" y2="7" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#08775B"/>
+      <stop offset="1" stop-color="#5BCC91"/>
+    </linearGradient>
+    <linearGradient id="front" x1="16" y1="49" x2="102" y2="111" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7BDDAB"/>
+      <stop offset=".38" stop-color="#25AA7A"/>
+      <stop offset="1" stop-color="#005540"/>
+    </linearGradient>
+    <linearGradient id="return" x1="62" y1="134" x2="109" y2="104" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#00644D"/>
+      <stop offset="1" stop-color="#39BF87"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="17" y1="94" x2="61" y2="135" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#59CC97"/>
+      <stop offset="1" stop-color="#008363"/>
+    </linearGradient>
+    <linearGradient id="bars" x1="111" y1="33" x2="78" y2="79" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4AC58F"/>
+      <stop offset="1" stop-color="#00775B"/>
+    </linearGradient>
+  </defs>
+  <path d="M63 54 69 50C71 49 73 50 73 53V63C73 66 71 67 69 66L63 62C61 61 61 60 61 58S61 55 63 54ZM81 44 87 40C90 38 92 40 92 43V74C92 77 90 78 87 76L81 73C79 72 79 70 79 68V50C79 47 79 45 81 44ZM101 34 107 30C111 28 114 30 114 34V80C114 84 111 86 107 84L101 80C99 79 98 77 98 74V40C98 37 99 35 101 34Z" fill="url(#bars)"/>
+  <path d="M68 7C72 5 77 5 81 7L107 22C110 24 110 26 107 28L47 63 23 49C11 42 11 32 23 26L68 7Z" fill="url(#top)"/>
+  <path d="M16 36C16 41 19 45 26 49L102 92C109 96 113 103 113 111V112L81 130V114L25 82C19 78 16 73 16 66V36Z" fill="url(#front)"/>
+  <path d="M102 92C117 101 117 117 103 125L80 138C74 142 68 142 62 138L44 128V108L65 120C69 122 73 122 77 120L100 107C108 102 108 97 102 92Z" fill="url(#return)"/>
+  <path d="M29 91 55 106C59 108 61 112 61 117V137L24 116C19 113 16 109 16 103V99C16 91 22 87 29 91Z" fill="url(#fold)"/>
+  <path d="M16 36C16 41 19 45 26 49L102 92M61 117V137" stroke="#B5F1D1" stroke-opacity=".3" stroke-linecap="round"/>
+</svg>

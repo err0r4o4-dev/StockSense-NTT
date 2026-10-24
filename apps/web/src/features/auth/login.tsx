@@ -1,6 +1,6 @@
 import { LanguageSelect } from "../../i18n/language-select";
 import { Text } from "../../i18n/text";
-import { AlertCircle, ArrowRight, BarChart3, Boxes, Building2, Lock, ShieldCheck, Store } from "lucide-react";
+import { AlertCircle, ArrowRight, BarChart3, Boxes, Building2, Lock, Store } from "lucide-react";
 
 export function LoginScreen() {
   return <main className="login-page">
@@ -8,7 +8,7 @@ export function LoginScreen() {
       <aside className="login-story">
         <div className="login-story-inner">
           <div className="login-brand" aria-label="StockSense">
-            <span className="login-brand-mark"><ShieldCheck aria-hidden="true" size={38} strokeWidth={2.5} /></span>
+            <img className="login-brand-mark" src="/brand/stocksense-mark.svg" alt="" width={40} height={45} />
             <div>
               <span className="login-brand-name"><span>Stock</span><strong>Sense</strong></span>
               <span className="login-brand-tagline">SMART INVENTORY DECISIONS</span>
@@ -46,7 +46,7 @@ export function LoginScreen() {
         <LanguageSelect />
         <div className="login-action-content">
           <div className="login-action-brand" aria-hidden="true">
-            <ShieldCheck size={86} strokeWidth={1.65} />
+            <img className="login-action-mark" src="/brand/stocksense-mark.svg" alt="" width={88} height={99} />
             <span className="login-action-name"><span>Stock</span><strong>Sense</strong></span>
             <span className="login-action-tagline">SMART INVENTORY DECISIONS</span>
           </div>

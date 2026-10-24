@@ -364,25 +364,28 @@ def make_run_dir(repo_root: Path) -> Path:
     return path
 
 
-def web_ui_environment(base_env: Mapping[str, str]) -> dict[str, str]:
-    return playwright_environment(verification_environment(base_env)) | {"REAL_E2E": "0", "API_PROXY_TARGET": "http://127.0.0.1:0"}
+def web_ui_environment(base_env: Mapping[str, str], port: int = 4175) -> dict[str, str]:
+    return playwright_environment(verification_environment(base_env)) | {"REAL_E2E": "0", "API_PROXY_TARGET": "http://127.0.0.1:0", "PLAYWRIGHT_BASE_URL": f"http://127.0.0.1:{port}"}
 
 def web_ui(args: argparse.Namespace) -> int:
     repo_root = generic_command_cwd()
     run_dir = make_run_dir(repo_root)
+    port = getattr(args, "port", 4175)
     try:
+        if type(port) is not int or not 1 <= port <= 65535:
+            raise VerificationError("Web UI port must be an integer between 1 and 65535")
         if any(not math.isfinite(timeout) or timeout <= 0 or timeout > 3600 for timeout in (args.timeout, args.build_timeout, args.ready_timeout)):
             raise VerificationError("Web UI timeouts must be finite values greater than zero and at most 3600 seconds")
         for spec in args.spec:
             if spec not in {"login.spec.ts", "sales-import.spec.ts", "dashboard-bundle.spec.ts", "account-settings.spec.ts", "audit-trail.spec.ts", "inventory-ledger.spec.ts", "workflow-quantities.spec.ts", "catalog-create.spec.ts", "catalog-edit.spec.ts", "catalog-directory.spec.ts"} or not (repo_root / "apps" / "web" / "e2e" / spec).is_file():
                 raise VerificationError("--spec must name a reviewed presentation spec: login.spec.ts, sales-import.spec.ts, dashboard-bundle.spec.ts, account-settings.spec.ts, audit-trail.spec.ts, inventory-ledger.spec.ts, workflow-quantities.spec.ts, catalog-create.spec.ts, catalog-edit.spec.ts or catalog-directory.spec.ts")
-        require_ports_available([4175])
+        require_ports_available([port])
     except VerificationError as error:
         write_evidence(run_dir, mode="web-ui", scope="presentation_only_no_backend_acceptance", status="configuration_failed", exit_code=EXIT_CONFIGURATION, error=str(error), finished_at=utc_now())
         print(f"verification evidence: {run_dir}")
         return EXIT_CONFIGURATION
-    environment = web_ui_environment(os.environ)
-    vite = ManagedProcess("vite", vite_command(repo_root, 4175), run_dir, environment, repo_root / "apps" / "web")
+    environment = web_ui_environment(os.environ, port)
+    vite = ManagedProcess("vite", vite_command(repo_root, port), run_dir, environment, repo_root / "apps" / "web")
     result_code = EXIT_FAILED
     failure_detail: str | None = None
     try:
@@ -391,7 +394,7 @@ def web_ui(args: argparse.Namespace) -> int:
         if result_code == EXIT_OK:
             result_code = EXIT_FAILED
             vite.start()
-            vite.wait_ready("http://127.0.0.1:4175", args.ready_timeout)
+            vite.wait_ready(f"http://127.0.0.1:{port}", args.ready_timeout)
             command = ["node", str(repo_root / "node_modules" / "@playwright" / "test" / "cli.js"), "test", "--config", str(repo_root / "apps" / "web" / "playwright.config.ts"), *args.spec, "--workers=1", f"--global-timeout={int(args.timeout * 1000)}", "--output", str(run_dir / "playwright-results")]
             result = run_command(name="playwright", command=command, run_dir=run_dir, timeout_seconds=args.timeout, env=environment, cwd=repo_root, evidence_filename="playwright.evidence.json")
             result_code = result.returncode
@@ -402,7 +405,7 @@ def web_ui(args: argparse.Namespace) -> int:
         cleanup_errors = close_processes((vite,))
         result_code = result_after_cleanup(result_code, cleanup_errors)
         details = "; ".join(part for part in (failure_detail, *cleanup_errors) if part)
-        write_evidence(run_dir, mode="web-ui", scope="presentation_only_no_backend_acceptance", specs=args.spec, status="passed" if result_code == EXIT_OK else "failed", exit_code=result_code, error=details or None, vite_pid=vite.process.pid if vite.process else None, finished_at=utc_now())
+        write_evidence(run_dir, mode="web-ui", scope="presentation_only_no_backend_acceptance", specs=args.spec, port=port, status="passed" if result_code == EXIT_OK else "failed", exit_code=result_code, error=details or None, vite_pid=vite.process.pid if vite.process else None, finished_at=utc_now())
         print(f"verification evidence: {run_dir}")
     return result_code
 
@@ -493,6 +496,7 @@ def main(argv: list[str] | None = None) -> int:
     command.add_argument("command", nargs=argparse.REMAINDER)
     web_parser = subparsers.add_parser("web-ui", help="verify named presentation-only browser specs without starting Go, worker or database fixtures")
     web_parser.add_argument("--spec", action="append", required=True)
+    web_parser.add_argument("--port", type=int, default=4175, help="loopback Vite port owned by this run (default: 4175)")
     web_parser.add_argument("--timeout", type=float, default=90)
     web_parser.add_argument("--build-timeout", type=float, default=120)
     web_parser.add_argument("--ready-timeout", type=float, default=30)

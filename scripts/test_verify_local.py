@@ -296,6 +296,40 @@ HTTPServer(('127.0.0.1', int(sys.argv[1])), Handler).serve_forever()
         self.assertEqual(evidence["scope"], "presentation_only_no_backend_acceptance")
         self.assertEqual(evidence["status"], "passed")
 
+    def test_web_ui_custom_port_is_used_for_vite_readiness_and_browser(self) -> None:
+        args = Namespace(spec=["sales-import.spec.ts"], timeout=20, build_timeout=15, ready_timeout=5, port=49175)
+        run_dir = self.root / "custom-port"
+        run_dir.mkdir()
+        with mock.patch.object(verify_local, "make_run_dir", return_value=run_dir), mock.patch.object(verify_local, "require_ports_available") as ports, mock.patch.object(verify_local, "ManagedProcess") as managed, mock.patch.object(verify_local, "run_command") as run:
+            run.return_value = subprocess.CompletedProcess([], 0)
+            managed.return_value.process.pid = 123
+            result = verify_local.web_ui(args)
+        self.assertEqual(result, 0)
+        ports.assert_called_once_with([49175])
+        self.assertEqual(managed.call_args.args[1][-2:], ["49175", "--strictPort"])
+        managed.return_value.wait_ready.assert_called_once_with("http://127.0.0.1:49175", 5)
+        browser_environment = run.call_args_list[1].kwargs["env"]
+        self.assertEqual(browser_environment["PLAYWRIGHT_BASE_URL"], "http://127.0.0.1:49175")
+        self.assertEqual(browser_environment["REAL_E2E"], "0")
+        self.assertEqual(browser_environment["PLAYWRIGHT_SKIP_WEBSERVER"], "1")
+        managed.return_value.close.assert_called_once()
+        self.assertEqual(json.loads((run_dir / "evidence.json").read_text(encoding="utf-8"))["port"], 49175)
+
+    def test_web_ui_rejects_invalid_port_before_starting_processes(self) -> None:
+        for index, port in enumerate((0, -1, 65536, 4175.5, True, "4175")):
+            run_dir = self.root / f"invalid-port-{index}"
+            run_dir.mkdir()
+            with mock.patch.object(verify_local, "make_run_dir", return_value=run_dir), mock.patch.object(verify_local, "require_ports_available") as ports, mock.patch.object(verify_local, "ManagedProcess") as managed:
+                result = verify_local.web_ui(Namespace(spec=["sales-import.spec.ts"], timeout=20, build_timeout=15, ready_timeout=5, port=port))
+            self.assertEqual(result, verify_local.EXIT_CONFIGURATION)
+            ports.assert_not_called()
+            managed.assert_not_called()
+
+    def test_web_ui_cli_forwards_custom_port(self) -> None:
+        with mock.patch.object(verify_local, "web_ui", return_value=0) as web_ui:
+            self.assertEqual(verify_local.main(["web-ui", "--spec", "sales-import.spec.ts", "--port", "49175"]), 0)
+        self.assertEqual(web_ui.call_args.args[0].port, 49175)
+
     def test_web_ui_cleanup_failure_cannot_be_reported_as_passing(self) -> None:
         args = Namespace(spec=["sales-import.spec.ts"], timeout=20, build_timeout=15, ready_timeout=5)
         run_dir = self.root / "web-ui"

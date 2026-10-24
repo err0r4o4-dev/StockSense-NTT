@@ -1,3 +1,4 @@
+import { openTask } from "./navigation";
 import { expect, test, type Page } from "@playwright/test";
 
 test.describe("optional dashboard chart presentation (intercepted API)", () => {
@@ -59,7 +60,7 @@ test.describe("optional dashboard chart presentation (intercepted API)", () => {
     await fixture(page, []);
     await page.route("**/features/approvals/approvals*", (route) => route.abort());
     await page.goto("/dashboard");
-    await page.getByRole("link", { name: "Approvals", exact: true }).click();
+    await openTask(page, "/approvals/inbox");
     await expect(page.getByRole("alert")).toContainText("This page could not load");
     await expect(page.getByRole("button", { name: "Reload page" })).toBeEnabled();
     await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeEnabled();
@@ -70,7 +71,7 @@ test.describe("optional dashboard chart presentation (intercepted API)", () => {
       expect(route.request().method()).toBe("POST");
       return route.fulfill({ status: 204 });
     });
-    await page.getByRole("link", { name: "Approvals", exact: true }).click();
+    await openTask(page, "/approvals/inbox");
     await expect(page.getByRole("alert")).toContainText("This page could not load");
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await expect(page.getByRole("link", { name: "Sign in securely" })).toBeVisible();

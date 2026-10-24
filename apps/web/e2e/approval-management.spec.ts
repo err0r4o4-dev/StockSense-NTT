@@ -1,3 +1,4 @@
+import { openTask } from "./navigation";
 import { randomUUID } from "node:crypto";
 import { expect, test, type APIResponse, type Locator } from "@playwright/test";
 
@@ -26,9 +27,9 @@ test.describe("real approval management", () => {
     await post("/supplier-products", { supplier_id: supplier.id, product_id: product.id, unit_cost_minor: 100, moq_milli: 1000, pack_milli: 1000 });
     await page.reload();
     await page.getByLabel("Organization", { exact: true }).selectOption(organization.id);
-    await page.getByRole("link", { name: "Approvals", exact: true }).click();
+    await openTask(page, "/approvals/inbox");
     await expect(page.getByText("No pending purchase orders.")).toBeVisible();
-    await page.getByRole("button", { name: "Policies", exact: true }).click();
+    await openTask(page, "/approvals/policies");
     await page.getByLabel("Policy name").fill(`Ordered policy ${run}`);
     await page.getByLabel("Branch (optional)").selectOption(branch.id);
     await page.getByLabel("Require different people for each approval step").uncheck();
@@ -53,19 +54,20 @@ test.describe("real approval management", () => {
       return checked(await response);
     };
     const revise = async (quantity: string) => {
-      await page.getByRole("link", { name: "Purchase orders", exact: true }).click();
-      await page.getByRole("button", { name: `Edit ${supplier.name}`, exact: true }).click();
+      await openTask(page, "/purchase-orders/list");
+      await page.getByRole("button", { name: `Open document ${supplier.name}`, exact: true }).click();
       await expect(page.getByLabel("Revision expected date")).toHaveValue(expected);
       await page.getByLabel("Quantity 1 (thousandths)").fill(quantity);
       return clickMutation(page.getByRole("button", { name: "Save draft revision" }), "", "PATCH");
     };
     const submit = async () => {
+      await page.getByRole("button", { name: `Open document ${supplier.name}`, exact: true }).click();
       const form = page.locator("form").filter({ has: page.getByRole("heading", { name: "Submit order", exact: true }) });
-      await form.getByLabel("Purchase order ID").fill(order.id);
+      await expect(form.getByLabel("Purchase order ID")).toHaveValue(order.id);
       return clickMutation(form.getByRole("button", { name: "Submit order", exact: true }), "/submit");
     };
     const review = async () => {
-      await page.getByRole("link", { name: "Approvals", exact: true }).click();
+      await openTask(page, "/approvals/inbox");
       await page.getByRole("button", { name: `Review ${supplier.name}`, exact: true }).click();
     };
     const revised = await revise("3000");
@@ -78,7 +80,7 @@ test.describe("real approval management", () => {
     const changed = await clickMutation(page.getByRole("button", { name: "Record decision" }), "/request-changes");
     expect(changed.status).toBe("draft");
     expect(changed.version).toBe(3);
-    await page.getByRole("button", { name: "History", exact: true }).click();
+    await openTask(page, "/approvals/history");
     await expect(page.getByText("Increase packs before resubmitting.")).toBeVisible();
     expect((await revise("4000")).total_minor).toBe(400);
     await submit();
@@ -100,8 +102,8 @@ test.describe("real approval management", () => {
     const approved = await clickMutation(page.getByRole("button", { name: "Record decision" }), "/approve");
     expect(approved.status).toBe("approved");
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.getByRole("link", { name: "Purchase orders", exact: true }).click();
-    await page.getByRole("button", { name: `Recall ${supplier.name}`, exact: true }).click();
+    await openTask(page, "/purchase-orders/list");
+    await page.getByRole("button", { name: `Open document ${supplier.name}`, exact: true }).click();
     await page.getByLabel("Recall reason").fill("Recheck supplier availability.");
     const recalled = await clickMutation(page.getByRole("button", { name: "Recall to draft" }), "/recall");
     expect(recalled.status).toBe("draft");

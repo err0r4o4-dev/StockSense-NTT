@@ -23,25 +23,26 @@ const receiptsPage = z.object({
   next_offset: z.number().int().safe().min(0).max(100_020).nullable(),
 });
 
-export function GoodsReceiptsHistory() {
+export function GoodsReceiptsHistory({ documentType }: { documentType?: "purchase" | "transfer" } = {}) {
   const { organizationId } = useOrganization();
-  return <ReceiptHistory key={organizationId} organizationId={organizationId} />;
+  return <ReceiptHistory key={`${organizationId}:${documentType}`} organizationId={organizationId} documentType={documentType} />;
 }
 
-function ReceiptHistory({ organizationId }: { organizationId: string }) {
+function ReceiptHistory({ organizationId, documentType }: { organizationId: string; documentType?: "purchase" | "transfer" }) {
   const { t: tr, locale } = useI18n();
   const client = useQueryClient();
   const [offset, setOffset] = useState(0);
+  const queryKey = documentType ? ["receipts", organizationId, documentType, offset] : ["receipts", organizationId, offset];
   const query = useQuery({
-    queryKey: ["receipts", organizationId, offset], enabled: Boolean(organizationId), retry: false,
+    queryKey, enabled: Boolean(organizationId), retry: false,
     refetchOnWindowFocus: false, refetchOnReconnect: false,
     queryFn: async ({ signal }) => {
-      const parsed = receiptsPage.safeParse(await apiRequest<unknown>(`/receipts?limit=20&offset=${offset}`, { organizationId, signal }));
+      const parsed = receiptsPage.safeParse(await apiRequest<unknown>(`/receipts?limit=20&offset=${offset}${documentType ? `&document_type=${documentType}` : ""}`, { organizationId, signal }));
       if (!parsed.success) throw new Error("Invalid receipt snapshot.");
       const result = parsed.data;
       if ((result.next_offset !== null && (result.next_offset !== offset + 20 || result.items.length !== 20))
           || new Set(result.items.map((item) => item.id)).size !== result.items.length
-          || result.items.some((receipt) => receipt.organization_id !== organizationId
+          || result.items.some((receipt) => (documentType && receipt.document_type !== documentType) || receipt.organization_id !== organizationId
             || receipt.items.some((item) => (item.organization_id !== undefined && item.organization_id !== organizationId)
               || (item.goods_receipt_id !== undefined && item.goods_receipt_id !== receipt.id))
             || new Set(receipt.items.flatMap((item) => item.id ? [item.id] : [])).size !== receipt.items.filter((item) => item.id).length)) {
@@ -52,7 +53,7 @@ function ReceiptHistory({ organizationId }: { organizationId: string }) {
   });
   const refresh = () => {
     setOffset(0);
-    void client.invalidateQueries({ queryKey: ["receipts", organizationId, 0], exact: true, refetchType: "all" });
+    void client.invalidateQueries({ queryKey: documentType ? ["receipts", organizationId, documentType, 0] : ["receipts", organizationId, 0], exact: true, refetchType: "all" });
   };
   const denied = query.error instanceof ApiError && query.error.status === 403;
   const busy = query.isPending || query.fetchStatus !== "idle";

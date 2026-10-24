@@ -13,7 +13,7 @@ const resultSchema = z.object({ id: z.string().uuid(), organization_id: z.string
 type Input = z.input<typeof inputSchema>;
 type Attempt = { input: Input; key: string; uncertain: boolean };
 
-function ReleaseAccess({ organizationId }: { organizationId: string }) {
+function ReleaseAccess({ organizationId, documentId }: { organizationId: string; documentId?: string }) {
   const { t: tr } = useI18n();
   const client = useQueryClient();
   const denialKey = ["purchase-release-access-denied", organizationId];
@@ -27,7 +27,7 @@ function ReleaseAccess({ organizationId }: { organizationId: string }) {
   };
   const role = organizations.data?.items.find((item) => item.id === organizationId)?.role;
   const allowed = Boolean(organizationId && !denial.data && organizations.isSuccess && organizations.fetchStatus === "idle" && (role === "organization_admin" || role === "purchasing_manager"));
-  if (allowed) return <ReleaseForm organizationId={organizationId} canRelease={canRelease} onDenied={() => { client.setQueryData(denialKey, true); void client.invalidateQueries({ queryKey: ["organizations"] }); }} />;
+  if (allowed) return <ReleaseForm organizationId={organizationId} documentId={documentId} canRelease={canRelease} onDenied={() => { client.setQueryData(denialKey, true); void client.invalidateQueries({ queryKey: ["organizations"] }); }} />;
   return <section className="panel" aria-label={tr("Purchase release access")}>
     <h2><Text value="Release order" /></h2>
     <p role={organizations.fetchStatus !== "idle" ? "status" : undefined}>{organizations.fetchStatus !== "idle" ? tr("Checking current purchase access…") : tr("Current purchase permission is required to release orders. Saved approvals remain read-only.")}</p>
@@ -36,13 +36,13 @@ function ReleaseAccess({ organizationId }: { organizationId: string }) {
   </section>;
 }
 
-function ReleaseForm({ organizationId, canRelease, onDenied }: { organizationId: string; canRelease: () => boolean; onDenied: () => void }) {
+function ReleaseForm({ organizationId, documentId, canRelease, onDenied }: { organizationId: string; documentId?: string; canRelease: () => boolean; onDenied: () => void }) {
   const { t: tr } = useI18n();
   const client = useQueryClient();
   const attemptKey = ["purchase-release-attempt", organizationId];
   const mutationKey = ["purchase-release", organizationId];
   const [attempt, setAttempt] = useState<Attempt | null>(() => { const recovered = client.getQueryData<Attempt>(attemptKey); return recovered ? { ...recovered, uncertain: true } : null; });
-  const form = useForm<Input>({ resolver: zodResolver(inputSchema), defaultValues: attempt?.input ?? { id: "" } });
+  const form = useForm<Input>({ resolver: zodResolver(inputSchema), defaultValues: attempt?.input ?? { id: documentId ?? "" } });
   const mounted = useRef(true);
   const inFlight = useRef(false);
   const pendingWrites = useIsMutating({ mutationKey, exact: true });
@@ -56,7 +56,7 @@ function ReleaseForm({ organizationId, canRelease, onDenied }: { organizationId:
       if (!parsed.success || parsed.data.id !== current.input.id || parsed.data.organization_id !== organizationId) throw new Error("Unconfirmed release response.");
       return parsed.data;
     },
-    onSuccess: (_result, current) => { inFlight.current = false; if (mounted.current) { clearAttempt(current); form.reset({ id: "" }); } else if (client.getQueryData<Attempt>(attemptKey)?.key === current.key) client.setQueryData(attemptKey, { ...current, uncertain: true }); void client.invalidateQueries({ queryKey: ["purchase-orders", organizationId] }); void client.invalidateQueries({ queryKey: ["approvals", organizationId] }); },
+    onSuccess: (_result, current) => { inFlight.current = false; if (mounted.current) { clearAttempt(current); form.reset({ id: documentId ?? "" }); } else if (client.getQueryData<Attempt>(attemptKey)?.key === current.key) client.setQueryData(attemptKey, { ...current, uncertain: true }); void client.invalidateQueries({ queryKey: ["purchase-orders", organizationId] }); void client.invalidateQueries({ queryKey: ["approvals", organizationId] }); },
     onError: (error, current) => { inFlight.current = false; if (error instanceof ApiError && (error.status === 401 || error.status === 403)) onDenied(); const cached = client.getQueryData<Attempt>(attemptKey); const priorUncertainty = current.uncertain || (cached?.key === current.key && cached.uncertain); const rejected = !priorUncertainty && error instanceof ApiError && ((error.status === 422 && error.code === "validation_error") || (error.status === 409 && error.code === "conflict")); if (rejected) clearAttempt(current); else { const retained = { ...current, uncertain: true }; if (cached?.key === current.key) client.setQueryData(attemptKey, retained); if (mounted.current) setAttempt(retained); } },
   });
   const send = (current: Attempt) => { if (inFlight.current || !mounted.current || !canRelease() || client.isMutating({ mutationKey, exact: true }) > 0) return; const cached = client.getQueryData<Attempt>(attemptKey); const pending = cached?.key === current.key ? { ...current, uncertain: current.uncertain || cached.uncertain } : current; inFlight.current = true; setAttempt(pending); client.setQueryDefaults(["purchase-release-attempt"], { gcTime: Infinity }); client.setQueryData(attemptKey, pending); mutation.mutate(pending); };
@@ -65,7 +65,7 @@ function ReleaseForm({ organizationId, canRelease, onDenied }: { organizationId:
   return <form className="panel form-panel" noValidate onSubmit={form.handleSubmit((input) => { if (!attempt) send({ input, key: crypto.randomUUID(), uncertain: false }); })}>
     <h2><Text value="Release order" /></h2>
     <p className="field-help"><Text value="Release only the current approved purchase order. Go rechecks approval version, expiry, branch and approver authority." /></p>
-    <fieldset disabled={Boolean(attempt) || working}><Field label={tr("Purchase order ID")} error={form.formState.errors.id?.message}><input className={fieldClass} {...form.register("id")} /></Field></fieldset>
+    {documentId && attempt && attempt.input.id !== documentId && <p role="status"><Text value="An earlier operation for another document must be reconciled first." /></p>}<fieldset disabled={Boolean(attempt) || working}><Field label={tr("Purchase order ID")} error={form.formState.errors.id?.message}><input className={fieldClass} readOnly={Boolean(documentId)} {...form.register("id")} /></Field></fieldset>
     {working && <p role="status"><Text value="Releasing the order. Do not submit a replacement while its outcome is unknown." /></p>}
     {(mutation.isError || uncertain) && <p className="form-error" role="alert">{uncertain ? tr("The release outcome is unconfirmed. Retry the same release to reconcile it; do not create a replacement. Recovery details remain in this session only; after a reload, inspect saved orders before submitting again.") : tr("The server rejected this release. Check the saved order and approval before trying again.")}</p>}
     {uncertain ? <button className="button" type="button" onClick={() => attempt && send(attempt)}><Text value="Retry same release" /></button> : <button className="button" disabled={working}>{working ? tr("Processing…") : tr("Release order")}</button>}
@@ -73,4 +73,4 @@ function ReleaseForm({ organizationId, canRelease, onDenied }: { organizationId:
   </form>;
 }
 
-export function PurchaseRelease() { const { organizationId } = useOrganization(); return <ReleaseAccess key={organizationId} organizationId={organizationId} />; }
+export function PurchaseRelease({ documentId }: { documentId?: string } = {}) { const { organizationId } = useOrganization(); return <ReleaseAccess key={`${organizationId}:${documentId}`} organizationId={organizationId} documentId={documentId} />; }

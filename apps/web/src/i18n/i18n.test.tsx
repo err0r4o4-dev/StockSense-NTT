@@ -41,7 +41,7 @@ it("switches shell and validation immediately while preserving draft and organiz
   await userEvent.click(screen.getByRole("button", { name: "Create product" }));
   expect(await screen.findByText("Enter a whole number from 0 to 1000000000000.")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "TH" }));
-  expect(screen.getByRole("link", { name: "แค็ตตาล็อก" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "แค็ตตาล็อก" })).toBeVisible();
   expect(screen.getByLabelText("ชื่อสินค้า")).toHaveValue("Original product ไทย");
   expect(screen.getByText("กรอกจำนวนเต็มตั้งแต่ 0 ถึง 1000000000000")).toBeVisible();
   expect(screen.getByLabelText("องค์กร", { exact: true })).toHaveValue(org);

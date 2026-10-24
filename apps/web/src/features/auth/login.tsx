@@ -8,7 +8,7 @@ export function LoginScreen() {
       <aside className="login-story">
         <div className="login-story-inner">
           <div className="login-brand" aria-label="StockSense">
-            <img className="login-brand-mark" src="/brand/stocksense-mark.svg" alt="" width={48} height={48} />
+            <img className="login-brand-mark" src="/brand/stocksense-mark.svg" alt="" width={48} height={66} />
             <div>
               <span className="login-brand-name"><span>Stock</span><strong>Sense</strong></span>
               <span className="login-brand-tagline">SMART INVENTORY DECISIONS</span>
@@ -45,12 +45,6 @@ export function LoginScreen() {
       <section className="login-action" aria-label="Sign in">
         <LanguageSelect />
         <div className="login-action-content">
-          <div className="login-action-brand" aria-hidden="true">
-            <img className="login-action-mark" src="/brand/stocksense-mark.svg" alt="" width={112} height={112} />
-            <span className="login-action-name"><span>Stock</span><strong>Sense</strong></span>
-            <span className="login-action-tagline">SMART INVENTORY DECISIONS</span>
-          </div>
-
           <div className="notice login-notice" role="status"><AlertCircle aria-hidden="true" size={30} /><p><Text value="Use your organization's secure identity connection. If sign-in is unavailable, contact an administrator." /></p></div>
 
           <a className="button login-primary" href="/auth/login"><Lock aria-hidden="true" size={23} /><span><Text value="Sign in securely" /></span><ArrowRight aria-hidden="true" size={25} /></a>

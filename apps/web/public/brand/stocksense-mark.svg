@@ -1,51 +1,61 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 160 160" fill="none" shape-rendering="geometricPrecision" role="img" aria-labelledby="title description">
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="176" viewBox="80 8 352 484" fill="none" shape-rendering="geometricPrecision" role="img" aria-labelledby="title description">
   <title id="title">StockSense</title>
-  <desc id="description">A geometric emerald S and a separate three-bar growth chart, balanced on a square canvas with a clear open gap.</desc>
+  <desc id="description">A folded emerald ribbon forms a tall S around three separate rising bars, with softly lit faces and crisp edges.</desc>
   <defs>
-    <path id="s-shape" d="M34 16H88V36H42L32 46V50L42 60H66L88 82V110L66 132H12V112H58L68 102V94L58 84H34L12 62V38Z"/>
-    <g id="bars-shape">
-      <rect x="112" y="80" width="9" height="32" rx="1.5"/>
-      <rect x="126" y="60" width="9" height="52" rx="1.5"/>
-      <rect x="140" y="40" width="9" height="72" rx="1.5"/>
-    </g>
-    <clipPath id="s-clip"><use href="#s-shape"/></clipPath>
-    <linearGradient id="emerald" x1="17" y1="20" x2="83" y2="134" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#79EBB3"/>
-      <stop offset=".24" stop-color="#23CE8D"/>
-      <stop offset=".57" stop-color="#00946B"/>
-      <stop offset="1" stop-color="#005142"/>
+    <linearGradient id="top" x1="126" y1="141" x2="304" y2="24" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#00694F"/>
+      <stop offset=".48" stop-color="#208C64"/>
+      <stop offset="1" stop-color="#59BC88"/>
     </linearGradient>
-    <linearGradient id="chart" x1="119" y1="40" x2="151" y2="116" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#90F4C2"/>
-      <stop offset=".38" stop-color="#37D59C"/>
-      <stop offset="1" stop-color="#00845E"/>
+    <linearGradient id="front" x1="117" y1="153" x2="361" y2="334" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8AE2AD"/>
+      <stop offset=".28" stop-color="#50BB88"/>
+      <stop offset=".63" stop-color="#168562"/>
+      <stop offset="1" stop-color="#004E3D"/>
     </linearGradient>
-    <linearGradient id="edge" x1="20" y1="22" x2="94" y2="140" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#158F67"/>
-      <stop offset=".5" stop-color="#00523F"/>
-      <stop offset="1" stop-color="#002D27"/>
+    <linearGradient id="return" x1="238" y1="424" x2="401" y2="337" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#005D48"/>
+      <stop offset=".48" stop-color="#118460"/>
+      <stop offset="1" stop-color="#48C18B"/>
     </linearGradient>
-    <linearGradient id="rim" x1="24" y1="16" x2="87" y2="134" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#D9FFE9" stop-opacity=".8"/>
-      <stop offset=".45" stop-color="#95F8C6" stop-opacity=".45"/>
-      <stop offset="1" stop-color="#00724F" stop-opacity=".2"/>
+    <linearGradient id="fold-top" x1="120" y1="291" x2="229" y2="350" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#69CD98"/>
+      <stop offset="1" stop-color="#0A7254"/>
     </linearGradient>
-    <linearGradient id="facet" x1="32" y1="51" x2="69" y2="111" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#00694F" stop-opacity="0"/>
-      <stop offset=".6" stop-color="#003B30" stop-opacity=".27"/>
-      <stop offset="1" stop-color="#003B30" stop-opacity="0"/>
+    <linearGradient id="fold-front" x1="110" y1="317" x2="232" y2="425" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#59BF8C"/>
+      <stop offset=".55" stop-color="#36AD7C"/>
+      <stop offset="1" stop-color="#188B65"/>
+    </linearGradient>
+    <linearGradient id="fold-edge" x1="218" y1="355" x2="237" y2="460" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#006148"/>
+      <stop offset="1" stop-color="#087D5B"/>
+    </linearGradient>
+    <linearGradient id="bars" x1="284" y1="149" x2="388" y2="254" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4FB58A"/>
+      <stop offset=".5" stop-color="#229870"/>
+      <stop offset="1" stop-color="#00775B"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="139" y1="57" x2="378" y2="452" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C7F5D6" stop-opacity=".75"/>
+      <stop offset=".5" stop-color="#8EDDB2" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#51B887" stop-opacity=".35"/>
     </linearGradient>
   </defs>
-  <g id="letter-s" transform="translate(0 5)">
-    <use href="#s-shape" transform="translate(2.5 2.5)" fill="url(#edge)"/>
-    <use href="#s-shape" fill="url(#emerald)" stroke="url(#rim)" stroke-width="1" stroke-linejoin="round"/>
-    <g clip-path="url(#s-clip)">
-      <path d="M12 49V62L34 84H58L68 94V102L88 110V82L66 60H42L32 50Z" fill="url(#facet)"/>
-      <path d="M14 39 35 18H86M14 62 35 83H58L69 94M14 114H58L70 102" stroke="#BEFFDE" stroke-width="1" stroke-linecap="round" opacity=".45"/>
-    </g>
+  <g id="growth-bars" fill="url(#bars)" stroke="url(#rim)" stroke-width="1.2" stroke-linejoin="round">
+    <path d="M255 174 283 160C289 157 294 160 294 167V204C294 211 289 214 283 210L255 194C252 192 250 189 250 184V183C250 179 251 176 255 174Z"/>
+    <path d="M312 143 337 129C344 125 350 129 350 137V232C350 240 344 244 338 240L312 225C307 222 305 218 305 212V155C305 149 307 146 312 143Z"/>
+    <path d="M372 113 392 102C400 98 406 102 406 110V249C406 259 398 266 389 262L373 253C368 250 365 245 365 239V126C365 120 367 116 372 113Z"/>
   </g>
-  <g id="growth-bars" transform="translate(0 5)">
-    <use href="#bars-shape" transform="translate(2.5 2.5)" fill="url(#edge)"/>
-    <use href="#bars-shape" fill="url(#chart)" stroke="url(#rim)" stroke-width=".75"/>
+  <g id="letter-s" stroke-linejoin="round">
+    <path id="ribbon-top" d="M130 99 258 27C271 20 285 20 298 27L369 68C373 70 373 73 369 75L204 157C194 162 189 169 189 185.256L136 156C120 147 108 138 108 125C108 114 116 107 130 99Z" fill="url(#top)" stroke="url(#rim)" stroke-width="1.2"/>
+    <path id="ribbon-return" d="M386 294C399 302 405 313 405 328V350C405 367 399 376 385 384L253 460C243 466 232 469 219 462L219 394Z" fill="url(#return)" stroke="url(#rim)" stroke-width="1"/>
+    <path id="ribbon-front" d="M108 125C108 138 120 147 136 156L386 294 236 384V377L274 355C287 347 289 336 274 328L128 245C114 237 108 227 108 213Z" fill="url(#front)"/>
+    <path d="M108 127C109 139 120 147 136 156L385 295M109 139V211C109 225 115 235 129 243" stroke="url(#rim)" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M386 295C398 303 404 314 404 328V349C404 364 398 375 385 382L252 458" stroke="url(#rim)" stroke-width="1.2" stroke-linecap="round"/>
+    <path id="ribbon-fold-top" d="M108 314C108 300 120 298 133 305L218 355 235 345 141 292C126 284 108 292 108 308Z" fill="url(#fold-top)" stroke="url(#rim)" stroke-width=".8"/>
+    <path id="ribbon-fold-front" d="M108 314C108 301 119 298 131 305L218 355V461L126 409C114 402 108 394 108 380Z" fill="url(#fold-front)"/>
+    <path d="M218 355 235 345V465C229 466 224 465 218 461Z" fill="url(#fold-edge)"/>
+    <path d="M109 315V379C109 393 115 401 127 408L217 459M111 302C116 291 128 288 140 294L233 346M235 349V461" stroke="url(#rim)" stroke-width="1.2" stroke-linecap="round"/>
   </g>
 </svg>

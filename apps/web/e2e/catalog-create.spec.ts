@@ -1,3 +1,4 @@
+import { openCreation } from "./navigation";
 import { expect, test } from "@playwright/test";
 
 const organization = "00000000-0000-4000-8000-000000000001";
@@ -31,7 +32,8 @@ test.describe("catalog creation presentation and recovery (intercepted API)", ()
         if (path.endsWith("/suppliers") && saved) body = { items: [{ id: savedId, name: "Catalog supplier ไทย", lead_time_days: 0 }] };
         await route.fulfill({ json: body });
       });
-      await page.goto("/catalog");
+      await page.goto("/catalog/suppliers");
+      await openCreation(page);
       const form = page.getByRole("form", { name: "Create supplier" });
       await form.getByLabel("Supplier name").fill("Catalog supplier ไทย");
       await form.getByLabel("Lead time (days)").fill("0");
@@ -42,9 +44,11 @@ test.describe("catalog creation presentation and recovery (intercepted API)", ()
       expect(writes).toHaveLength(1);
 
       await page.getByLabel("Organization", { exact: true }).selectOption(otherOrganization);
+      await openCreation(page);
       await expect(form.getByLabel("Supplier name")).toHaveValue("");
       await expect(form.getByRole("button", { name: "Retry same creation" })).toHaveCount(0);
       await page.getByLabel("Organization", { exact: true }).selectOption(organization);
+      await openCreation(page);
       await expect(form.getByRole("button", { name: "Retry same creation" })).toBeVisible();
       await page.getByRole("button", { name: "TH", exact: true }).click();
       const thaiForm = page.getByRole("form", { name: "สร้างผู้จำหน่าย" });

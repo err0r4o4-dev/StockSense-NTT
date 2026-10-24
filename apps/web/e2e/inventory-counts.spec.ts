@@ -1,3 +1,4 @@
+import { openTask } from "./navigation";
 import { randomUUID } from "node:crypto";
 import { expect, test, type APIResponse, type Locator } from "@playwright/test";
 
@@ -40,7 +41,7 @@ test.describe("real stock count safeguards", () => {
     await adjust(10000);
     await page.reload();
     await page.getByLabel("Organization", { exact: true }).selectOption(organization.id);
-    await page.getByRole("link", { name: "Inventory", exact: true }).click();
+    await openTask(page, "/inventory/counts");
     const panel = page.locator("section").filter({ has: page.getByRole("heading", { name: "Stock count & reconciliation", exact: true }) });
     const mutate = async (button: Locator, path: string, status = 200) => {
       const response = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/v1${path}` && response.request().method() === "POST");
@@ -48,6 +49,7 @@ test.describe("real stock count safeguards", () => {
       return checked(await response, status);
     };
     const saveCount = async (quantity: string) => {
+      await openTask(page, "/inventory/counts");
       await panel.getByLabel("Count location", { exact: true }).selectOption(location.id);
       await panel.getByLabel("Counted product", { exact: true }).selectOption(product.id);
       await panel.getByLabel("Counted quantity (thousandths)", { exact: true }).fill(quantity);
@@ -61,12 +63,14 @@ test.describe("real stock count safeguards", () => {
     };
     const initial = await stockState();
     const cancelled = await saveCount("9000");
+    await openTask(page, "/inventory/count-history");
     const cancelRow = panel.locator("article.count-row").filter({ hasText: cancelled.id });
     expect((await mutate(cancelRow.getByRole("button", { name: "Cancel draft" }), `/inventory/counts/${cancelled.id}/cancel`)).status).toBe("cancelled");
     expect((await get("/inventory/counts")).items.find((item: { id: string }) => item.id === cancelled.id).status).toBe("cancelled");
     expect(await stockState()).toEqual(initial);
 
     const stale = await saveCount("8000");
+    await openTask(page, "/inventory/count-history");
     const staleRow = panel.locator("article.count-row").filter({ hasText: stale.id });
     await adjust(1000);
     const changed = await stockState();

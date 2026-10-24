@@ -1,3 +1,4 @@
+import { openCreation } from "./navigation";
 import { expect, test } from "@playwright/test";
 
 test.describe("Thai/English presentation (intercepted API)", () => {
@@ -14,36 +15,37 @@ test.describe("Thai/English presentation (intercepted API)", () => {
         const membership = { id: org, organization_id: org, name: "Inventory", role: "organization_admin", branch_ids: [] };
         await route.fulfill({ json: path.endsWith("/me") ? { subject: "test-subject", memberships: [membership] } : { items: path.endsWith("/organizations") ? [membership] : [] } });
       });
-      await page.goto("/catalog");
-      await expect(page.getByRole("heading", { name: "Catalog", exact: true })).toBeVisible();
+      await page.goto("/catalog/products");
+      await expect(page.getByRole("heading", { name: "Products", exact: true, level: 1 })).toBeVisible();
       await expect(page.getByRole("button", { name: "EN", exact: true })).toHaveCSS("background-color", "rgb(0, 107, 84)");
       await expect(page.getByRole("button", { name: "TH", exact: true })).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       const control = page.getByRole("group", { name: "Language", exact: true });
       const bounds = await control.boundingBox();
       expect(bounds!.x + bounds!.width).toBeGreaterThan(width - 65);
       await page.screenshot({ path: `../../.local/i18n/language-buttons-${width}.png` });
+      await openCreation(page);
       await page.getByLabel("Product name", { exact: true }).fill("Dashboard");
       await page.getByLabel("Safety stock (thousandths)").fill("1.2");
       await page.getByRole("button", { name: "Create product", exact: true }).click();
       await expect(page.getByText("Enter a whole number from 0 to 1000000000000.")).toBeVisible();
       await page.getByRole("button", { name: "TH", exact: true }).click();
       await expect(page.locator("html")).toHaveAttribute("lang", "th");
-      await expect(page.getByRole("heading", { name: "แค็ตตาล็อก", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "สินค้า", exact: true, level: 1 })).toBeVisible();
       await expect(page.getByLabel("ชื่อสินค้า", { exact: true })).toHaveValue("Dashboard");
       await expect(page.getByText("กรอกจำนวนเต็มตั้งแต่ 0 ถึง 1000000000000", { exact: true })).toBeVisible();
       await expect(page.getByLabel("สต็อกสำรอง (หน่วยย่อย 1/1000)")).toHaveValue("1.2");
       await expect(page.getByLabel("องค์กร", { exact: true })).toHaveValue(org);
       await expect(page.getByLabel("องค์กร", { exact: true }).locator("option:checked")).toContainText("Inventory");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      await expect(page).toHaveURL(/\/catalog$/);
+      await expect(page).toHaveURL(/\/catalog\/products$/);
       await page.getByRole("button", { name: "EN", exact: true }).click();
       await expect(page.getByLabel("Product name", { exact: true })).toHaveValue("Dashboard");
       await page.getByRole("button", { name: "TH", exact: true }).click();
       await page.reload();
-      await expect(page.getByRole("heading", { name: "แค็ตตาล็อก", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "สินค้า", exact: true, level: 1 })).toBeVisible();
       await expect(page.getByRole("button", { name: "TH", exact: true })).toHaveAttribute("aria-pressed", "true");
       if (width === 390) await page.getByRole("button", { name: "เปิดเมนูนำทาง" }).click();
-      await page.getByRole("link", { name: "การตั้งค่า", exact: true }).click();
+      await page.getByRole("link", { name: "บัญชีและสิทธิ์ของฉัน", exact: true }).click();
       await expect(page.getByRole("heading", { name: "การตั้งค่าบัญชี", exact: true })).toBeVisible();
       await expect(page.getByText("test-subject", { exact: true })).toBeVisible();
       expect(writes).toBe(0);
@@ -74,10 +76,10 @@ test("all operational routes render their Thai titles without changing server id
     await route.fulfill({ json: path.endsWith("/me") ? { subject: "literal-subject", memberships: [membership] } : path.endsWith("/organizations") ? { items: [membership] } : path.endsWith("/dashboard") ? { sales_series: [] } : { items: [], next_offset: null } });
   });
   for (const [route, title] of [
-    ["dashboard", "แดชบอร์ด"], ["catalog", "แค็ตตาล็อก"], ["locations", "สาขาและสถานที่"],
-    ["inventory", "สินค้าคงคลัง"], ["sales", "นำเข้ายอดขาย"], ["intelligence", "ข้อมูลเชิงลึก"],
-    ["purchase-orders", "ใบสั่งซื้อ"], ["approvals", "การอนุมัติ"], ["transfers", "การโอนสินค้า"],
-    ["replenishments", "การเติมสินค้า"], ["audit", "ประวัติการตรวจสอบ"], ["settings", "การตั้งค่าบัญชี"],
+    ["dashboard", "แดชบอร์ด"], ["catalog", "สินค้า"], ["locations", "สาขา"],
+    ["inventory", "ยอดคงเหลือ"], ["sales", "นำเข้าข้อมูล"], ["intelligence", "พยากรณ์ความต้องการ"],
+    ["purchase-orders", "รายการใบสั่งซื้อ"], ["approvals", "รายการรออนุมัติ"], ["transfers", "รายการโอนสินค้า"],
+    ["replenishments", "รายการเติมสินค้า"], ["audit", "ประวัติการตรวจสอบ"], ["settings", "การตั้งค่าบัญชี"],
   ]) {
     await page.goto(`/${route}`);
     await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();

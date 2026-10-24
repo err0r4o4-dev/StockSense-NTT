@@ -16,12 +16,12 @@ function TenantSwitch() {
   return <button onClick={() => setOrganizationId(otherOrganization)}>Switch receipt tenant</button>;
 }
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); });
-function mount(receipts: (url: string, options?: RequestInit) => Promise<Response>) {
+function mount(receipts: (url: string, options?: RequestInit) => Promise<Response>, documentType?: "purchase" | "transfer") {
   sessionStorage.setItem("stocksense.organizationId", organization);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   const fetcher = vi.fn<typeof fetch>((input, options) => receipts(String(input), options));
   vi.stubGlobal("fetch", fetcher);
-  render(<QueryClientProvider client={client}><OrganizationContext><TenantSwitch /><GoodsReceiptsHistory /></OrganizationContext></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><OrganizationContext><TenantSwitch /><GoodsReceiptsHistory documentType={documentType} /></OrganizationContext></QueryClientProvider>);
   return { client, fetcher };
 }
 
@@ -134,4 +134,17 @@ it("resets pagination and aborts the previous request when switching tenants", a
   expect(last[0]).toBe("/api/v1/receipts?limit=20&offset=0");
   expect(new Headers(last[1]?.headers).get("X-Organization-ID")).toBe(otherOrganization);
   expect(screen.getByRole("button", { name: "Newer receipts" })).toBeDisabled();
+});
+
+
+it("filters purchase receipts on the server and does not reuse transfer cache", async () => {
+  const { fetcher } = mount(async () => response([saved]), "purchase");
+  await screen.findByText(`Receipt ${saved.id}`);
+  expect(fetcher.mock.calls[0][0]).toBe("/api/v1/receipts?limit=20&offset=0&document_type=purchase");
+});
+
+it("rejects receipts when the server ignores the selected document type", async () => {
+  mount(async () => response([saved]), "transfer");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Unable to load saved receipts");
+  expect(screen.queryByText(`Receipt ${saved.id}`)).not.toBeInTheDocument();
 });

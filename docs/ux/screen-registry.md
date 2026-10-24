@@ -1,6 +1,6 @@
 # StockSense UX registry
 
-The numbered specification groups below are not a claim of 46 individual routed pages. The implemented SPA consolidates related tasks into operational routes and action sections. All tenant data routes require an active organization context; the Go API owns role, branch, organization, transactional stock, and database authorization.
+The numbered specification groups below are not a claim of 46 individual routed pages. The SPA preserves twelve main navigation areas and separates their workflows into thirty task-specific child URLs. Dashboard, audit and account remain direct pages. Parent URLs redirect to the first task listed below. All tenant data routes require an active organization context; the Go API owns role, branch, organization, transactional stock, and database authorization.
 
 | IDs | Area | Implemented subset and route | Permission/API/DB boundary |
 | --- | --- | --- | --- |
@@ -14,6 +14,28 @@ The numbered specification groups below are not a claim of 46 individual routed 
 | S36-S38 | Approvals | `/approvals`: paginated purchase and transfer inboxes, document review and reasons, global/order/transfer history, administrator ordered policy creation, versioned editing, deactivation/reactivation, branch and category reference selects, risk condition badges | Server status filtering, mandatory version/step guards, tenant/branch restrictions including restricted administrators, expiry/authority revalidation, optimistic version locking, category and risk condition evaluation |
 | S39-S41 | Analytics | Consolidated dashboard and intelligence tables; pending dedicated analytics routes | Dashboard, forecast/risk/recommendation result APIs |
 | S42-S46 | Settings | Read-only `/settings` account/current membership snapshot; profile edits, membership administration, organization maintenance, status and notifications remain pending | Existing persisted `/me`; validated tenant-matched role/branch display, safe refresh/error states and observed subject-change cache reset; real signed-session acceptance pending |
+
+## Task-specific navigation
+
+| Main area | Child paths (relative to parent) |
+| --- | --- |
+| /catalog | products, categories, suppliers, supplier-terms |
+| /locations | branches, storage |
+| /inventory | balances, movements, adjustments, counts, count-history |
+| /sales | new, history |
+| /intelligence | forecasts, risks, simulations |
+| /purchase-orders | list, new, receive, receipts |
+| /approvals | inbox, history, policies |
+| /transfers | list, new, dispatch, receive, receipts |
+| /replenishments | list, new |
+
+For example, purchasing opens at /purchase-orders/list; creation, receiving and receipt history have independent screens. Catalog and location creation open through explicit disclosures. Product metadata stays with products; supplier details stay with suppliers; purchasing terms have a dedicated workspace. Purchase and transfer list operations bind to a selected saved document. A retained operation for a different document is identified and reconciled with its original identity/key before the selected document becomes available again.
+
+Receiving selects a saved released/in-transit or partially received document and only offers its product lines. The displayed ordered/accepted quantities come from the API. Remaining receivable quantities, including rejected goods, are revalidated by Go on save; the UI does not calculate an authoritative remaining quantity. Purchase and transfer receipt history use the existing document_type server filter, independent cache keys and response-type validation.
+
+The menu uses button disclosures with aria-expanded, child links with aria-current, breadcrumbs and route-heading focus. The mobile drawer traps keyboard focus, supports Escape and restores trigger focus; hidden navigation and background content are inert. EN/TH choice persists. Dirty forms and the file-import workspace warn before route changes or reload; search/filter forms opt out. Explicitly leaving discards the local draft, while existing uncertain mutation recovery remains session-only in the query cache. Changing organizations remounts task state under the existing tenant boundary.
+
+Local submenu verification: 1,310 unit tests, lint/typecheck/build, three bundle regressions and the final 36 affected intercepted browser tests pass (one real-provider test skipped). All child URLs and desktop/mobile screenshots were checked at 1440/390/320px. Full commands, the earlier corrected browser failures and acceptance limitations are recorded in [the implementation plan](../superpowers/plans/2026-10-24-submenu-navigation.md#verification-result). Real signed-session acceptance remains separate.
 
 ## Shared state contract
 

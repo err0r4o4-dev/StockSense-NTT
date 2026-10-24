@@ -1,9 +1,10 @@
+import navigation from "./navigation.th.json";
 import workflowActions from "./workflow-actions.th.json";
 import common from "./common.th.json";
 import operations from "./operations.th.json";
 import workflows from "./workflows.th.json";
 
-export const thai = { ...workflows, ...operations, ...common, ...workflowActions };
+export const thai = { ...workflows, ...operations, ...common, ...workflowActions, ...navigation };
 export type TranslationKey = keyof typeof thai;
 export type Locale = "en" | "th";
 export type Params = Record<string, string | number | undefined>;

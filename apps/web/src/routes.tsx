@@ -1,6 +1,7 @@
 import { Text } from "./i18n/text";
-import { Component, lazy, Suspense, type ReactNode } from "react";
+import { Component, lazy, Suspense, type ReactNode, type ComponentType } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { navigation } from "./navigation";
 import { Catalog, Dashboard, useOrganization } from "./app";
 
 const Locations = lazy(() => import("./features/operations").then((module) => ({ default: module.Locations })));
@@ -27,18 +28,18 @@ export function OperationalRoutes() {
   const location = useLocation();
   const { organizationId } = useOrganization();
   return <RouteBoundary key={`${organizationId}:${location.pathname}`}><Suspense fallback={<div className="state" role="status"><Text value="Loading page…" /></div>}><Routes>
-    <Route path="/dashboard" element={<Dashboard />} />
-    <Route path="/catalog" element={<Catalog />} />
-    <Route path="/locations" element={<Locations />} />
-    <Route path="/inventory" element={<Inventory />} />
-    <Route path="/sales" element={<SalesImport />} />
-    <Route path="/intelligence" element={<Intelligence />} />
-    <Route path="/purchase-orders" element={<PurchaseOrders />} />
-    <Route path="/approvals" element={<Approvals />} />
-    <Route path="/transfers" element={<Transfers />} />
-    <Route path="/replenishments" element={<Replenishments />} />
-    <Route path="/audit" element={<Audit />} />
-    <Route path="/settings" element={<Settings />} />
+    {navigation.map((area) => {
+      const components: Record<string, ComponentType<{ view?: string }>> = { "/catalog": Catalog, "/locations": Locations, "/inventory": Inventory, "/sales": SalesImport, "/intelligence": Intelligence, "/purchase-orders": PurchaseOrders, "/approvals": Approvals, "/transfers": Transfers, "/replenishments": Replenishments };
+      const Task = components[area.path];
+      if (!area.tasks.length) {
+        const Direct = area.path === "/dashboard" ? Dashboard : area.path === "/audit" ? Audit : Settings;
+        return <Route key={area.path} path={area.path} element={<Direct />} />;
+      }
+      return <Route key={area.path}>
+        <Route path={area.path} element={<Navigate to={area.tasks[0].path} replace />} />
+        {area.tasks.map((task) => <Route key={task.path} path={task.path} element={<Task key={task.path} view={task.view} />} />)}
+      </Route>;
+    })}
     <Route path="*" element={<Navigate to="/dashboard" replace />} />
   </Routes></Suspense></RouteBoundary>;
 }

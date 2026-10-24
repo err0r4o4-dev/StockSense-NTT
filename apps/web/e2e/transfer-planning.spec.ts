@@ -1,3 +1,4 @@
+import { openTask } from "./navigation";
 import { randomUUID } from "node:crypto";
 import { expect, test, type APIResponse, type Locator } from "@playwright/test";
 
@@ -52,7 +53,7 @@ test.describe("real transfer planning", () => {
       return { source_id: `${run}-${branchID}-${index}`, branch_id: branchID, product_id: product.id, date: date.toISOString().slice(0, 10), quantity_milli: 1000 };
     }));
     expect((await post("/sales/import", { source: "E2E-PLANNING", rows })).inserted).toBe(140);
-    await page.getByRole("link", { name: "Intelligence", exact: true }).click();
+    await openTask(page, "/intelligence/forecasts");
     const forecastForm = formFor("Request forecast");
     for (const branchID of [targetBranch.id, sourceBranch.id]) {
       await forecastForm.getByLabel("Branch", { exact: true }).selectOption(branchID);
@@ -60,6 +61,7 @@ test.describe("real transfer planning", () => {
       const forecast = await mutate(forecastForm.getByRole("button", { name: "Request forecast" }), "/forecasts");
       expect(forecast.result.points).toHaveLength(7);
     }
+    await openTask(page, "/intelligence/risks");
     const filter = formFor("Risk and recommendation filter");
     await filter.getByLabel("Branch", { exact: true }).selectOption(targetBranch.id);
     await filter.getByLabel("Product", { exact: true }).selectOption(product.id);
@@ -78,6 +80,7 @@ test.describe("real transfer planning", () => {
     await expect(transferRow.getByRole("cell", { name: String(best.transfer_milli), exact: true })).toBeVisible();
     await expect(transferRow.getByRole("cell", { name: "200", exact: true })).toBeVisible();
     const before = { balances: await get("/inventory"), movements: await get("/inventory/movements?limit=100") };
+    await openTask(page, "/intelligence/simulations");
     const simulationForm = formFor("Run simulation");
     const fillScenario = async (quantity: number, arrival: number) => {
       await simulationForm.getByLabel("Branch", { exact: true }).selectOption(targetBranch.id);
@@ -125,7 +128,7 @@ test.describe("real transfer planning", () => {
     expect((await get(recommendationPath)).items).toEqual([]);
     expect(await get("/inventory")).toEqual(before.balances);
     expect(await get("/inventory/movements?limit=100")).toEqual(before.movements);
-    await page.reload();
+    await page.goto("/intelligence/risks");
     await filter.getByLabel("Branch", { exact: true }).selectOption(targetBranch.id);
     await filter.getByLabel("Product", { exact: true }).selectOption(product.id);
     await filter.getByRole("button", { name: "Load intelligence" }).click();

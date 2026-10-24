@@ -33,12 +33,12 @@ function readProductChoicePage(value: unknown, organizationId: string) {
 }
 type TermsInput = z.infer<typeof termsSchema>;
 
-export function SupplierCatalog() {
+export function SupplierCatalog({ detailsOnly = false }: { detailsOnly?: boolean } = {}) {
   const { organizationId } = useOrganization();
-  return <SupplierCatalogWorkspace key={organizationId} organizationId={organizationId} />;
+  return <SupplierCatalogWorkspace key={organizationId} organizationId={organizationId} detailsOnly={detailsOnly} />;
 }
 
-function SupplierCatalogWorkspace({ organizationId }: { organizationId: string }) {
+function SupplierCatalogWorkspace({ organizationId, detailsOnly }: { organizationId: string; detailsOnly: boolean }) {
   const { t: tr } = useI18n();
   const [search, setSearch] = useState("");
   const [draftSearch, setDraftSearch] = useState("");
@@ -49,13 +49,13 @@ function SupplierCatalogWorkspace({ organizationId }: { organizationId: string }
   const organizations = useQuery({ queryKey: ["organizations"], queryFn: () => list<{ id: string; role?: string }>("/organizations", "") });
   const role = organizations.data?.items.find((organization) => organization.id === organizationId)?.role;
   const canWrite = organizations.isSuccess && (role === "organization_admin" || role === "purchasing_manager");
-  return <section className="panel product-metadata supplier-catalog" aria-label={tr("Supplier catalog terms")}>
-    <h2><Text value="Supplier catalog terms" /></h2>
-    <p><Text value="Save exact purchasing prices and order constraints for a supplier and product. These terms do not change inventory or silently reprice existing orders." /></p>
+  return <section className="panel product-metadata supplier-catalog" aria-label={tr(detailsOnly ? "Supplier details" : "Supplier catalog terms")}>
+    <h2><Text value={detailsOnly ? "Supplier details" : "Supplier catalog terms"} /></h2>
+    {!detailsOnly && <p><Text value="Save exact purchasing prices and order constraints for a supplier and product. These terms do not change inventory or silently reprice existing orders." /></p>}
     {organizations.isPending && <p role="status"><Text value="Checking catalog permissions…" /></p>}
     {organizations.isError && <div role="alert"><p><Text value="Unable to verify catalog permissions." /></p><button onClick={() => void organizations.refetch()}><Text value="Retry catalog permissions" /></button></div>}
     {organizations.isSuccess && !canWrite && <p><Text value="Catalog permission is required to save terms. Saved terms are read-only." /></p>}
-    <form className="catalog-directory-search" noValidate onSubmit={(event) => {
+    <form data-navigation-safe className="catalog-directory-search" noValidate onSubmit={(event) => {
       event.preventDefault();
       const term = draftSearch.trim();
       if (Array.from(term).length > 200) { setSearchError(true); return; }
@@ -72,7 +72,7 @@ function SupplierCatalogWorkspace({ organizationId }: { organizationId: string }
     </form>
     {search && <p aria-live="polite">{tr("Search results for “{p0}”", { p0: search })}</p>}
     <SupplierChoiceSelect organizationId={organizationId} search={search} register={selection.register} />
-    {supplierID ? <div key={supplierID}><SupplierDetails organizationId={organizationId} supplierID={supplierID} canWrite={canWrite} /><SupplierTerms organizationId={organizationId} supplierID={supplierID} canWrite={canWrite} /></div> : <p><Text value="Choose a supplier to inspect or save its product terms." /></p>}
+    {supplierID ? <div key={supplierID}><SupplierDetails organizationId={organizationId} supplierID={supplierID} canWrite={canWrite} />{!detailsOnly && <SupplierTerms organizationId={organizationId} supplierID={supplierID} canWrite={canWrite} />}</div> : <p><Text value="Choose a supplier to inspect or save its product terms." /></p>}
   </section>;
 }
 

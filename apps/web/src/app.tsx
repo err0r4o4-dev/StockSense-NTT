@@ -1,3 +1,5 @@
+import { useNavigationDrawer } from "./use-navigation-drawer";
+import { NavigationGuard } from "./navigation-guard";
 import { formatNumber, formatDate, type Locale } from "./i18n/core";
 import { LanguageSelect } from "./i18n/language-select";
 import { ErrorText } from "./i18n/error-text";
@@ -7,8 +9,9 @@ import { cloneElement, createContext, isValidElement, useCallback, useContext, u
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, Boxes, ClipboardCheck, ClipboardList, FileUp, LayoutDashboard, MapPin, Menu, PackagePlus, Repeat2, Settings as SettingsIcon, ShieldAlert, ShoppingCart, Truck, X } from "lucide-react";
-import { NavLink } from "react-router-dom";
+import { Boxes, Menu, ShieldAlert, X } from "lucide-react";
+import { TaskNavigation, RouteContext } from "./task-navigation";
+import { CatalogTasks } from "./features/products/catalog-tasks";
 import { z } from "zod";
 import { SalesTrend } from "./features/dashboard/sales-trend";
 import { ApiError, apiRequest, list } from "./lib/api";
@@ -82,10 +85,11 @@ function OrganizationPicker() {
   </section>;
 }
 
-const nav = [["/dashboard", "Dashboard", LayoutDashboard], ["/catalog", "Catalog", PackagePlus], ["/locations", "Locations", MapPin], ["/inventory", "Inventory", Boxes], ["/sales", "Sales import", FileUp], ["/intelligence", "Intelligence", BarChart3], ["/purchase-orders", "Purchase orders", ShoppingCart], ["/approvals", "Approvals", ClipboardCheck], ["/transfers", "Transfers", Truck], ["/replenishments", "Replenishments", Repeat2], ["/audit", "Audit", ClipboardList], ["/settings", "Settings", SettingsIcon]] as const;
 export function Shell({ children }: { children: ReactNode }) {
   const { t: tr } = useI18n();
   const [open, setOpen] = useState(false);
+  const closeNavigation = useCallback(() => setOpen(false), []);
+  const drawer = useNavigationDrawer(open, closeNavigation);
   const { organizationId, setOrganizationId } = useOrganization();
   const queryClient = useQueryClient();
   const logout = useMutation({
@@ -101,14 +105,14 @@ export function Shell({ children }: { children: ReactNode }) {
       queryClient.getMutationCache().clear();
     },
   });
-  return <div className="app-shell"><a className="skip-link" href="#main"><Text value="Skip to content" /></a><aside className={open ? "sidebar open" : "sidebar"}><div className="brand"><img className="brand-mark" src="/brand/stocksense-mark.svg" alt="" width={40} height={40} /><div><strong><Text value="StockSense" /></strong><small><Text value="Inventory intelligence" /></small></div></div><button className="icon-button close" aria-label={tr("Close navigation")} onClick={() => setOpen(false)}><X /></button><nav aria-label={tr("Primary navigation")}>{nav.map(([to, label, Icon]) => <NavLink key={to} to={to} onClick={() => setOpen(false)}><Icon aria-hidden="true" size={19} />{tr(label)}</NavLink>)}</nav><button className="logout" disabled={logout.isPending} onClick={() => logout.mutate()}>{logout.isPending ? tr("Signing out…") : tr("Sign out")}</button>{logout.isError && <p role="alert"><Text value="Unable to sign out. Please try again." /></p>}</aside><div className="content"><header><button className="icon-button menu" aria-label={tr("Open navigation")} onClick={() => setOpen(true)}><Menu /></button><div><p className="page-context">{organizationId ? tr("Organization context active") : tr("Choose an organization to work safely")}</p></div><OrganizationPicker /><LanguageSelect /></header><main id="main">{children}</main></div></div>;
+  return <div className="app-shell"><a className="skip-link" href="#main"><Text value="Skip to content" /></a>{open && drawer.mobile && <div className="navigation-backdrop" aria-hidden="true" onClick={closeNavigation} />}<aside ref={drawer.aside} id="primary-sidebar" inert={drawer.mobile && !open} className={open ? "sidebar open" : "sidebar"}><div className="brand"><img className="brand-mark" src="/brand/stocksense-mark.svg" alt="" width={40} height={55} /><div><strong><Text value="StockSense" /></strong><small><Text value="Inventory intelligence" /></small></div></div><button className="icon-button close" aria-label={tr("Close navigation")} onClick={() => setOpen(false)}><X /></button><TaskNavigation onNavigate={() => setOpen(false)} /><button className="logout" disabled={logout.isPending} onClick={() => logout.mutate()}>{logout.isPending ? tr("Signing out…") : tr("Sign out")}</button>{logout.isError && <p role="alert"><Text value="Unable to sign out. Please try again." /></p>}</aside><div className="content" inert={drawer.mobile && open}><header><button ref={drawer.trigger} className="icon-button menu" aria-controls="primary-sidebar" aria-expanded={open} aria-label={tr("Open navigation")} onClick={() => setOpen(true)}><Menu /></button><div><p className="page-context">{organizationId ? tr("Organization context active") : tr("Choose an organization to work safely")}</p></div><OrganizationPicker /><LanguageSelect /></header><NavigationGuard key={organizationId} /><main id="main" tabIndex={-1}><RouteContext />{children}</main></div></div>;
 }
 
 export function Dashboard() {
   const { t: tr, locale } = useI18n(); const { organizationId } = useOrganization(); const query = useQuery({ queryKey: ["dashboard", organizationId], enabled: Boolean(organizationId), queryFn: () => apiRequest<Item>("/dashboard", { organizationId }) }); if (!organizationId) return <Page title={tr("Dashboard")}><p role="status"><Text value="Select an organization to view its dashboard." /></p></Page>; if (query.isPending) return <Page title={tr("Dashboard")}><div className="state"><Text value="Loading dashboard…" /></div></Page>; if (query.isError) return <Page title={tr("Dashboard")}><ErrorState error={query.error} retry={() => void query.refetch()} /></Page>; const data = query.data; const metrics = Object.entries(data).filter(([, value]) => typeof value === "number"); const series = Array.isArray(data.sales_series) ? data.sales_series as Array<Record<string, unknown>> : []; return <Page title={tr("Dashboard")} description={tr("Live operating signals from the API. No metrics are calculated in this browser.")}><div className="metrics">{metrics.length ? metrics.map(([key, value]) => <article className="metric" key={key}><span>{tr(key.replaceAll("_", " "))}</span><strong>{formatNumber(value as number, locale)}</strong></article>) : <EmptyState title={tr("No dashboard metrics yet")}><Text value="The dashboard will show measures when the API provides them." /></EmptyState>}</div><SalesTrend series={series} /></Page>; }
 
 export function Page({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
-  const { t: tr } = useI18n(); return <section className="page"><div className="page-title"><h1>{tr(title)}</h1>{description && <p>{tr(description)}</p>}</div>{children}</section>; }
+  const { t: tr } = useI18n(); return <section className="page"><div className="page-title"><h1 tabIndex={-1}>{tr(title)}</h1>{description && <p>{tr(description)}</p>}</div>{children}</section>; }
 
 function OrganizationCatalog() {
   const { t: tr } = useI18n();
@@ -121,7 +125,7 @@ function OrganizationCatalog() {
   </Page>;
 }
 
-export function Catalog() {
+export function Catalog({ view }: { view?: string } = {}) {
   const { organizationId } = useOrganization();
-  return <OrganizationCatalog key={organizationId} />;
+  return view ? <CatalogTasks key={`${organizationId}:${view}`} view={view} /> : <OrganizationCatalog key={organizationId} />;
 }

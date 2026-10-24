@@ -30,7 +30,7 @@ test.describe("read-only account settings presentation (intercepted API)", () =>
       await page.goto("/dashboard");
       await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
       if (width === 390) await page.getByRole("button", { name: "Open navigation" }).click();
-      await page.getByRole("link", { name: "Settings", exact: true }).click();
+      await page.getByRole("link", { name: "My account and access", exact: true }).click();
       await expect(page).toHaveURL(/\/settings$/);
       await expect(page.getByRole("heading", { name: "Account settings" })).toBeVisible();
       const details = page.getByRole("region", { name: "Saved account details" });

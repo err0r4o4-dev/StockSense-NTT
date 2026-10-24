@@ -27,14 +27,14 @@ function readPage(value: unknown, resource: Resource, organizationId: string) {
   return result.data;
 }
 
-export function LocationDirectories() {
+export function LocationDirectories({ resource }: { resource?: Resource } = {}) {
   const { organizationId } = useOrganization();
-  return <Directories key={organizationId} organizationId={organizationId} />;
+  return <Directories key={`${organizationId}:${resource}`} organizationId={organizationId} resource={resource} />;
 }
 
-function Directories({ organizationId }: { organizationId: string }) {
+function Directories({ organizationId, resource }: { organizationId: string; resource?: Resource }) {
   if (!organizationId) return <p role="status"><Text value="Select an organization to browse branches and locations." /></p>;
-  return <><Directory resource="branches" organizationId={organizationId} /><Directory resource="locations" organizationId={organizationId} /></>;
+  return <>{resource !== "locations" && <Directory resource="branches" organizationId={organizationId} />}{resource !== "branches" && <Directory resource="locations" organizationId={organizationId} />}</>;
 }
 
 function Directory({ organizationId, resource }: { organizationId: string; resource: Resource }) {

@@ -8,6 +8,7 @@ import { z } from "zod";
 import { Field, fieldClass, useOrganization } from "../app";
 import { ApiError, apiRequest, list } from "../lib/api";
 import { stockAccess } from "./inventory-access";
+import { useReceivingDocuments, SavedDocumentQuantities } from "./receiving-documents";
 import { ReferenceSelect } from "./reference-selects";
 
 const quantity = z.string().max(32, "Enter a whole number of thousandths within the supported quantity bounds.")
@@ -29,12 +30,12 @@ type Attempt = { input: Input; key: string; uncertain?: boolean };
 type Noun = "purchase-orders" | "transfers";
 const defaults = () => ({ id: "", items: [{ product_id: "", quantity_milli: "0", rejected_milli: "0", rejection_reason: "" }] });
 
-export function GoodsReceiptForm({ noun }: { noun: Noun }) {
+export function GoodsReceiptForm({ noun, selectDocument = false }: { noun: Noun; selectDocument?: boolean }) {
   const { organizationId } = useOrganization();
-  return <ReceiptAccess key={`${organizationId}:${noun}`} organizationId={organizationId} noun={noun} />;
+  return <ReceiptAccess key={`${organizationId}:${noun}`} organizationId={organizationId} noun={noun} selectDocument={selectDocument} />;
 }
 
-function ReceiptAccess({ organizationId, noun }: { organizationId: string; noun: Noun }) {
+function ReceiptAccess({ organizationId, noun, selectDocument }: { organizationId: string; noun: Noun; selectDocument: boolean }) {
   const { t: tr } = useI18n();
   const client = useQueryClient();
   const denialKey = ["receipt-access-denied", organizationId, noun];
@@ -45,7 +46,7 @@ function ReceiptAccess({ organizationId, noun }: { organizationId: string; noun:
     return Boolean(organizationId && !client.getQueryData(denialKey) && current?.status === "success" && current.fetchStatus === "idle" && stockAccess(current.data, organizationId));
   };
   const canManage = Boolean(organizationId && !denial.data && organizations.isSuccess && organizations.fetchStatus === "idle" && stockAccess(organizations.data, organizationId));
-  if (canManage) return <ReceiptForm organizationId={organizationId} noun={noun} canSubmit={canSubmit} onDenied={() => { client.setQueryData(denialKey, true); void client.invalidateQueries({ queryKey: ["organizations"] }); }} />;
+  if (canManage) return <ReceiptForm organizationId={organizationId} noun={noun} selectDocument={selectDocument} canSubmit={canSubmit} onDenied={() => { client.setQueryData(denialKey, true); void client.invalidateQueries({ queryKey: ["organizations"] }); }} />;
   return <section className="panel" aria-label={tr("{p0} receiving access", { p0: noun === "transfers" ? "Transfer" : "Purchase" })}>
     <h2>{noun === "transfers" ? tr("Receive transfer") : tr("Receive order")}</h2>
     <p role={organizations.fetchStatus !== "idle" ? "status" : undefined}>{organizations.fetchStatus !== "idle" ? tr("Checking current receiving access…") : tr("Current stock permission is required to record or retry receipts. Saved receipt history remains read-only.")}</p>
@@ -54,7 +55,7 @@ function ReceiptAccess({ organizationId, noun }: { organizationId: string; noun:
   </section>;
 }
 
-function ReceiptForm({ organizationId, noun, canSubmit, onDenied }: { organizationId: string; noun: Noun; canSubmit: () => boolean; onDenied: () => void }) {
+function ReceiptForm({ organizationId, noun, selectDocument, canSubmit, onDenied }: { organizationId: string; noun: Noun; selectDocument: boolean; canSubmit: () => boolean; onDenied: () => void }) {
   const { t: tr } = useI18n();
   const client = useQueryClient();
   const attemptKey = ["receipt-attempt", organizationId, noun];
@@ -64,6 +65,17 @@ function ReceiptForm({ organizationId, noun, canSubmit, onDenied }: { organizati
     return recovered ? { ...recovered, uncertain: true } : null;
   });
   const form = useForm<z.input<typeof schema>, unknown, Input>({ resolver: zodResolver(schema), defaultValues: attempt ? { id: attempt.input.id, items: attempt.input.items.map((item) => ({ ...item, quantity_milli: String(item.quantity_milli), rejected_milli: String(item.rejected_milli) })) } : defaults() });
+  const [status, setStatus] = useState(noun === "purchase-orders" ? "released" : "in_transit");
+  const [offset, setOffset] = useState(0);
+  const documents = useReceivingDocuments(organizationId, noun, status, offset, selectDocument);
+  const documentID = form.watch("id");
+  const productID = form.watch("items.0.product_id");
+  const selected = documents.isSuccess && documents.fetchStatus === "idle" ? documents.data.items.find((item) => item.id === documentID) : undefined;
+  const selectionCurrent = (input: Input) => {
+    if (!selectDocument) return true;
+    const current = client.getQueryState<NonNullable<typeof documents.data>>([noun, organizationId, "receiving", status, offset]);
+    return current?.status === "success" && current.fetchStatus === "idle" && current.data?.items.some((document) => document.id === input.id && document.items.some((item) => item.product_id === input.items[0].product_id));
+  };
   const pendingWrites = useIsMutating({ mutationKey, exact: true });
   const inFlight = useRef(false);
   const mounted = useRef(true);
@@ -118,19 +130,26 @@ function ReceiptForm({ organizationId, noun, canSubmit, onDenied }: { organizati
   };
   const working = mutation.isPending || pendingWrites > 0;
   const uncertain = Boolean(attempt) && !working;
-  return <form className="panel form-panel" noValidate onSubmit={form.handleSubmit((input) => { if (!attempt) send({ input, key: crypto.randomUUID() }); })}>
+  return <form data-navigation-dirty={form.formState.isDirty} className="panel form-panel" noValidate onSubmit={form.handleSubmit((input) => { if (!attempt && selectionCurrent(input)) send({ input, key: crypto.randomUUID() }); })}>
     <h2>{noun === "transfers" ? tr("Receive transfer") : tr("Receive order")}</h2>
     <p className="field-help"><Text value="Record accepted or rejected goods against one saved document. Go rechecks membership, branch access and remaining quantities." /></p>
     <fieldset className="receipt-inputs" aria-label={tr("Receipt inputs")} disabled={Boolean(attempt) || working}>
-      <Field label={noun === "transfers" ? tr("Transfer ID") : tr("Purchase order ID")} error={form.formState.errors.id?.message}><input className={fieldClass} {...form.register("id")} /></Field>
-      <ReferenceSelect resource="products" label={tr("Received product")} name="items.0.product_id" register={form.register as never} error={form.formState.errors.items?.[0]?.product_id?.message} />
+      {selectDocument ? <>
+      <Field label="Receiving status"><select className={fieldClass} value={status} onChange={(event) => { setStatus(event.target.value); setOffset(0); form.setValue("id", ""); form.setValue("items.0.product_id", ""); }}><option value={noun === "purchase-orders" ? "released" : "in_transit"}>{tr(noun === "purchase-orders" ? "released" : "in_transit")}</option><option value="partially_received">{tr("partially_received")}</option></select></Field>
+      {documents.isFetching && <p role="status"><Text value="Loading receiving documents…" /></p>}
+      {documents.isError && <div role="alert"><Text value="Unable to load receiving documents." /><button type="button" onClick={() => void documents.refetch()}><Text value="Retry" /></button></div>}
+      <Field label={noun === "transfers" ? tr("Transfer ID") : tr("Purchase order ID")} error={form.formState.errors.id?.message}><select className={fieldClass} {...form.register("id", { onChange: () => form.setValue("items.0.product_id", "") })}><option value="">{tr("Choose a saved document")}</option>{documentID && !selected && <option value={documentID}>{documentID}</option>}{documents.isSuccess && documents.fetchStatus === "idle" && documents.data.items.map((item) => <option key={item.id} value={item.id}>{item.supplier_name ?? item.source_name} → {item.location_name ?? item.destination_name} · {item.id}</option>)}</select></Field>
+      <div className="count-actions"><button type="button" disabled={!offset || documents.isFetching} onClick={() => { setOffset(Math.max(0, offset - 20)); form.setValue("id", ""); }}> <Text value="Previous page" /></button><button type="button" disabled={documents.isFetching || documents.data?.next_offset == null || offset >= 100000} onClick={() => { if (documents.data?.next_offset != null) { setOffset(documents.data.next_offset); form.setValue("id", ""); } }}><Text value="Next page" /></button></div>
+      {selected && <SavedDocumentQuantities items={selected.items} />}
+    </> : <Field label={noun === "transfers" ? tr("Transfer ID") : tr("Purchase order ID")} error={form.formState.errors.id?.message}><input className={fieldClass} {...form.register("id")} /></Field>}
+      {selectDocument ? <Field label="Received product" error={form.formState.errors.items?.[0]?.product_id?.message}><select className={fieldClass} {...form.register("items.0.product_id")}><option value="">{tr("Select a product")}</option>{productID && !selected?.items.some((item) => item.product_id === productID) && <option value={productID}>{productID}</option>}{selected?.items.map((item) => <option key={item.product_id} value={item.product_id}>{item.product_id}</option>)}</select></Field> : <ReferenceSelect resource="products" label={tr("Received product")} name="items.0.product_id" register={form.register as never} error={form.formState.errors.items?.[0]?.product_id?.message} />}
       <Field label={tr("Accepted quantity (thousandths)")} error={form.formState.errors.items?.[0]?.quantity_milli?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("items.0.quantity_milli")} /></Field>
       <Field label={tr("Damaged / rejected quantity (thousandths)")} error={form.formState.errors.items?.[0]?.rejected_milli?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("items.0.rejected_milli")} /></Field>
       <Field label={tr("Damage / rejection reason")} error={form.formState.errors.items?.[0]?.rejection_reason?.message}><input className={fieldClass} placeholder={tr("e.g. Broken packaging, moisture ingress")} {...form.register("items.0.rejection_reason")} /></Field>
     </fieldset>
     {working && <p role="status"><Text value="Saving the receipt. Do not submit a replacement while its outcome is unknown." /></p>}
     {(mutation.isError || uncertain) && <p className="form-error" role="alert">{uncertain ? tr("The receipt outcome is unconfirmed. Retry the same receipt to reconcile it; do not create a replacement. Recovery details remain in this session only; after a reload, inspect saved receipts before submitting again.") : tr("The server rejected this receipt. Check the saved document, product and quantities before trying again.")}</p>}
-    {uncertain ? <button className="button" type="button" onClick={() => attempt && send(attempt)}><Text value="Retry same receipt" /></button> : <button className="button" disabled={working}>{working ? tr("Processing…") : noun === "transfers" ? tr("Receive transfer") : tr("Receive order")}</button>}
+    {uncertain ? <button className="button" type="button" onClick={() => attempt && send(attempt)}><Text value="Retry same receipt" /></button> : <button className="button" disabled={working || (selectDocument && !selected)}>{working ? tr("Processing…") : noun === "transfers" ? tr("Receive transfer") : tr("Receive order")}</button>}
     {mutation.isSuccess && <p role="status"><Text value="Receipt accepted by the server. Saved document, receipt history and inventory are refreshing." /></p>}
   </form>;
 }

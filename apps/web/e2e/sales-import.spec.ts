@@ -1,3 +1,4 @@
+import { openTask } from "./navigation";
 import { randomUUID } from "node:crypto";
 import { expect, test, type APIResponse } from "@playwright/test";
 
@@ -34,7 +35,7 @@ test.describe("CSV import presentation only (intercepted API)", () => {
         }
         await route.fulfill({ json: body });
       });
-      await page.goto("/sales");
+      await page.goto("/sales/new");
       await page.getByLabel("Import branch", { exact: true }).selectOption(branch);
       await page.getByLabel("Product reference type", { exact: true }).selectOption(kind);
       await page.getByLabel("Import source label").fill("January export");
@@ -56,6 +57,7 @@ test.describe("CSV import presentation only (intercepted API)", () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await page.getByRole("button", { name: "Import reviewed rows" }).click();
       await expect(page.getByRole("status").filter({ hasText: "1 inserted, 0 duplicates" })).toBeVisible();
+      await openTask(page, "/sales/history");
       await expect(page.getByRole("table", { name: "Saved sales import history" })).toContainText(savedJob);
       await expect(page.getByRole("table", { name: "Saved sales import history" })).toContainText("January export");
       if (width === 390) {
@@ -100,7 +102,7 @@ test.describe("CSV submission recovery presentation only (intercepted API)", () 
         if (path.endsWith("/branches")) body = { items: [{ id: branch, name: "Central" }] };
         await route.fulfill({ json: body });
       });
-      await page.goto("/sales");
+      await page.goto("/sales/new");
       await page.getByLabel("Import branch", { exact: true }).selectOption(branch);
       await page.getByLabel("Import source label").fill("Recover original export");
       await page.getByLabel("Sales CSV file").setInputFiles({ name: "sales.csv", mimeType: "text/csv", buffer: Buffer.from(`source_id,product_id,date,quantity_milli\n00001,${product},2026-01-01,0`) });
@@ -148,7 +150,7 @@ test.describe("real authenticated CSV sales reconciliation", () => {
     const movements = await get("/inventory/movements");
     await page.reload();
     await page.getByLabel("Organization", { exact: true }).selectOption(organization.id);
-    await page.goto("/sales");
+    await page.goto("/sales/new");
     await page.getByLabel("Import branch", { exact: true }).selectOption(savedBranch.id);
     await page.getByLabel("Import source label").fill("Real CSV acceptance");
     const date = new Date().toISOString().slice(0, 10);
@@ -167,8 +169,12 @@ test.describe("real authenticated CSV sales reconciliation", () => {
     await page.getByRole("button", { name: "Import reviewed rows" }).click();
     const firstImport = await checked(await firstResponse);
     expect(firstImport).toMatchObject({ inserted: 2, duplicates: 0 });
+    await openTask(page, "/sales/history");
     await expect(page.getByRole("table", { name: "Saved sales import history" })).toContainText(firstImport.id);
-    await expect(page.getByRole("status")).toContainText("2 inserted, 0 duplicates");
+    await openTask(page, "/sales/new");
+    await page.getByLabel("Import branch", { exact: true }).selectOption(savedBranch.id);
+    await page.getByLabel("Import source label").fill("Real CSV acceptance");
+    await selectCSV("1000");
     await page.getByRole("button", { name: "Review sales rows" }).click();
     await page.getByRole("button", { name: "Import reviewed rows" }).click();
     await expect(page.getByRole("status")).toContainText("0 inserted, 2 duplicates");

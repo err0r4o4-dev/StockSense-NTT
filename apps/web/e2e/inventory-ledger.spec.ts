@@ -1,3 +1,4 @@
+import { openTask } from "./navigation";
 import { expect, test } from "@playwright/test";
 
 test.describe("inventory ledger presentation (intercepted API)", () => {
@@ -31,7 +32,7 @@ test.describe("inventory ledger presentation (intercepted API)", () => {
           await route.fulfill({ status: denied ? 403 : 200, json: denied ? { error: { message: "Private count diagnostic" } } : { items: offset === "20" ? [saved(21)] : Array.from({ length: 21 }, (_, index) => saved(index + 1)) } });
         } else await route.fulfill({ json: { items: [] } });
       });
-      await page.goto("/inventory");
+      await page.goto("/inventory/count-history");
       const history = page.getByRole("region", { name: "Saved count history" });
       await expect(history.getByText("Saved count location 20", { exact: true })).toBeVisible();
       await expect(history.getByText("Saved count location 21", { exact: true })).toHaveCount(0);
@@ -91,7 +92,7 @@ test.describe("inventory ledger presentation (intercepted API)", () => {
           await route.fulfill({ status: denied ? 403 : 200, json: denied ? { error: { message: "Private balance diagnostic" } } : { items: offset === "20" ? [balance(21)] : latest ? [balance(1)] : Array.from({ length: 21 }, (_, index) => balance(index + 1)) } });
         } else await route.fulfill({ json: { items: [] } });
       });
-      await page.goto("/inventory");
+      await page.goto("/inventory/balances");
       const ledger = page.getByRole("region", { name: "Inventory movement history" });
       const table = ledger.getByRole("table", { name: "Saved inventory movements" });
       const balances = page.getByRole("region", { name: "Inventory balance snapshot" });
@@ -103,17 +104,20 @@ test.describe("inventory ledger presentation (intercepted API)", () => {
       await expect(balanceTable.getByRole("cell", { name: "122,206", exact: true }).first()).toBeVisible();
       await balances.getByRole("button", { name: "Older balances" }).click();
       await expect(balanceTable.getByRole("cell", { name: /Presentation balance 21/ })).toBeVisible();
+      await openTask(page, "/inventory/movements");
       await expect(table.getByRole("cell", { name: "-1,250", exact: true })).toBeVisible();
       await expect(table.getByRole("cell", { name: "Saved reason 21", exact: true })).toHaveCount(0);
       await ledger.getByRole("button", { name: "Older movements" }).click();
       await expect(table.getByRole("cell", { name: "Saved reason 21", exact: true })).toBeVisible();
       await expect(table.getByRole("cell", { name: "1,500", exact: true })).toBeVisible();
       denied = true;
+      await openTask(page, "/inventory/balances");
       await balances.getByRole("button", { name: "Refresh latest balances" }).click();
       await expect(balances.getByRole("alert")).toContainText("not permitted");
       await expect(balanceTable).toHaveCount(0);
       await expect(balances).not.toContainText("Private balance diagnostic");
       await expect(balances).not.toContainText("Presentation balance 21");
+      await openTask(page, "/inventory/movements");
       await ledger.getByRole("button", { name: "Refresh latest movements" }).click();
       await expect(ledger.getByRole("alert")).toContainText("not permitted");
       await expect(table).toHaveCount(0);
@@ -121,17 +125,21 @@ test.describe("inventory ledger presentation (intercepted API)", () => {
       await expect(ledger.getByRole("alert")).not.toContainText("Private ledger diagnostic");
       denied = false;
       latest = true;
-      await balances.getByRole("button", { name: "Retry balances" }).click();
+      await openTask(page, "/inventory/balances");
+      await balances.getByRole("button", { name: "Refresh latest balances" }).click();
       await expect(balanceTable.getByRole("cell", { name: "122,206", exact: true })).toBeVisible();
-      await ledger.getByRole("button", { name: "Retry movements" }).click();
+      await openTask(page, "/inventory/movements");
+      await ledger.getByRole("button", { name: "Refresh latest movements" }).click();
       await expect(table.getByRole("cell", { name: "-1,250", exact: true })).toBeVisible();
       await expect(table.getByRole("cell", { name: "No saved reference", exact: true })).toBeVisible();
       await expect(table.getByRole("cell", { name: reference, exact: true })).toBeVisible();
       if (width === 390) {
+        await openTask(page, "/inventory/balances");
         const balanceRegion = balances.getByRole("region", { name: "Scroll saved inventory balances" });
         await balanceRegion.focus();
         await page.keyboard.press("ArrowRight");
         await expect.poll(() => balanceRegion.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+        await openTask(page, "/inventory/movements");
         const region = ledger.getByRole("region", { name: "Scroll saved inventory movements" });
         await region.focus();
         await page.keyboard.press("ArrowRight");
@@ -176,7 +184,7 @@ test.describe("inventory ledger presentation (intercepted API)", () => {
       else if (url.pathname === "/api/v1/products") await route.fulfill({ json: { items: [{ id: product, name: "Saved rice" }] } });
       else await route.fulfill({ json: { items: [] } });
     });
-    await page.goto("/inventory");
+    await page.goto("/inventory/counts");
     const panel = page.getByRole("region", { name: "Stock count reconciliation" });
     await panel.getByLabel("Count location").selectOption(location);
     await panel.getByLabel("Counted product").selectOption(product);
@@ -225,7 +233,7 @@ test.describe("inventory ledger presentation (intercepted API)", () => {
       else if (url.pathname === "/api/v1/products") await route.fulfill({ json: { items: [{ id: product, name: "Saved rice" }] } });
       else await route.fulfill({ json: { items: [] } });
     });
-    await page.goto("/inventory");
+    await page.goto("/inventory/adjustments");
     const form = page.getByRole("region", { name: "Inventory adjustment" });
     await form.getByLabel("Location").selectOption(location);
     await form.getByLabel("Product").selectOption(product);

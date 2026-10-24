@@ -9,19 +9,19 @@ import { useLocationCreationAccess } from "./location-creation-access";
 import { locationCreationDefinitions, type LocationCreationInput, type LocationCreationNoun } from "./location-creation-contract";
 import { useLocationCreationRecovery } from "./location-creation-recovery";
 
-export function LocationCreation() {
+export function LocationCreation({ noun }: { noun?: LocationCreationNoun } = {}) {
   const { organizationId } = useOrganization();
-  return <CreationWorkspace key={organizationId} organizationId={organizationId} />;
+  return <CreationWorkspace key={`${organizationId}:${noun}`} organizationId={organizationId} noun={noun} />;
 }
 
-function CreationWorkspace({ organizationId }: { organizationId: string }) {
+function CreationWorkspace({ organizationId, noun }: { organizationId: string; noun?: LocationCreationNoun }) {
   const access = useLocationCreationAccess(organizationId);
   return <>
     {(!access.allowed || access.denied) && <section className="panel"><p role={access.checking ? "status" : undefined}><Text value="Current administrator permission is required to create branches and locations." /></p>
       {access.error && <p role="alert"><Text value="Unable to verify creation permissions." /></p>}
       <button type="button" className="secondary-button" disabled={!organizationId || access.checking} onClick={() => void access.refresh()}><Text value="Refresh branch/location creation access" /></button>
     </section>}
-    <div className="two-col"><CreationForm noun="branch" organizationId={organizationId} access={access} /><CreationForm noun="location" organizationId={organizationId} access={access} /></div>
+    <div className="two-col">{noun !== "location" && <CreationForm noun="branch" organizationId={organizationId} access={access} />}{noun !== "branch" && <CreationForm noun="location" organizationId={organizationId} access={access} />}</div>
   </>;
 }
 

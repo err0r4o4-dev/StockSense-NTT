@@ -1,3 +1,4 @@
+import { openTask } from "./navigation";
 import { randomUUID } from "node:crypto";
 import { expect, test, type APIResponse, type Page } from "@playwright/test";
 
@@ -35,7 +36,7 @@ test.describe("real supplier catalog", () => {
     const otherSupplier = await post("/suppliers", { name: `Other farm ${run}`, lead_time_days: 1 });
     const originalInventory = await get("/inventory");
     const originalMovements = await get("/inventory/movements");
-    await page.getByRole("link", { name: "Catalog", exact: true }).click();
+    await openTask(page, "/catalog/supplier-terms");
     const panel = page.getByRole("region", { name: "Supplier catalog terms" });
     await panel.getByLabel("Catalog supplier").selectOption(supplier.id);
     const saveTerms = async (actorPage: Page, cost: string, moq: string, pack: string) => {
@@ -89,7 +90,7 @@ test.describe("real supplier catalog", () => {
       await expect(actor).toHaveURL(/\/dashboard$/);
       expect((await checked(await actor.request.get(`${origin}/api/v1/me`))).subject).toBe("browser-e2e-operator");
       await actor.getByLabel("Organization", { exact: true }).selectOption(organizationID!);
-      await actor.getByRole("link", { name: "Catalog", exact: true }).click();
+      await openTask(actor, "/catalog/supplier-terms");
       const actorPanel = actor.getByRole("region", { name: "Supplier catalog terms" });
       await actorPanel.getByLabel("Catalog supplier").selectOption(supplier.id);
       await expect(actorPanel.getByRole("cell", { name: "175", exact: true })).toBeVisible();

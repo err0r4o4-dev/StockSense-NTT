@@ -1,3 +1,4 @@
+import { openTask } from "./navigation";
 import { expect, test } from "@playwright/test";
 
 const organization = "00000000-0000-4000-8000-000000000001";
@@ -47,8 +48,9 @@ test.describe("catalog directories presentation (intercepted API)", () => {
         }
         await route.fulfill({ json: body });
       });
-      await page.goto("/catalog");
+      await page.goto("/catalog/products");
       for (const resource of ["products", "suppliers"] as const) {
+        await openTask(page, `/catalog/${resource}`);
         const directory = page.getByRole("region", { name: `${title[resource]} directory`, exact: true });
         await expect(directory.getByRole("row")).toHaveCount(21);
         await expect(directory.getByText(`${title[resource]} 1–20`, { exact: true })).toBeVisible();
@@ -57,7 +59,7 @@ test.describe("catalog directories presentation (intercepted API)", () => {
         await next.focus(); await page.keyboard.press("Enter");
         await expect(directory.getByText(`${title[resource]} 21–21`, { exact: true })).toBeVisible();
         await expect(next).toBeDisabled();
-        if (resource === "products") await expect(page.getByRole("region", { name: "Suppliers directory", exact: true }).getByText("Suppliers 1–20", { exact: true })).toBeVisible();
+        await expect(page.getByRole("region", { name: `${resource === "products" ? "Suppliers" : "Products"} directory`, exact: true })).toHaveCount(0);
         const previous = directory.getByRole("button", { name: `Previous ${resource} page`, exact: true });
         await previous.focus(); await page.keyboard.press("Enter");
         await expect(directory.getByText(`${title[resource]} 1–20`, { exact: true })).toBeVisible();
@@ -68,6 +70,7 @@ test.describe("catalog directories presentation (intercepted API)", () => {
           await expect.poll(async () => scroll.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
         }
       }
+      await openTask(page, "/catalog/products");
       const productDirectory = page.getByRole("region", { name: "Products directory", exact: true });
       await productDirectory.getByRole("button", { name: "Next products page", exact: true }).click();
       await expect(productDirectory.getByText("Products 21–21", { exact: true })).toBeVisible();
@@ -100,6 +103,7 @@ test.describe("catalog directories presentation (intercepted API)", () => {
       await expect.poll(() => reads.some((read) => read.resource === "products" && read.category === "none" && read.offset === 0)).toBe(true);
       await filter.selectOption("");
       await expect(productDirectory.getByText("Products 1–20", { exact: true })).toBeVisible();
+      await openTask(page, "/catalog/suppliers");
       const suppliers = page.getByRole("region", { name: "Suppliers directory", exact: true });
       await suppliers.getByRole("button", { name: "Next suppliers page", exact: true }).click();
       await expect(suppliers.getByText("Suppliers 21–21", { exact: true })).toBeVisible();
@@ -124,6 +128,7 @@ test.describe("catalog directories presentation (intercepted API)", () => {
       await expect(search).toHaveValue("");
       await search.fill("ไทย"); await search.press("Enter");
       await expect(suppliers.getByText("Search ไทย", { exact: true })).toBeVisible();
+      await openTask(page, "/catalog/products");
       const products = page.getByRole("region", { name: "Products directory", exact: true });
       denied = true;
       await products.getByRole("button", { name: "Refresh products directory", exact: true }).click();
@@ -137,7 +142,7 @@ test.describe("catalog directories presentation (intercepted API)", () => {
       await page.reload();
       await expect(products.getByRole("alert")).toHaveText(/Unable to load this data/);
       await expect(page.getByRole("button", { name: "Retry products", exact: true })).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Catalog", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Products", exact: true, level: 1 })).toBeVisible();
       malformed = false;
       await page.getByRole("button", { name: "Retry products", exact: true }).click();
       await products.getByRole("button", { name: "Retry products directory", exact: true }).click();
@@ -147,7 +152,6 @@ test.describe("catalog directories presentation (intercepted API)", () => {
       await productSearch.fill("SKU_"); await productSearch.press("Enter");
       await expect(products.getByText("Product search SKU_", { exact: true })).toBeVisible();
       await page.getByLabel("Organization", { exact: true }).selectOption(otherOrganization);
-      await expect(search).toHaveValue("");
       await expect(productSearch).toHaveValue("");
       await expect(products.getByText("Products 1–20", { exact: true })).toBeVisible();
       await expect(products.getByText("Other products 1 ไทย", { exact: true })).toBeVisible();

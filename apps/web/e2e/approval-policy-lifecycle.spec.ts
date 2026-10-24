@@ -1,3 +1,4 @@
+import { openTask } from "./navigation";
 import { randomUUID } from "node:crypto";
 import { expect, test, type APIResponse } from "@playwright/test";
 
@@ -35,8 +36,7 @@ test.describe("real approval policy lifecycle", () => {
     expect(submitted.approval_steps).toHaveLength(2);
     await page.reload();
     await page.getByLabel("Organization", { exact: true }).selectOption(organization.id);
-    await page.getByRole("link", { name: "Approvals", exact: true }).click();
-    await page.getByRole("button", { name: "Policies", exact: true }).click();
+    await openTask(page, "/approvals/policies");
     await page.getByRole("button", { name: "Edit Original policy", exact: true }).click();
     await page.getByLabel("Policy name").fill("Updated policy");
     await page.getByLabel("Expires after (hours)").fill("48");

@@ -1,3 +1,4 @@
+import { openTask, openCreation } from "./navigation";
 import { randomUUID } from "node:crypto";
 import { expect, test, type APIResponse } from "@playwright/test";
 
@@ -24,7 +25,8 @@ test.describe("real catalog metadata", () => {
     const second = await post("/products", { sku: `META-B-${run}`, name: "Beans", unit: "can", safety_stock_milli: 0 });
     await page.reload();
     await page.getByLabel("Organization", { exact: true }).selectOption(organization.id);
-    await page.getByRole("link", { name: "Catalog", exact: true }).click();
+    await openTask(page, "/catalog/products");
+    await openCreation(page);
     const metadata = page.getByRole("region", { name: "Product metadata", exact: true });
     await expect(metadata).toBeVisible();
     await page.getByLabel("SKU", { exact: true }).fill(`META-C-${run}`);
@@ -38,16 +40,19 @@ test.describe("real catalog metadata", () => {
     await expect(metadata.getByRole("option", { name: `Apples (${product.sku})`, exact: true })).toHaveCount(0);
     await metadata.getByLabel("Search products", { exact: true }).fill("");
     await expect(metadata.getByRole("option", { name: `Apples (${product.sku})`, exact: true })).toHaveCount(1);
-    await metadata.getByLabel("New category", { exact: true }).fill("Pantry");
+    await openTask(page, "/catalog/categories");
+    const categories = page.locator("main");
+    await categories.getByLabel("New category", { exact: true }).fill("Pantry");
     const createdResponse = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/product-categories" && response.request().method() === "POST");
-    await metadata.getByRole("button", { name: "Add category", exact: true }).click();
+    await categories.getByRole("button", { name: "Add category", exact: true }).click();
     const category = await checked(await createdResponse);
-    await expect(metadata.getByRole("listitem").filter({ hasText: "Pantry" })).toBeVisible();
-    await metadata.getByRole("button", { name: "Rename category", exact: true }).click();
-    await metadata.getByLabel("Rename category", { exact: true }).fill("Dry groceries");
+    await expect(categories.getByRole("listitem").filter({ hasText: "Pantry" })).toBeVisible();
+    await categories.getByRole("button", { name: "Rename category", exact: true }).click();
+    await categories.getByLabel("Rename category", { exact: true }).fill("Dry groceries");
     const renamedResponse = page.waitForResponse((response) => response.url().endsWith(`/product-categories/${category.id}`) && response.request().method() === "PATCH");
-    await metadata.getByRole("button", { name: "Save category name" }).click();
+    await categories.getByRole("button", { name: "Save category name" }).click();
     expect((await checked(await renamedResponse)).name).toBe("Dry groceries");
+    await openTask(page, "/catalog/products");
     await metadata.getByLabel("Product", { exact: true }).selectOption(product.id);
     await metadata.getByLabel("Category", { exact: true }).selectOption(category.id);
     const assign = async () => {

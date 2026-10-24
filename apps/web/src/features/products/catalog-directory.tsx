@@ -77,7 +77,7 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
         <option value="active">{tr("Active records")}</option><option value="archived">{tr("Archived records")}</option><option value="all">{tr("All records")}</option>
       </select>
       {resource === "products" && <CatalogCategoryFilter organizationId={organizationId} value={category} onChange={(value) => { setCategory(value); setOffset(0); }} />}
-      <form className="catalog-directory-search" noValidate onSubmit={(event) => {
+      <form data-navigation-safe className="catalog-directory-search" noValidate onSubmit={(event) => {
         event.preventDefault();
         // Product search preserves the existing server pattern, including spaces.
         const term = resource === "suppliers" ? draftSearch.trim() : draftSearch;

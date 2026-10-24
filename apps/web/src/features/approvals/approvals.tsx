@@ -127,22 +127,23 @@ function ApprovalInbox({ canDecide }: { canDecide: boolean }) {
   </>;
 }
 
-function OrganizationApprovals() {
+function OrganizationApprovals({ view }: { view?: string }) {
   const { t: tr } = useI18n();
   const { organizationId } = useOrganization();
-  const [section, setSection] = useState("inbox");
+  const [localSection, setSection] = useState("inbox");
+  const section = view ?? localSection;
   const organizations = useQuery({ queryKey: ["organizations"], queryFn: () => list<{ id: string; role: string }>("/organizations", "") });
   const role = organizations.data?.items.find((organization) => organization.id === organizationId)?.role;
-  return <Page title={tr("Approvals")} description={tr("Review purchase requests, preserve decision history, and configure ordered approval policies.")}>
-    <nav className="approval-sections" aria-label={tr("Approval sections")}>{[["inbox", "Inbox"], ["history", "History"], ["policies", "Policies"]].map(([value, label]) => <button key={value} type="button" aria-pressed={section === value} onClick={() => setSection(value)}>{tr(label)}</button>)}</nav>
+  return <Page title={view ? ({inbox: "Pending approvals", history: "Approval history", policies: "Approval policies"}[view] ?? "Approvals") : tr("Approvals")} description={tr("Review purchase requests, preserve decision history, and configure ordered approval policies.")}>
+    {!view && <nav className="approval-sections" aria-label={tr("Approval sections")}>{[["inbox", "Inbox"], ["history", "History"], ["policies", "Policies"]].map(([value, label]) => <button key={value} type="button" aria-pressed={section === value} onClick={() => setSection(value)}>{tr(label)}</button>)}</nav>}
     {section === "inbox" && <ApprovalInbox canDecide={Boolean(role && ["organization_admin", "purchasing_manager", "branch_manager"].includes(role))} />}
     {section === "history" && <section className="panel"><ApprovalHistory /></section>}
     {section === "policies" && <ApprovalPolicies canManage={role === "organization_admin"} />}
   </Page>;
 }
 
-export function Approvals() {
+export function Approvals({ view }: { view?: string } = {}) {
   const { t: tr } = useI18n();
   const { organizationId } = useOrganization();
-  return organizationId ? <OrganizationApprovals key={organizationId} /> : <Page title={tr("Approvals")} description={tr("Choose an organization to review its approval requests.")}>{null}</Page>;
+  return organizationId ? <OrganizationApprovals key={`${organizationId}:${view}`} view={view} /> : <Page title={view ? ({inbox: "Pending approvals", history: "Approval history", policies: "Approval policies"}[view] ?? "Approvals") : tr("Approvals")} description={tr("Choose an organization to review its approval requests.")}>{null}</Page>;
 }

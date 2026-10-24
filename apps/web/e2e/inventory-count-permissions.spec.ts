@@ -1,3 +1,4 @@
+import { openTask } from "./navigation";
 import { randomUUID } from "node:crypto";
 import { expect, test, type APIResponse, type Page } from "@playwright/test";
 
@@ -53,7 +54,7 @@ test.describe("real stock count permissions", () => {
     const denied = async (actorPage: Page, path: string, data: unknown) => checked(await actorPage.request.post(`${origin}/api/v1${path}`, { headers: { ...headers, "Idempotency-Key": randomUUID() }, data }), 403);
     const openCounts = async (actorPage: Page) => {
       await actorPage.getByLabel("Organization", { exact: true }).selectOption(organization.id);
-      await actorPage.getByRole("link", { name: "Inventory", exact: true }).click();
+      await openTask(actorPage, "/inventory/count-history");
       return actorPage.getByRole("region", { name: "Stock count reconciliation" });
     };
 
@@ -90,6 +91,7 @@ test.describe("real stock count permissions", () => {
       await expect(operatorPanel.getByText("applied", { exact: true })).toBeVisible();
       await expect(operatorPanel.getByRole("button", { name: "Apply snapshot" })).toHaveCount(0);
 
+      await openTask(operator, "/inventory/counts");
       await operatorPanel.getByLabel("Count location", { exact: true }).selectOption(location.id);
       await operatorPanel.getByLabel("Counted product", { exact: true }).selectOption(product.id);
       await operatorPanel.getByLabel("Counted quantity (thousandths)", { exact: true }).fill("9000");
@@ -97,6 +99,7 @@ test.describe("real stock count permissions", () => {
       const createResponse = operator.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/inventory/counts" && response.request().method() === "POST");
       await operatorPanel.getByRole("button", { name: "Save count draft" }).click();
       const draft = await checked(await createResponse);
+      await openTask(operator, "/inventory/count-history");
       await expect(operatorPanel.getByRole("button", { name: "Apply snapshot" })).toBeEnabled();
       await setRole("browser-e2e-operator", "viewer");
       const beforeRevokedAction = await state();
@@ -115,7 +118,7 @@ test.describe("real stock count permissions", () => {
         headers: { Origin: origin, "X-Organization-ID": otherOrganization.id, "Idempotency-Key": randomUUID() },
         data: { subject: "browser-e2e-operator", role: "inventory_operator", branch_ids: [] },
       }));
-      await operator.reload();
+      await operator.goto("/inventory/counts");
       await operator.getByLabel("Organization", { exact: true }).selectOption(otherOrganization.id);
       await expect(operatorPanel.getByRole("button", { name: "Save count draft" })).toBeVisible();
       await expect(operatorPanel.getByLabel("Reconciliation reason")).toHaveValue("");

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { ErrorText } from "../../i18n/error-text";
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
@@ -17,7 +18,7 @@ import "./sales-import.css";
 const labels = { source_id: "Source row ID", product_id: "Product UUID", date: "Sale date", quantity_milli: "Quantity (thousandths)" };
 const emptyMapping = (): SalesMapping => ({ source_id: -1, product_id: -1, date: -1, quantity_milli: -1 });
 
-export function SalesImport() {
+export function SalesImport({ view }: { view?: string } = {}) {
   const { t: tr } = useI18n();
   const { organizationId } = useOrganization();
   const organizations = useQuery({ queryKey: ["organizations"], queryFn: () => list<{ id: string; role?: string }>("/organizations", "") });
@@ -25,16 +26,16 @@ export function SalesImport() {
   const canImport = organizations.isSuccess && Boolean(role && ["organization_admin", "branch_manager", "inventory_operator"].includes(role));
   const me = useQuery({ queryKey: ["me"], queryFn: ({ signal }) => apiRequest<{ subject?: unknown }>("/me", { signal }), enabled: canImport, retry: false });
   const subject = typeof me.data?.subject === "string" ? me.data.subject : "";
-  return <Page title={tr("Sales import")} description={tr("Map and review sales observations before the API validates and saves them. Sales imports never change inventory balances.")}>
+  return <Page title={view === "new" ? "Import sales data" : view === "history" ? "Sales import history" : tr("Sales import")} description={tr("Map and review sales observations before the API validates and saves them. Sales imports never change inventory balances.")}>
     {organizations.isPending && <p role="status"><Text value="Checking import permissions…" /></p>}
     {organizations.isError && <div role="alert"><p><Text value="Unable to verify import permissions." /></p><button onClick={() => void organizations.refetch()}><Text value="Retry permissions" /></button></div>}
-    {organizations.isSuccess && !canImport && <p><Text value="Stock permission is required to import sales. Select an authorized organization or ask its administrator." /></p>}
-    {canImport && <ImportWorkspace key={`${organizationId}:${subject}`} organizationId={organizationId} subject={subject} />}
-    {organizations.isSuccess && role && <ImportHistory key={`history:${organizationId}`} organizationId={organizationId} />}
+    {view !== "history" && organizations.isSuccess && !canImport && <p><Text value="Stock permission is required to import sales. Select an authorized organization or ask its administrator." /></p>}
+    {view !== "history" && canImport && <ImportWorkspace key={`${organizationId}:${subject}`} organizationId={organizationId} subject={subject} historyLink={view === "new"} />}
+    {view !== "new" && organizations.isSuccess && role && <ImportHistory key={`history:${organizationId}`} organizationId={organizationId} />}
   </Page>;
 }
 
-function ImportWorkspace({ organizationId, subject }: { organizationId: string; subject: string }) {
+function ImportWorkspace({ organizationId, subject, historyLink }: { organizationId: string; subject: string; historyLink: boolean }) {
   const { t: tr } = useI18n();
   const form = useForm<{ branch_id: string }>({ defaultValues: { branch_id: "" } });
   const branch = form.watch("branch_id");
@@ -108,7 +109,7 @@ function ImportWorkspace({ organizationId, subject }: { organizationId: string; 
     setReview({ signature, subject, rows: result.rows, issues, referenceIndex: currentReferenceIndex });
   }
 
-  return <section className="panel sales-import" aria-label={tr("Sales CSV review")}>
+  return <section data-navigation-draft data-navigation-dirty={Boolean((fileName || source || branch) && !recovery.result)} className="panel sales-import" aria-label={tr("Sales CSV review")}>
     <h2><Text value="Review a sales export" /></h2>
     <p className="field-help"><Text value="Use a UTF-8 CSV or native XLSX workbook with a header row, up to 4 MiB for Excel or 1 MiB for CSV, 10,000 rows and 50 columns. Choose saved product UUIDs, exact SKUs or barcodes. Quantities are integer thousandths: 1000 means one unit; an explicit 0 records zero sales." /></p>
     <fieldset className="sales-import-fields" disabled={recovery.locked || !recovery.allowed}>
@@ -161,6 +162,7 @@ function ImportWorkspace({ organizationId, subject }: { organizationId: string; 
     </div>}
     {(!recovery.allowed || recovery.denied) && <div><p><Text value="Current import permission is required." /></p><button className="secondary-button" disabled={recovery.working || recovery.checking} onClick={() => void recovery.refreshAccess()}><Text value="Refresh import permissions" /></button></div>}
     {recovery.error && <p className="form-error" role="alert"><ErrorText error={recovery.error} /></p>}
+    {historyLink && recovery.result && <p><Link to="/sales/history"><Text value="Sales import history" /></Link></p>}
     {recovery.result && <p className="success" role="status"><Text value="Import" />{" "}{recovery.result.id}: {recovery.result.inserted} {" "}<Text value="inserted," />{" "}{recovery.result.duplicates} {" "}<Text value="duplicates. Inventory balances were not changed." /></p>}
   </section>;
 }

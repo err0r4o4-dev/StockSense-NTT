@@ -1,3 +1,4 @@
+import { openTask, openCreation } from "./navigation";
 import { expect, test } from "@playwright/test";
 
 test.describe("workflow quantity presentation (intercepted API)", () => {
@@ -23,7 +24,7 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
           await route.fulfill({ json: url.searchParams.get("offset") === "20" ? { items: [], next_offset: null } : { items: Array.from({ length: 20 }, (_, index) => ({ ...saved, id: `10000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}` })), next_offset: 20 } });
         } else await route.fulfill({ json: { items: [], next_offset: null } });
       });
-      await page.goto("/transfers");
+      await page.goto("/transfers/dispatch");
       const dispatch = page.locator("form").filter({ has: page.getByRole("heading", { name: "Dispatch approved transfer", exact: true }) });
       await expect(dispatch.getByLabel("Approved transfer", { exact: true })).toBeEnabled();
       await expect(dispatch.getByRole("option", { name: new RegExp(saved.id) })).toContainText("Saved source warehouse");
@@ -61,12 +62,12 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
           await route.fulfill({ status: writes.filter((item) => item.path === path).length === 1 ? 503 : 409, json: { error: { code: "conflict", message: "Presentation-only ambiguous/rejected result; no receiving persistence." } } });
         } else if (path.endsWith("/me")) await route.fulfill({ json: { subject: "presentation-receiving-operator", memberships: [{ id: organization, organization_id: organization, name: "Presentation organization", role: "inventory_operator", branch_ids: [] }] } });
         else if (path.endsWith("/organizations")) await route.fulfill({ json: { items: [{ id: organization, name: "Presentation organization", role: "inventory_operator" }] } });
-        else await route.fulfill({ json: { items: path.endsWith("/products") ? [{ id: productId, name: "Saved product" }] : [], next_offset: null } });
+        else await route.fulfill({ json: { items: /\/(purchase-orders|transfers)$/.test(path) ? [{ id: documentId, organization_id: organization, status: path.endsWith("/transfers") ? "in_transit" : "released", supplier_name: "Saved supplier", location_name: "Saved location", items: [{ product_id: productId, quantity_milli: 5000, received_milli: 0 }] }] : [], next_offset: null } });
       });
       for (const flow of [{ path: "purchase-orders", heading: "Receive order", idLabel: "Purchase order ID" }, { path: "transfers", heading: "Receive transfer", idLabel: "Transfer ID" }]) {
-        await page.goto(`/${flow.path}`);
+        await page.goto(`/${flow.path}/receive`);
         const receive = page.locator("form").filter({ has: page.getByRole("heading", { name: flow.heading, exact: true }) });
-        await receive.getByLabel(flow.idLabel, { exact: true }).fill(documentId);
+        await receive.getByLabel(flow.idLabel, { exact: true }).selectOption(documentId);
         await receive.getByLabel("Received product", { exact: true }).selectOption(productId);
         await receive.getByLabel("Accepted quantity (thousandths)", { exact: true }).fill("0001250");
         await receive.getByRole("button", { name: flow.heading, exact: true }).click();
@@ -107,14 +108,14 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
               : { json: { items: Array.from({ length: 20 }, (_, index) => ({ ...receipt, id: `20000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}` })), next_offset: 20 } });
         } else await route.fulfill({ json: { items: [], next_offset: null } });
       });
-      await page.goto("/purchase-orders");
+      await page.goto("/purchase-orders/receipts");
       const history = page.getByRole("region", { name: "Goods receipts history", exact: true });
       const summary = history.getByText(`Receipt ${receipt.id}`, { exact: true });
       await summary.focus();
       await page.keyboard.press("Enter");
       const table = history.getByRole("table", { name: `Saved lines for receipt ${receipt.id}` });
       await expect(table).toBeVisible();
-      await expect(table.getByRole("cell", { name: "1250", exact: true })).toBeVisible();
+      await expect(table.getByRole("cell", { name: "1,250", exact: true })).toBeVisible();
       await expect(table.getByText(receipt.items[0].product_id, { exact: true })).toBeVisible();
       await expect(history.locator("details[open]").getByText(receipt.actor, { exact: true })).toBeVisible();
       const scroller = history.getByRole("region", { name: `Scroll saved lines for receipt ${receipt.id}` });
@@ -138,8 +139,8 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
     });
     test(`retains catalog maintenance and term input at ${width}px`, async ({ page }) => {
       const organization = "00000000-0000-4000-8000-000000000001";
-      const product = { id: "10000000-0000-4000-8000-000000000001", name: "Apples", sku: "APPLE", unit: "each", safety_stock_milli: 1000, category_id: null };
-      const supplier = { id: "20000000-0000-4000-8000-000000000001", name: "Farm", lead_time_days: 2 };
+      const product = { organization_id: organization, created_at: "2026-10-20T15:00:00Z", id: "10000000-0000-4000-8000-000000000001", name: "Apples", sku: "APPLE", unit: "each", safety_stock_milli: 1000, category_id: null };
+      const supplier = { organization_id: organization, created_at: "2026-10-20T15:00:00Z", id: "20000000-0000-4000-8000-000000000001", name: "Farm", lead_time_days: 2 };
       const writes: Array<{ path: string; body: Record<string, unknown> }> = [];
       await page.setViewportSize({ width, height: 900 });
       await page.addInitScript((id) => sessionStorage.setItem("stocksense.organizationId", id), organization);
@@ -154,7 +155,7 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
         else if (path.endsWith(`/suppliers/${supplier.id}`)) await route.fulfill({ json: supplier });
         else await route.fulfill({ json: { items: path.endsWith("/products") ? [product] : path.endsWith("/suppliers") ? [supplier] : [], next_offset: null } });
       });
-      await page.goto("/catalog");
+      await page.goto("/catalog/products");
       await page.getByLabel("Product", { exact: true }).selectOption(product.id);
       await page.getByRole("button", { name: "Edit product details", exact: true }).click();
       const safety = page.getByLabel("Product safety stock (thousandths)", { exact: true });
@@ -167,9 +168,10 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
       }
       await safety.fill("0002500");
       await page.getByRole("button", { name: "Save product details", exact: true }).click();
-      await expect(page.getByText("Presentation rejection; no catalog changes saved.", { exact: true })).toBeVisible();
+      await expect(page.getByText("Check the entered values and saved references before trying again.", { exact: true })).toBeVisible();
       expect(writes[0]).toEqual({ path: `/api/v1/products/${product.id}`, body: { sku: "APPLE", name: "Apples", safety_stock_milli: 2500, expected_sku: "APPLE", expected_name: "Apples", expected_safety_stock_milli: 1000 } });
       await page.getByRole("button", { name: "Discard product detail edits", exact: true }).click();
+      await openTask(page, "/catalog/supplier-terms");
       const catalog = page.getByRole("region", { name: "Supplier catalog terms", exact: true });
       await catalog.getByLabel("Catalog supplier", { exact: true }).selectOption(supplier.id);
       await page.getByRole("button", { name: "Edit supplier details", exact: true }).click();
@@ -183,7 +185,7 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
       }
       await lead.fill("000365");
       await page.getByRole("button", { name: "Save supplier details", exact: true }).click();
-      await expect(catalog.getByText("Presentation rejection; no catalog changes saved.", { exact: true })).toBeVisible();
+      await expect(catalog.getByText("Check the entered values and saved references before trying again.", { exact: true })).toBeVisible();
       expect(writes[1]).toEqual({ path: `/api/v1/suppliers/${supplier.id}`, body: { name: "Farm", lead_time_days: 365, expected_name: "Farm", expected_lead_time_days: 2 } });
       await page.getByRole("button", { name: "Discard supplier detail edits", exact: true }).click();
       await catalog.getByLabel("Catalog product", { exact: true }).selectOption(product.id);
@@ -199,7 +201,7 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
         await input.fill("0001");
       }
       await page.getByRole("button", { name: "Save supplier terms", exact: true }).click();
-      await expect(catalog.getByText("Presentation rejection; no catalog changes saved.", { exact: true })).toBeVisible();
+      await expect(catalog.getByText("Check the entered values and saved references before trying again.", { exact: true })).toBeVisible();
       expect(writes[2]).toEqual({ path: "/api/v1/supplier-products", body: { supplier_id: supplier.id, product_id: product.id, unit_cost_minor: 1, moq_milli: 1, pack_milli: 1 } });
       expect(writes).toHaveLength(3);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -219,8 +221,7 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
         else if (path.endsWith("/organizations")) await route.fulfill({ json: { items: [{ id: organization, name: "Presentation organization", role: "organization_admin" }] } });
         else await route.fulfill({ json: { items: [], next_offset: null } });
       });
-      await page.goto("/approvals");
-      await page.getByRole("button", { name: "Policies", exact: true }).click();
+      await page.goto("/approvals/policies");
       await page.getByLabel("Policy name", { exact: true }).fill("Exact policy");
       const amount = page.getByLabel("Minimum amount (minor units)", { exact: true });
       const hours = page.getByLabel("Expires after (hours)", { exact: true });
@@ -242,7 +243,7 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
       await amount.fill("9000000000000000");
       await hours.fill("000720");
       await page.getByRole("button", { name: "Create approval policy", exact: true }).click();
-      await expect(page.getByText("Presentation rejection; no policy saved.", { exact: true })).toBeVisible();
+      await expect(page.getByText("Check the entered values and saved references before trying again.", { exact: true })).toBeVisible();
       expect(writes).toEqual([{ name: "Exact policy", min_amount_minor: 9000000000000000, expires_after_hours: 720, branch_id: null, category_id: null, risk_level: null, require_distinct_approvers: true, steps: [{ approver_role: "branch_manager", allow_self_approval: false }] }]);
       await expect(page.getByText("Approval policy created.", { exact: true })).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -250,7 +251,7 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
 
     test(`preserves descriptive unit conversion text at ${width}px`, async ({ page }) => {
       const organization = "00000000-0000-4000-8000-000000000001";
-      const product = { id: "10000000-0000-4000-8000-000000000001", name: "Apples", sku: "APPLE", unit: "each", safety_stock_milli: 0, category_id: null };
+      const product = { organization_id: organization, created_at: "2026-10-20T15:00:00Z", id: "10000000-0000-4000-8000-000000000001", name: "Apples", sku: "APPLE", unit: "each", safety_stock_milli: 0, category_id: null };
       const writes: Array<Record<string, unknown>> = [];
       await page.setViewportSize({ width, height: 900 });
       await page.addInitScript((id) => sessionStorage.setItem("stocksense.organizationId", id), organization);
@@ -264,7 +265,7 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
         else if (path.endsWith(`/products/${product.id}`)) await route.fulfill({ json: product });
         else await route.fulfill({ json: { items: path.endsWith("/products") ? [product] : [] } });
       });
-      await page.goto("/catalog");
+      await page.goto("/catalog/products");
       await page.getByLabel("Product", { exact: true }).selectOption(product.id);
       await page.getByLabel("Unit name", { exact: true }).fill("case");
       const conversion = page.getByLabel("Conversion (thousandths)", { exact: true });
@@ -279,7 +280,7 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
       }
       await conversion.fill("00012000");
       await page.getByRole("button", { name: "Add unit", exact: true }).click();
-      await expect(page.getByText(/Presentation rejection; no unit saved/)).toBeVisible();
+      await expect(page.getByText("Check the entered values and saved references before trying again.", { exact: true })).toBeVisible();
       expect(writes).toEqual([{ product_id: product.id, name: "case", conversion_milli: 12000 }]);
       await expect(conversion).toHaveValue("00012000");
       await expect(page.getByText("Saved. The server returned the persisted metadata.", { exact: true })).toHaveCount(0);
@@ -301,7 +302,8 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
         else if (path.endsWith("/organizations")) await route.fulfill({ json: { items: [{ id: organization, name: "Presentation organization", role: "organization_admin" }] } });
         else await route.fulfill({ json: { items: /\/(branches|products|suppliers|locations)$/.test(path) ? [{ id: reference, name: "Saved reference", sku: "APPLE", unit: "each", safety_stock_milli: 0, lead_time_days: 0 }] : [] } });
       });
-      await page.goto("/catalog");
+      await page.goto("/catalog/products");
+      await openCreation(page);
       const product = page.locator("form").filter({ has: page.getByRole("heading", { name: "Create product" }) });
       await product.getByLabel("SKU", { exact: true }).fill("NEW");
       await product.getByLabel("Product name", { exact: true }).fill("New apples");
@@ -312,8 +314,10 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
       expect(writes).toHaveLength(0);
       await product.getByLabel("Safety stock (thousandths)", { exact: true }).fill("0");
       await product.getByRole("button", { name: "Create product" }).click();
-      await expect(product.getByRole("alert")).toContainText("Presentation rejection");
+      await expect(product.getByRole("alert")).toContainText("server rejected this creation");
       expect(writes[0].body.safety_stock_milli).toBe(0);
+      await openTask(page, "/catalog/suppliers", true);
+      await openCreation(page);
       const supplier = page.locator("form").filter({ has: page.getByRole("heading", { name: "Create supplier" }) });
       await supplier.getByLabel("Supplier name", { exact: true }).fill("New supplier");
       await supplier.getByLabel("Lead time (days)", { exact: true }).fill("364.99999999999999999");
@@ -322,9 +326,9 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
       expect(writes).toHaveLength(1);
       await supplier.getByLabel("Lead time (days)", { exact: true }).fill("365");
       await supplier.getByRole("button", { name: "Create supplier" }).click();
-      await expect(supplier.getByRole("alert")).toContainText("Presentation rejection");
+      await expect(supplier.getByRole("alert")).toContainText("server rejected this creation");
       expect(writes[1].body.lead_time_days).toBe(365);
-      await page.goto("/intelligence");
+      await openTask(page, "/intelligence/simulations", true);
       const simulation = page.locator("form").filter({ has: page.getByRole("heading", { name: "Run simulation" }) });
       await simulation.getByLabel("Branch", { exact: true }).selectOption(reference);
       await simulation.getByLabel("Product", { exact: true }).selectOption(reference);
@@ -336,7 +340,7 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
       expect(writes).toHaveLength(2);
       await simulation.getByLabel("Arrival day", { exact: true }).fill("89");
       await simulation.getByRole("button", { name: "Run simulation" }).click();
-      await expect(simulation.getByRole("alert")).toContainText("Presentation rejection");
+      await expect(simulation.getByRole("alert")).toContainText("Check the entered values");
       expect(writes[2]).toEqual({ path: "/api/v1/simulations", body: { branch_id: reference, product_id: reference, transfer_milli: 0, purchase_milli: 1000000000000, arrival_day: 89 } });
       await expect(page.locator("body")).toHaveJSProperty("scrollWidth", width);
     });
@@ -360,9 +364,9 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
         else if (path.endsWith("/purchase-orders")) await route.fulfill({ json: { items: [order], next_offset: null } });
         else await route.fulfill({ json: { items: /\/(suppliers|locations)$/.test(path) ? [{ id: reference, name: "Saved reference" }] : [] } });
       });
-      await page.goto("/purchase-orders");
+      await page.goto("/purchase-orders/list");
       const revisions = page.getByRole("region", { name: "Purchase revisions" });
-      await revisions.getByRole("button", { name: "Edit Saved supplier" }).click();
+      await revisions.getByRole("button", { name: "Open document Saved supplier" }).click();
       const quantity = revisions.getByLabel("Quantity 1 (thousandths)", { exact: true });
       await expect(quantity).toHaveValue("2000");
       await quantity.fill("999999999999.99999");
@@ -371,7 +375,7 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
       expect(writes).toHaveLength(0);
       await quantity.fill("0001250");
       await revisions.getByRole("button", { name: "Save draft revision" }).click();
-      await expect(revisions.getByRole("alert")).toContainText("Saved version changed");
+      await expect(revisions.getByRole("alert")).toContainText("This record has changed");
       expect(writes).toEqual([{ version: 4, supplier_id: reference, location_id: reference, expected_date: "2026-10-25", items: [{ product_id: reference, quantity_milli: 1250 }] }]);
       await expect(quantity).toHaveValue("0001250");
       await expect(page.locator("body")).toHaveJSProperty("scrollWidth", width);
@@ -391,9 +395,9 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
           await route.fulfill({ status: 422, json: { error: { code: "validation_error", message: "Presentation rejection; no saved transaction." } } });
         } else if (path.endsWith("/me")) await route.fulfill({ json: { subject: "presentation-workflow-operator", memberships: [{ id: organization, organization_id: organization, name: "Presentation organization", role: "inventory_operator", branch_ids: [] }] } });
         else if (path.endsWith("/organizations")) await route.fulfill({ json: { items: [{ id: organization, name: "Presentation organization", role: "inventory_operator" }] } });
-        else await route.fulfill({ json: { items: /\/(products|locations|suppliers)$/.test(path) ? [{ id: reference, name: "Saved reference" }] : [] } });
+        else await route.fulfill({ json: { items: path.endsWith("/purchase-orders") ? [{ id: reference, organization_id: organization, status: "released", supplier_name: "Saved supplier", location_name: "Saved location", items: [{ product_id: reference, quantity_milli: 1000000000000, received_milli: 0 }] }] : /\/(products|locations|suppliers)$/.test(path) ? [{ id: reference, name: "Saved reference" }] : [], next_offset: null } });
       });
-      await page.goto("/purchase-orders");
+      await page.goto("/purchase-orders/new");
       const create = page.locator("form").filter({ has: page.getByRole("heading", { name: "Create purchase order" }) });
       await create.getByLabel("Supplier", { exact: true }).selectOption(reference);
       await create.getByLabel("Receiving location", { exact: true }).selectOption(reference);
@@ -411,11 +415,12 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
       expect(writes).toHaveLength(0);
       await quantity.fill("0001250");
       await create.getByRole("button", { name: "Create purchase order" }).click();
-      await expect(create.getByRole("alert")).toContainText("Presentation rejection");
+      await expect(create.getByRole("alert")).toContainText("Check the entered values");
       expect(writes).toHaveLength(1);
       expect(writes[0].body.items).toEqual([{ product_id: reference, quantity_milli: 1250 }]);
+      await openTask(page, "/purchase-orders/receive", true);
       const receive = page.locator("form").filter({ has: page.getByRole("heading", { name: "Receive order" }) });
-      await receive.getByLabel("Purchase order ID", { exact: true }).fill(reference);
+      await receive.getByLabel("Purchase order ID", { exact: true }).selectOption(reference);
       await receive.getByLabel("Received product", { exact: true }).selectOption(reference);
       await receive.getByLabel("Accepted quantity (thousandths)", { exact: true }).fill("0");
       await receive.getByLabel("Damaged / rejected quantity (thousandths)", { exact: true }).fill("999999999999.99999");

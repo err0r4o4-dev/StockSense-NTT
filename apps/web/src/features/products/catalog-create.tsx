@@ -38,12 +38,12 @@ function catalogAccess(snapshot: unknown, organizationId: string) {
   return role === "organization_admin" || role === "purchasing_manager";
 }
 
-export function CatalogCreation() {
+export function CatalogCreation({ noun }: { noun?: Noun } = {}) {
   const { organizationId } = useOrganization();
-  return <CreationAccess key={organizationId} organizationId={organizationId} />;
+  return <CreationAccess key={`${organizationId}:${noun}`} organizationId={organizationId} noun={noun} />;
 }
 
-function CreationAccess({ organizationId }: { organizationId: string }) {
+function CreationAccess({ organizationId, noun }: { organizationId: string; noun?: Noun }) {
   const { t: tr } = useI18n();
   const client = useQueryClient();
   const denialKey = ["catalog-create-access-denied", organizationId];
@@ -61,7 +61,7 @@ function CreationAccess({ organizationId }: { organizationId: string }) {
     } catch { /* A failed or untrusted read must not release the denial quarantine. */ }
   };
   if (organizationId && !denial.data && organizations.isSuccess && organizations.fetchStatus === "idle" && catalogAccess(organizations.data, organizationId)) {
-    return <div className="two-col"><CreationForm organizationId={organizationId} noun="product" canSubmit={canSubmit} onDenied={onDenied} /><CreationForm organizationId={organizationId} noun="supplier" canSubmit={canSubmit} onDenied={onDenied} /></div>;
+    return <div className="two-col">{noun !== "supplier" && <CreationForm organizationId={organizationId} noun="product" canSubmit={canSubmit} onDenied={onDenied} />}{noun !== "product" && <CreationForm organizationId={organizationId} noun="supplier" canSubmit={canSubmit} onDenied={onDenied} />}</div>;
   }
   return <section className="panel" aria-label={tr("Catalog creation access")}>
     <p role={organizations.isFetching ? "status" : undefined}>{organizations.isFetching ? tr("Checking catalog permissions…") : tr("Current catalog permission is required to create products and suppliers.")}</p>

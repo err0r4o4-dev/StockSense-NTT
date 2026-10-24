@@ -1,3 +1,4 @@
+import { openTask } from "./navigation";
 import { expect, test } from "@playwright/test";
 
 const organization = "00000000-0000-4000-8000-000000000001";
@@ -32,10 +33,10 @@ test.describe("catalog edit recovery presentation (intercepted API)", () => {
       });
       const select = async () => { await page.getByLabel(noun === "product" ? "Product" : "Catalog supplier", { exact: true }).selectOption(id); };
       const titleCase = noun === "product" ? "Product" : "Supplier";
-      await page.goto("/catalog"); await select();
+      await page.goto(`/catalog/${noun}s`); await select();
       await page.getByRole("button", { name: `Edit ${noun} details`, exact: true }).click();
       await page.getByLabel(`${titleCase} display name`).fill("Revised ไทย");
-      if (noun === "product") await page.getByLabel("Product SKU").fill("NEW");
+      if (noun === "product") await page.getByLabel("Product SKU", { exact: true }).fill("NEW");
       await page.getByLabel(noun === "product" ? "Product safety stock (thousandths)" : "Supplier lead time (days)").fill(noun === "product" ? "0002500" : "0004");
       await page.getByRole("button", { name: `Save ${noun} details`, exact: true }).click();
       await expect(page.getByRole("button", { name: "Retry same detail update" })).toBeVisible();
@@ -47,11 +48,9 @@ test.describe("catalog edit recovery presentation (intercepted API)", () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await page.getByRole("button", { name: "EN", exact: true }).click();
       // Client navigation keeps only the application session memory; a hard reload has no durable guarantee.
-      if (width === 390) await page.getByRole("button", { name: "Open navigation" }).click();
-      await page.getByRole("link", { name: "Locations", exact: true }).click();
-      await expect(page.getByRole("heading", { name: "Branches & locations" })).toBeVisible();
-      if (width === 390) await page.getByRole("button", { name: "Open navigation" }).click();
-      await page.getByRole("link", { name: "Catalog", exact: true }).click();
+      await openTask(page, "/locations/branches", true);
+      await expect(page.getByRole("heading", { name: "Branches", level: 1 })).toBeVisible();
+      await openTask(page, `/catalog/${noun}s`);
       await select();
       await expect(page.getByLabel(`${titleCase} display name`)).toHaveValue("Revised ไทย");
       await expect(page.getByRole("button", { name: "Retry same detail update" })).toBeVisible();

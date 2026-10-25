@@ -46,10 +46,18 @@ it("opens submenu tasks with keyboard and retains active selection after switchi
   await userEvent.keyboard("{Enter}");
   expect(parent).toHaveAttribute("aria-expanded", "false");
   await userEvent.keyboard("{Enter}");
-  await userEvent.click(screen.getByRole("link", { name: "Create purchase order" }));
-  expect(await screen.findByRole("heading", { level: 1, name: "Create purchase order" })).toBeVisible();
+  await userEvent.click(screen.getByRole("link", { name: "Purchase order list" }));
+  expect(await screen.findByRole("heading", { level: 1, name: "Purchase order list" })).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Inventory" }));
-  expect(screen.getByRole("link", { name: "Create purchase order" })).toHaveAttribute("aria-current", "page");
+  expect(screen.getByRole("link", { name: "Purchase order list" })).toHaveAttribute("aria-current", "page");
+});
+
+it("does not expose create shortcuts that are already available as list page actions", async () => {
+  mount("/dashboard");
+
+  for (const createLabel of ["Create purchase order", "Create transfer", "Create replenishment"] as const) {
+    expect(screen.queryByRole("link", { name: createLabel })).not.toBeInTheDocument();
+  }
 });
 
 it.each([

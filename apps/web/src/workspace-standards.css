@@ -5,7 +5,7 @@
 .app-shell .page-actions:empty { display: none; }
 .app-shell .page-actions .task-create-trigger { min-height: 44px; overflow-wrap: anywhere; text-align: center; white-space: normal; }
 .app-shell .page > .panel, .app-shell .page > .selected-record { margin-bottom: 24px; }
-.app-shell .collection-tools { align-items: start; background: #f4f9f6; border-radius: 10px; display: grid; gap: 16px; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); padding: 16px; }
+.app-shell .collection-tools { align-items: start; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); }
 .app-shell .collection-tools > * { min-width: 0; }
 .app-shell .collection-tools label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
 .app-shell .collection-tools .catalog-category-filter { margin: 0; }
@@ -27,7 +27,7 @@
 .app-shell .inventory-filter-form { background: #f4f9f6; border-radius: 10px; padding: 16px; }
 .app-shell .workspace-filter-form { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; }
 .app-shell .workspace-filter-form > h2 { grid-column: 1 / -1; margin: 0; }
-.app-shell .workspace-filter-form > button { grid-column: 1 / -1; justify-self: start; }
+.app-shell .workspace-filter-form > .form-actions { grid-column: 1 / -1; }
 @media (max-width: 900px) {
   .app-shell .collection-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .app-shell .collection-tools .collection-search { grid-column: 1 / -1; }

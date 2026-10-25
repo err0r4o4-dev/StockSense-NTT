@@ -37,7 +37,7 @@ export function TaskNavigation({ onNavigate }: { onNavigate: () => void }) {
       <button type="button" className={active?.path === path ? "navigation-toggle current" : "navigation-toggle"} aria-expanded={open} aria-controls={id} onClick={() => setExpanded((previous) => ({ ...previous, [path]: !(previous[path] ?? true) }))}>
         <Icon aria-hidden="true" size={19} /><span>{t(label)}</span><ChevronDown aria-hidden="true" size={16} className={open ? "expanded" : ""} />
       </button>
-      <div id={id} className="navigation-children" hidden={!open}>{tasks.map((entry) => <NavLink key={entry.path} to={entry.path} onClick={onNavigate}>{t(entry.label)}</NavLink>)}</div>
+      <div id={id} className="navigation-children" hidden={!open}>{tasks.filter((entry) => !entry.hidden).map((entry) => <NavLink key={entry.path} to={entry.path} onClick={onNavigate}>{t(entry.label)}</NavLink>)}</div>
     </div>;
   })}</nav>;
 }

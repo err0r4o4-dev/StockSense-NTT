@@ -1,4 +1,4 @@
-import { ChartNoAxesCombined } from "lucide-react";
+import { ChartNoAxesCombined, RotateCcw, Search } from "lucide-react";
 import { useRetainedRequest } from "../lib/use-retained-request";
 import { ActionDialog, DialogForm, DialogLifecycle, DialogSubmit } from "../ui/action-dialog";
 import { ErrorText } from "../i18n/error-text";
@@ -73,11 +73,11 @@ export function Intelligence({ view }: { view?: string } = {}) {
       { name: "branch_id", label: "Branch", resource: "branches" },
       { name: "product_id", label: "Product", resource: "products" },
     ]} />}
-    {(!view || view === "risks") && <form data-navigation-safe className="panel form-panel workspace-filter-form" onSubmit={filterForm.handleSubmit((values) => { setFilter(values); explanation.reset(); })}>
+    {(!view || view === "risks") && <form data-navigation-safe className="panel form-panel inventory-filter-form workspace-filter-form" onSubmit={filterForm.handleSubmit((values) => { setFilter(values); explanation.reset(); })}>
       <h2><Text value="Risk and recommendation filter" /></h2>
       <ReferenceSelect resource="branches" label={tr("Branch")} name="branch_id" register={filterForm.register} />
       <ReferenceSelect resource="products" label={tr("Product")} name="product_id" register={filterForm.register} />
-      <button className="button"><Text value="Load intelligence" /></button>
+      <div className="form-actions"><button className="button"><Search size={17} aria-hidden="true" /><Text value="Apply filters" /></button><button type="button" className="secondary-button" onClick={() => { filterForm.reset({ branch_id: "", product_id: "" }); setFilter({ branch_id: "", product_id: "" }); explanation.reset(); }}><RotateCcw size={16} aria-hidden="true" /><Text value="Clear filters" /></button></div>
     </form>}
     {(!view || view === "risks") && (filters ? <ActionDialog key={`${organizationId}:${filters}`} title="Explain current forecast" triggerLabel="Explain current forecast" triggerIcon={false} size="small">
       <DialogLifecycle dirty={false} busy={explanation.isPending || explanationRequest.pending} uncertain={explanationRequest.uncertain} success={explanation.isSuccess} />

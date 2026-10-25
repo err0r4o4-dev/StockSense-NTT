@@ -3,5 +3,6 @@
   "Clear filters": "ล้างตัวกรอง",
   "View details for {p0}": "ดูรายละเอียด {p0}",
   "View details": "ดูรายละเอียด",
-  "Product details saved.": "บันทึกรายละเอียดสินค้าแล้ว"
+  "Product details saved.": "บันทึกรายละเอียดสินค้าแล้ว",
+  "Search supplier names, then choose a saved supplier to view its terms.": "ค้นหาชื่อผู้จำหน่าย แล้วเลือกผู้จำหน่ายที่บันทึกไว้เพื่อดูเงื่อนไข"
 }

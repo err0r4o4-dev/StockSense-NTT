@@ -33,7 +33,7 @@ type Item = Record<string, unknown> & { id?: string; name?: string; code?: strin
 
 const workspaceSearchEntries: Array<{ path: string; label: string; parent?: string; Icon: typeof navigation[number]["icon"] }> = navigation.flatMap(({ path, label, icon: Icon, tasks }) => [
   { path, label, Icon },
-  ...tasks.map((task) => ({ path: task.path, label: task.label, parent: label, Icon })),
+  ...tasks.filter((task) => !task.hidden).map((task) => ({ path: task.path, label: task.label, parent: label, Icon })),
 ]);
 
 function ErrorState({ error, retry }: { error: unknown; retry: () => void }) {

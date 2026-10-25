@@ -35,7 +35,7 @@ it("applies draft search and status together only on submit", async () => {
   fireEvent.change(directory.getByLabelText("Catalog status"), { target: { value: "all" } });
   await new Promise((resolve) => setTimeout(resolve, 400));
   expect(fetcher.mock.calls).toHaveLength(before);
-  fireEvent.click(directory.getByRole("button", { name: "Search" }));
+  fireEvent.click(directory.getByRole("button", { name: "Apply filters" }));
   await waitFor(() => expect(fetcher.mock.calls.some(([input]) => {
     const url = new URL(String(input), "http://localhost");
     return url.searchParams.get("search") === "  SKU_ %  " && url.searchParams.get("status") === "all";

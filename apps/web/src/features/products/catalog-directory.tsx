@@ -86,7 +86,7 @@ function Directory({ organizationId, resource, onSelect, selectedID }: { organiz
       <RefreshCw size={16} aria-hidden="true" />{tr(label.refresh)}
     </LiveRefresh>} />
     {!organizationId ? <p><Text value="Select an organization to browse the catalog directory." /></p> : <>
-      <form data-navigation-safe className="catalog-directory-search collection-tools" noValidate onSubmit={(event) => { event.preventDefault(); applySearch(); }}>
+      <form data-navigation-safe className="inventory-filter-form catalog-directory-search collection-tools" noValidate onSubmit={(event) => { event.preventDefault(); applySearch(); }}>
         <div className="collection-search">
         <label htmlFor={searchID}>{tr(resource === "products" ? "Search product SKU or name" : "Search supplier names")}</label>
         <input id={searchID} className="input" type="search" value={draftSearch} aria-invalid={searchError} aria-describedby={`${searchID}-help${searchError ? ` ${searchID}-error` : ""}`} onChange={(event) => { setDraftSearch(event.target.value); setSearchError(false); }} />
@@ -98,10 +98,10 @@ function Directory({ organizationId, resource, onSelect, selectedID }: { organiz
         </div>
         {resource === "products" && <CatalogCategoryFilter organizationId={organizationId} value={draftCategory} onChange={setDraftCategory} />}
         <div className="form-actions collection-submit">
-          <button type="submit" className="secondary-button"><Search size={16} aria-hidden="true" />{tr("Search")}</button>
+          <button type="submit" className="button"><Search size={16} aria-hidden="true" />{tr("Apply filters")}</button>
           <button type="button" className="secondary-button" disabled={!draftSearch && !search && !draftCategory && !category && draftStatus === "active" && status === "active"} onClick={() => { setDraftSearch(""); setSearch(""); setDraftCategory(""); setCategory(""); setDraftStatus("active"); setStatus("active"); setSearchError(false); setOffset(0); }}><RotateCcw size={16} aria-hidden="true" />{tr("Clear filters")}</button>
         </div>
-        <p id={`${searchID}-help`} className="field-help collection-help">{tr("Press Enter or Search to apply all filters.")}</p>
+        <p id={`${searchID}-help`} className="field-help filter-help collection-help">{tr("Press Enter or Search to apply all filters.")}</p>
         {searchError && <p id={`${searchID}-error`} role="alert"><Text value="Use at most 200 characters for supplier search." /></p>}
       </form>
       {search && <p aria-live="polite">{tr("Search results for “{p0}”", { p0: search })}</p>}

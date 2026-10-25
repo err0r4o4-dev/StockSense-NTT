@@ -21,6 +21,7 @@ import { productDetailSchema } from "./catalog-detail-contract";
 import { useSupplierTermEligibility } from "./supplier-term-eligibility";
 import { ActionDialog, DialogSubmit, useActionDialog, useDialogForm } from "../../ui/action-dialog";
 import { FormActions, PaginationBar, SectionHeader } from "../../ui/operational-primitives";
+import { Search, RotateCcw } from "lucide-react";
 
 const integerField = (minimum: number, maximum: number) => z.string().max(32, "Use at most 32 digits.").regex(/^\d+$/, "Enter an exact whole integer.").refine((value) => Number(value) >= minimum && Number(value) <= maximum, `Enter an integer from ${minimum} to ${maximum}.`);
 const termsSchema = z.object({
@@ -58,7 +59,7 @@ function SupplierCatalogWorkspace({ organizationId, detailsOnly, selectedSupplie
     {organizations.isPending && <p role="status"><Text value="Checking catalog permissions…" /></p>}
     {organizations.isError && <div role="alert"><p><Text value="Unable to verify catalog permissions." /></p><button onClick={() => void organizations.refetch()}><Text value="Retry catalog permissions" /></button></div>}
     {organizations.isSuccess && !canWrite && <p><Text value="Catalog permission is required to save terms. Saved terms are read-only." /></p>}
-    {selectedSupplierID === undefined && <><form data-navigation-safe className="catalog-directory-search" noValidate onSubmit={(event) => {
+    {selectedSupplierID === undefined && <><form data-navigation-safe className="inventory-filter-form catalog-directory-search" noValidate onSubmit={(event) => {
       event.preventDefault();
       const term = draftSearch.trim();
       if (Array.from(term).length > 200) { setSearchError(true); return; }
@@ -69,9 +70,10 @@ function SupplierCatalogWorkspace({ organizationId, detailsOnly, selectedSupplie
       <p id={`${searchID}-help`} className="field-help"><Text value="Search saved supplier names." /></p>
       {searchError && <p id={`${searchID}-error`} role="alert"><Text value="Use at most 200 characters for supplier search." /></p>}
       <FormActions>
-        <button type="submit" className="secondary-button"><Text value="Find supplier choices" /></button>
-        <button type="button" className="secondary-button" disabled={!search && !draftSearch} onClick={() => { setSearch(""); setDraftSearch(""); setSearchError(false); }}><Text value="Clear supplier choice search" /></button>
+        <button type="submit" className="button"><Search size={17} aria-hidden="true" /><Text value="Apply filters" /></button>
+        <button type="button" className="secondary-button" disabled={!search && !draftSearch} onClick={() => { setSearch(""); setDraftSearch(""); setSearchError(false); }}><RotateCcw size={16} aria-hidden="true" /><Text value="Clear filters" /></button>
       </FormActions>
+      <p className="field-help filter-help"><Text value="Search supplier names, then choose a saved supplier to view its terms." /></p>
     </form>
     {search && <p aria-live="polite">{tr("Search results for “{p0}”", { p0: search })}</p>}
     <SupplierChoiceSelect organizationId={organizationId} search={search} register={selection.register} /></>}

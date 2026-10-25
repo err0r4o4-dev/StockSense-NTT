@@ -113,7 +113,7 @@ it("applies supplier search and clearing on explicit submission", async () => {
   await waitFor(() => expect(view.queryByText('Search results for “Vendor”')).not.toBeInTheDocument());
   expect(input).toHaveValue("");
   expect(view.getByRole("button", { name: "Refresh suppliers directory" })).toBeVisible();
-  expect(view.getByRole("button", { name: "Search" })).toBeVisible();
+  expect(view.getByRole("button", { name: "Apply filters" })).toBeVisible();
 });
 
 it("preserves product search across pages/category/locale and resets it for a different tenant", async () => {

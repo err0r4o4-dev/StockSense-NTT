@@ -2652,6 +2652,10 @@ components:
           nullable: true
         location_name:
           type: string
+        branch_id:
+          $ref: '#/components/schemas/UUID'
+        branch_name:
+          type: string
         items:
           type: array
           items:
@@ -2694,6 +2698,10 @@ components:
         product_name:
           type: string
         location_name:
+          type: string
+        branch_id:
+          $ref: '#/components/schemas/UUID'
+        branch_name:
           type: string
     AuditEvent:
       type: object
@@ -2860,6 +2868,26 @@ components:
         - $ref: '#/components/parameters/Organization'
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Offset'
+        - name: branch_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/UUID'
+          description: Optional authorized branch UUID; applied before pagination.
+        - name: search
+          in: query
+          schema:
+            type: string
+            maxLength: 200
+          description: Optional case-insensitive location name or ID substring.
+        - name: kind
+          in: query
+          schema:
+            type: string
+            enum:
+              - shelf
+              - backroom
+              - warehouse
+          description: Optional location kind.
       responses:
         '200':
           description: Successful list response.
@@ -3091,6 +3119,22 @@ components:
         - $ref: '#/components/parameters/Organization'
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Offset'
+        - name: branch_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/UUID'
+          description: Optional authorized branch UUID; applied before pagination.
+        - name: search
+          in: query
+          schema:
+            type: string
+            maxLength: 200
+          description: Optional case-insensitive location name or ID substring.
+        - name: product_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/UUID'
+          description: Optional product UUID.
       responses:
         '200':
           description: Successful list response.
@@ -3509,6 +3553,17 @@ components:
         - $ref: '#/components/parameters/Organization'
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Offset'
+        - name: branch_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/UUID'
+          description: Optional authorized branch UUID; applied before pagination.
+        - name: search
+          in: query
+          schema:
+            type: string
+            maxLength: 200
+          description: Optional case-insensitive location name or ID substring.
       responses:
         '200':
           description: Successful list response.

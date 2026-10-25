@@ -68,7 +68,7 @@ it("uses sentinel pages, retries the current offset and forces latest-page refre
   await screen.findByText("Saved count location 21", { selector: "strong" });
   fireEvent.click(history().getByRole("button", { name: "Refresh latest counts" }));
   await screen.findByText("Saved count location 1", { selector: "strong" });
-  const reads = fetcher.mock.calls.map(([url]) => new URL(String(url), "http://localhost"));
+  const reads = fetcher.mock.calls.map(([url]) => new URL(String(url), "http://localhost")).filter((url) => url.pathname.endsWith("/inventory/counts"));
   expect(reads.every((url) => url.searchParams.get("limit") === "21")).toBe(true);
   expect(reads.map((url) => url.searchParams.get("offset"))).toEqual(["0", "20", "20", "20", "0"]);
 });

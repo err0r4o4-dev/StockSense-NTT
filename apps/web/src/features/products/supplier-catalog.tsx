@@ -68,11 +68,13 @@ function SupplierCatalogWorkspace({ organizationId, detailsOnly, selectedSupplie
       <Field label={tr("Find a catalog supplier")} error={searchError ? tr("Use at most 200 characters for supplier search.") : undefined}>
         <input id={searchID} className="input" type="search" value={draftSearch} aria-invalid={searchError} aria-describedby={`${searchID}-help`} onChange={(event) => { setDraftSearch(event.target.value); setSearchError(false); }} />
       </Field>
-      <FormActions>
-        <button type="submit" className="button"><Search size={17} aria-hidden="true" /><Text value="Apply filters" /></button>
-        <button type="button" className="secondary-button" disabled={!search && !draftSearch} onClick={() => { setSearch(""); setDraftSearch(""); setSearchError(false); }}><RotateCcw size={16} aria-hidden="true" /><Text value="Clear filters" /></button>
-      </FormActions>
-      <p id={`${searchID}-help`} className="field-help filter-help"><Text value="Search supplier names, then choose a saved supplier to view its terms." /></p>
+      <div className="catalog-search-footer">
+        <FormActions>
+          <button type="submit" className="button"><Search size={17} aria-hidden="true" /><Text value="Apply filters" /></button>
+          <button type="button" className="secondary-button" disabled={!search && !draftSearch} onClick={() => { setSearch(""); setDraftSearch(""); setSearchError(false); }}><RotateCcw size={16} aria-hidden="true" /><Text value="Clear filters" /></button>
+        </FormActions>
+        <p id={`${searchID}-help`} className="field-help filter-help"><Text value="Search supplier names, then choose a saved supplier to view its terms." /></p>
+      </div>
     </form>
     {search && <p aria-live="polite">{tr("Search results for “{p0}”", { p0: search })}</p>}
     <SupplierChoiceSelect organizationId={organizationId} search={search} register={selection.register} /></>}

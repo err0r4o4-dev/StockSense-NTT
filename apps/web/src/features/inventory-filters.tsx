@@ -32,6 +32,21 @@ export function InventoryFilters({ onApply }: { onApply: (filter: InventoryFilte
       <option value="available_asc">{t("Available: low to high")}</option><option value="available_desc">{t("Available: high to low")}</option><option value="updated_desc">{t("Recently updated")}</option>
     </Select></Field>
     <FormActions><button type="submit" className="button"><Search size={17} aria-hidden="true" />{t("Apply filters")}</button><button type="button" className="secondary-button" onClick={() => { reset(emptyInventoryFilter); onApply(emptyInventoryFilter); }}><RotateCcw size={16} aria-hidden="true" />{t("Clear filters")}</button></FormActions>
-    <p className="field-help filter-help">{t("Search and filters cover all stock records you can access. Leave branch and location blank to include all.")}</p>
+    <p className="field-help filter-help">{t("Press Enter or Search to apply all filters.")}</p>
+  </form>;
+}
+
+export type LocationHistoryFilter = { branch_id: string; location_id: string; product_id?: string };
+const emptyLocationHistoryFilter: LocationHistoryFilter = { branch_id: "", location_id: "", product_id: "" };
+
+export function LocationHistoryFilters({ onApply, includeProduct = false }: { onApply: (filter: LocationHistoryFilter) => void; includeProduct?: boolean }) {
+  const { t } = useI18n();
+  const { register, handleSubmit, reset } = useForm<LocationHistoryFilter>({ defaultValues: emptyLocationHistoryFilter });
+  return <form data-navigation-safe className="inventory-filter-form" noValidate onSubmit={handleSubmit((value) => onApply({ ...value, branch_id: value.branch_id.trim(), location_id: value.location_id.trim(), product_id: value.product_id?.trim() }))}>
+    <ReferenceSelect resource="branches" label={t("Branch (all by default)")} name="branch_id" register={register} paginated validatePage={validateChoices} />
+    <ReferenceSelect resource="locations" label={t("Location (all by default)")} name="location_id" register={register} paginated validatePage={validateChoices} />
+    {includeProduct && <ReferenceSelect resource="products" label={t("Product (all by default)")} name="product_id" register={register} paginated validatePage={validateChoices} />}
+    <FormActions><button type="submit" className="button"><Search size={17} aria-hidden="true" />{t("Apply filters")}</button><button type="button" className="secondary-button" onClick={() => { reset(emptyLocationHistoryFilter); onApply(emptyLocationHistoryFilter); }}><RotateCcw size={16} aria-hidden="true" />{t("Clear filters")}</button></FormActions>
+    <p className="field-help filter-help">{t("Press Enter or Search to apply all filters.")}</p>
   </form>;
 }

@@ -9,7 +9,7 @@ import { ApiError, apiRequest } from "../lib/api";
 import { Field, fieldClass, useOrganization } from "../app";
 import { ValidatedReferenceSelect } from "./validated-reference-select";
 
-type Resource = Record<string, unknown> & { id?: string; name?: string; sku?: string; code?: string };
+type Resource = Record<string, unknown> & { id?: string; name?: string; sku?: string; code?: string; branch_name?: string; kind?: string };
 type ResourceName = "branches" | "locations" | "products" | "suppliers" | "product-categories";
 
 const PAGE_SIZE = 20;
@@ -25,7 +25,8 @@ function accessDenied(error: unknown) { return error instanceof ApiError && (err
 function resourceLabel(resource: Resource) {
   const primary = resource.name ?? resource.sku ?? resource.code ?? resource.id;
   const secondary = resource.sku ?? resource.code;
-  return secondary && secondary !== primary ? `${primary} (${secondary})` : String(primary);
+  const base = secondary && secondary !== primary ? `${primary} (${secondary})` : String(primary);
+  return resource.branch_name ? `${resource.branch_name} · ${base}${resource.kind ? ` (${resource.kind})` : ""}` : base;
 }
 
 export interface ReferenceSelectProps<T extends FieldValues> {

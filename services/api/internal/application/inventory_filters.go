@@ -10,6 +10,24 @@ type inventoryFilters struct {
 	search, branch, location, orderBy string
 }
 
+type locationHistoryFilters struct {
+	branch, location, product string
+}
+
+func parseLocationHistoryFilters(request *http.Request) (locationHistoryFilters, error) {
+	query, err := url.ParseQuery(request.URL.RawQuery)
+	if err != nil {
+		return locationHistoryFilters{}, invalid("Invalid history filter parameters.")
+	}
+	filters := locationHistoryFilters{branch: query.Get("branch_id"), location: query.Get("location_id"), product: query.Get("product_id")}
+	for _, id := range []string{filters.branch, filters.location, filters.product} {
+		if id != "" && !validID(id) {
+			return filters, invalid("Invalid history filter identifier.")
+		}
+	}
+	return filters, nil
+}
+
 func parseInventoryFilters(request *http.Request) (inventoryFilters, error) {
 	query, err := url.ParseQuery(request.URL.RawQuery)
 	if err != nil {

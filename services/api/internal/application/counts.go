@@ -25,10 +25,24 @@ type countInput struct {
 
 func (api *API) countRoutes(router chi.Router) {
 	api.route(router, "GET", "/inventory/counts", "read", func(session *session, request *http.Request, _ []byte) (any, error) {
+		filters, err := parseLocationHistoryFilters(request)
+		if err != nil {
+			return nil, err
+		}
+		if filters.branch != "" {
+			if err := session.branch(filters.branch); err != nil {
+				return nil, err
+			}
+		}
+		if filters.location != "" {
+			if err := session.location(filters.location); err != nil {
+				return nil, err
+			}
+		}
 		limit, offset := bounds(request)
-		return session.list(`SELECT c.*,l.name AS location_name,
+		return session.list(`SELECT c.*,l.name AS location_name,l.branch_id,b.name AS branch_name,
    (SELECT coalesce(jsonb_agg(to_jsonb(i)||jsonb_build_object('sku',p.sku,'product_name',p.name) ORDER BY p.sku),'[]'::jsonb) FROM stock_count_items i JOIN products p ON p.organization_id=i.organization_id AND p.id=i.product_id WHERE i.organization_id=c.organization_id AND i.stock_count_id=c.id) AS items
-   FROM stock_counts c JOIN locations l ON l.organization_id=c.organization_id AND l.id=c.location_id WHERE c.organization_id=$1 AND (cardinality($2::uuid[])=0 OR l.branch_id=ANY($2::uuid[])) ORDER BY c.created_at DESC,c.id LIMIT $3 OFFSET $4`, session.org, session.branches, limit, offset)
+   FROM stock_counts c JOIN locations l ON l.organization_id=c.organization_id AND l.id=c.location_id JOIN branches b ON b.organization_id=l.organization_id AND b.id=l.branch_id WHERE c.organization_id=$1 AND (cardinality($2::uuid[])=0 OR l.branch_id=ANY($2::uuid[])) AND (NULLIF($5,'')::uuid IS NULL OR l.branch_id=NULLIF($5,'')::uuid) AND (NULLIF($6,'')::uuid IS NULL OR l.id=NULLIF($6,'')::uuid) ORDER BY c.created_at DESC,c.id LIMIT $3 OFFSET $4`, session.org, session.branches, limit, offset, filters.branch, filters.location)
 	})
 	api.route(router, "POST", "/inventory/counts", "stock", func(session *session, _ *http.Request, data []byte) (any, error) {
 		var input countInput

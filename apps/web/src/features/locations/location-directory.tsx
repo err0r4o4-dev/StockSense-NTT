@@ -8,7 +8,11 @@ import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
 import { CopyValue, DetailFields, RecordDetails, TableIdentity } from "../../ui/table-content";
 import { ApiError, apiRequest } from "../../lib/api";
-import { PaginationBar } from "../../ui/operational-primitives";
+import { FormActions, PaginationBar } from "../../ui/operational-primitives";
+import { Field } from "../../app";
+import { useForm } from "react-hook-form";
+import { Search, RotateCcw } from "lucide-react";
+import { ReferenceSelect } from "../reference-selects";
 import { branchChoiceSchema } from "./branch-choice-contract";
 import "./location-directory.css";
 
@@ -44,13 +48,19 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
   const { t: tr, locale } = useI18n();
   const client = useQueryClient();
   const [offset, setOffset] = useState(0);
-  const queryKey = [resource, organizationId, "directory", offset] as const;
+  const [filter, setFilter] = useState({ branch_id: "", search: "", kind: "" });
+  const params = new URLSearchParams();
+  if (filter.branch_id) params.set("branch_id", filter.branch_id);
+  if (filter.search) params.set("search", filter.search);
+  if (filter.kind) params.set("kind", filter.kind);
+  const filters = params.toString();
+  const queryKey = filters ? [resource, organizationId, "directory", offset, filters] as const : [resource, organizationId, "directory", offset] as const;
   const denialKey = useMemo(() => ["location-directory-read-denied", resource, organizationId] as const, [resource, organizationId]);
   const denial = useQuery({ queryKey: denialKey, queryFn: () => 0, initialData: 0, enabled: false, gcTime: Infinity });
   const query = useQuery({
     queryKey, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false,
     queryFn: async ({ signal }) => {
-      try { return readPage(await apiRequest<unknown>(`/${resource}?limit=${pageSize + 1}&offset=${offset}`, { organizationId, signal }), resource, organizationId); }
+        try { return readPage(await apiRequest<unknown>(`/${resource}?limit=${pageSize + 1}&offset=${offset}${filters ? `&${filters}` : ""}`, { organizationId, signal }), resource, organizationId); }
       catch (error) {
         if (error instanceof ApiError && (error.status === 401 || error.status === 403)) client.setQueryData<number>(denialKey, (value = 0) => value + 1);
         throw error;
@@ -85,13 +95,14 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
   const refresh = () => {
     if (client.getQueryState(queryKey)?.fetchStatus !== "idle" || (client.getQueryData<number>(denialKey) ?? 0) > 0) return;
     setOffset(0);
-    void client.invalidateQueries({ queryKey: [resource, organizationId, "directory", 0], exact: true, refetchType: "all" });
+    void client.invalidateQueries({ queryKey: filters ? [resource, organizationId, "directory", 0, filters] : [resource, organizationId, "directory", 0], exact: true, refetchType: "all" });
   };
   const label = labels[resource];
   return <section className="panel location-directory" aria-label={tr(label.title)}>
     <h2>{tr(label.title)}</h2>
     <p className="field-help"><Text value="Browse saved branches and locations." /></p>
     <LiveRefresh type="button" className="secondary-button" disabled={busy || denial.data > 0} onClick={refresh}>{tr(label.refresh)}</LiveRefresh>
+    {resource === "locations" && <LocationFilters onApply={(value) => { setFilter(value); setOffset(0); }} />}
     {busy ? <p role="status">{tr(label.loading)}</p>
       : !data ? <div role="alert" className="form-error"><p>{tr(denial.data > 0 ? "Permission required" : "Unable to load this data")}</p><button type="button" className="secondary-button" onClick={() => void retry()}>{tr(label.retry)}</button></div>
         : !items.length ? <p><Text value="No records on this page." /></p> : <>
@@ -105,4 +116,20 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
     <PaginationBar label={tr(label.title)} page={Math.floor(offset / pageSize) + 1} previousDisabled={!data || offset === 0} nextDisabled={!more} onPrevious={() => move(offset - pageSize)} onNext={() => move(offset + pageSize)} previousLabel={tr(label.previous)} nextLabel={tr(label.next)} />
     {offset >= maximumOffset && <p><Text value="The server offset limit is reached. Refresh the directory to return to the first page." /></p>}
   </section>;
+}
+
+function LocationFilters({ onApply }: { onApply: (value: { branch_id: string; search: string; kind: string }) => void }) {
+  const { t } = useI18n();
+  const { register, handleSubmit, reset, setError, formState: { errors } } = useForm({ defaultValues: { branch_id: "", search: "", kind: "" } });
+  return <form data-navigation-safe className="inventory-filter-form" noValidate onSubmit={handleSubmit((value) => {
+    const search = value.search.trim();
+    if (Array.from(search).length > 200) { setError("search", { message: t("Use at most 200 characters for location search.") }); return; }
+    onApply({ ...value, search });
+  })}>
+    <ReferenceSelect resource="branches" label={t("Branch (all by default)")} name="branch_id" register={register} paginated />
+    <Field label={t("Search locations")} error={errors.search?.message}><input type="search" className="input" placeholder={t("Location name or ID")} {...register("search")} /></Field>
+    <Field label={t("Location kind")}><select className="input" {...register("kind")}><option value="">{t("All kinds")}</option><option value="shelf">{t("shelf")}</option><option value="backroom">{t("backroom")}</option><option value="warehouse">{t("warehouse")}</option></select></Field>
+    <FormActions><button type="submit" className="button"><Search size={17} aria-hidden="true" />{t("Apply filters")}</button><button type="button" className="secondary-button" onClick={() => { reset(); onApply({ branch_id: "", search: "", kind: "" }); }}><RotateCcw size={16} aria-hidden="true" />{t("Clear filters")}</button></FormActions>
+    <p className="field-help filter-help">{t("Press Enter or Search to apply all filters.")}</p>
+  </form>;
 }

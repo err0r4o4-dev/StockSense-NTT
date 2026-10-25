@@ -62,8 +62,25 @@ func (api *API) inventoryRoutes(router chi.Router) {
 		return session.object("SELECT * FROM inventory_balances WHERE organization_id=$1 AND location_id=$2 AND product_id=$3", session.org, input.Location, input.Product)
 	})
 	api.route(router, "GET", "/inventory/movements", "read", func(session *session, request *http.Request, _ []byte) (any, error) {
+		filters, err := parseLocationHistoryFilters(request)
+		if err != nil {
+			return nil, err
+		}
+		if filters.branch != "" {
+			if err := session.branch(filters.branch); err != nil {
+				return nil, err
+			}
+		}
+		if filters.location != "" {
+			if err := session.location(filters.location); err != nil {
+				return nil, err
+			}
+		}
+		if filters.product != "" && !validID(filters.product) {
+			return nil, invalid("Invalid product filter identifier.")
+		}
 		limit, offset := bounds(request)
-		return session.list("SELECT m.*,p.sku,p.name AS product_name,l.name AS location_name FROM inventory_movements m JOIN locations l ON l.organization_id=m.organization_id AND l.id=m.location_id JOIN products p ON p.organization_id=m.organization_id AND p.id=m.product_id WHERE m.organization_id=$1 AND (cardinality($2::uuid[])=0 OR l.branch_id=ANY($2::uuid[])) ORDER BY m.created_at DESC,m.id LIMIT $3 OFFSET $4", session.org, session.branches, limit, offset)
+		return session.list("SELECT m.*,p.sku,p.name AS product_name,l.name AS location_name,l.branch_id,b.name AS branch_name FROM inventory_movements m JOIN locations l ON l.organization_id=m.organization_id AND l.id=m.location_id JOIN branches b ON b.organization_id=l.organization_id AND b.id=l.branch_id JOIN products p ON p.organization_id=m.organization_id AND p.id=m.product_id WHERE m.organization_id=$1 AND (cardinality($2::uuid[])=0 OR l.branch_id=ANY($2::uuid[])) AND (NULLIF($5,'')::uuid IS NULL OR l.branch_id=NULLIF($5,'')::uuid) AND (NULLIF($6,'')::uuid IS NULL OR l.id=NULLIF($6,'')::uuid) AND (NULLIF($7,'')::uuid IS NULL OR m.product_id=NULLIF($7,'')::uuid) ORDER BY m.created_at DESC,m.id LIMIT $3 OFFSET $4", session.org, session.branches, limit, offset, filters.branch, filters.location, filters.product)
 	})
 	api.route(router, "GET", "/imports", "read", func(session *session, _ *http.Request, _ []byte) (any, error) {
 		if len(session.branches) > 0 {

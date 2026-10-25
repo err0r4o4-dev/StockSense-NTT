@@ -177,6 +177,40 @@ Full worker responses, candidate errors, training requests and code/dependency h
 
 Synthetic scenario specifications use historical observed means as a clearly identified basis. Synthetic assumptions include zero destination stock, 90 days of excess stock, safety stock, hypothetical transfer locations/lead time/transport cost and a hypothetical supplier/cost/MOQ/pack size. Purchase quantities round up to the stated 1,000-milli pack and satisfy the stated MOQ; all three specifications were checked. They contain no operational UUIDs, do not claim observed inventory or supplier terms, and cannot be sent as API bodies. No risk calculation, transfer, purchase or stock mutation was executed against StockSense.
 
+## Private S3 delivery (prepared, not uploaded)
+
+The opt-in uploader is [`scripts/retail-datasets-s3.ps1`](../../scripts/retail-datasets-s3.ps1). It keeps the three retailers in separate prefixes and never calls the StockSense import API. The intended layout in a dedicated S3 General Purpose bucket in `ap-southeast-1` is:
+
+```text
+s3://<bucket>/stocksense/retail/
+  m5/{raw,prepared-v1,provenance}/
+  favorita/{raw,prepared-full-v1,provenance}/
+  uci/{raw,prepared-v3,provenance}/
+```
+
+The script's first step is local-only. It hashes every selected file, records relative path, S3 key, bytes and SHA-256, and writes an ignored manifest under `.local/datasets/s3-manifests/`. The verified demo selection contains five objects (catalog, two sales CSVs, evaluation report and synthetic-scenario provenance), **452,469 bytes**:
+
+```powershell
+Set-Location -LiteralPath 'D:\!Project\StockSense-NTT'
+& .\scripts\retail-datasets-s3.ps1 -Dataset demo
+```
+
+The command above completed locally with no AWS write. After the user completes AWS CLI sign-in, the same profile can be used for the private demo upload:
+
+```powershell
+$env:AWS_CONFIG_FILE = Join-Path (Get-Location) '.local/aws/config'
+$env:AWS_SHARED_CREDENTIALS_FILE = Join-Path (Get-Location) '.local/aws/credentials'
+aws sts get-caller-identity --profile stocksense-datasets --region ap-southeast-1
+# Choose a globally unique, dedicated bucket; do not reuse the operational staging bucket.
+& .\scripts\retail-datasets-s3.ps1 -Dataset demo -Bucket <dedicated-private-bucket> -Execute
+```
+
+`-Execute` creates the bucket only if absent, then applies Block Public Access, Bucket Owner Enforced, SSE-S3, Versioning and a one-day incomplete-multipart abort rule before uploading. It uses SHA-256 checksums for uploads and stores the manifest under `stocksense/retail/provenance/`; it does not delete objects or alter operational databases. Review the demo object's `head-object` results before selecting `favorita-full`, `m5` or `uci`. Raw archives are excluded unless `-IncludeRaw` is explicitly added to the selected local staging workflow.
+
+The demo upload was executed to `s3://stocksense-retail-datasets-163362228763-ap-southeast-1/`. Five dataset/provenance objects totaling **452,469 bytes** passed byte, SHA-256 and SSE-S3 checks; an unsigned `head-object` returned **403**. Bucket controls and object evidence are saved in `.local/datasets/s3-demo-verification-20261025.json`. The full Favorita prepared sync is currently running resumably under the same private prefix; its final object inventory will be recorded after all four store workers and the root metadata worker exit successfully.
+
+The recorded storage estimate for the prepared artifacts is about **42.234 GiB**, approximately **$1.06/month** at the prior S3 Standard snapshot rate, before request, transfer, KMS, logging or compute charges. Recheck the current [Amazon S3 pricing](https://aws.amazon.com/s3/pricing/) before creating the bucket. No bucket or object was created during this run because the AWS browser callback was not completed in this shell.
+
 ## Kaggle acquisition history and rerun commands
 
 **Current status:** both M5 and Favorita downloads have succeeded through the official authenticated CLI. Favorita access was granted on the retry recorded at `2026-10-25T01:33:30Z`. All 403/rules and network failures below describe earlier attempts, not the current download state.

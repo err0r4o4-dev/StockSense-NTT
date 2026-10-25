@@ -11,9 +11,10 @@ import { formatDate, formatNumber } from "../i18n/core";
 import "./inventory-count-history.css";
 import { CopyValue, DetailFields, RecordDetails, TableDate, TableIdentity } from "../ui/table-content";
 import { PaginationBar } from "../ui/operational-primitives";
+import { LocationHistoryFilters, type LocationHistoryFilter } from "./inventory-filters";
 
 const countSchema = countResourceBase.extend({
-  location_name: z.string().min(1).max(500),
+  location_name: z.string().min(1).max(500), branch_id: z.string().uuid().optional(), branch_name: z.string().min(1).max(500).optional(),
   items: z.array(countLineSchema.extend({ sku: z.string().min(1).max(500), product_name: z.string().min(1).max(500) })).min(1).max(100),
 }).superRefine(validateCountResult);
 const pageSchema = z.object({ items: z.array(countSchema).max(21) });
@@ -29,19 +30,25 @@ export function InventoryCountHistory({ organizationId, canManage, isActing, onA
   const { t: tr, locale } = useI18n();
   const client = useQueryClient();
   const [offset, setOffset] = useState(0);
+  const [filter, setFilter] = useState<LocationHistoryFilter>({ branch_id: "", location_id: "", product_id: "" });
+  const filterParams = new URLSearchParams();
+  if (filter.branch_id) filterParams.set("branch_id", filter.branch_id);
+  if (filter.location_id) filterParams.set("location_id", filter.location_id);
+  const filters = filterParams.toString();
   const query = useQuery({
-    queryKey: ["inventory-counts", organizationId, offset], enabled: Boolean(organizationId), retry: false,
+    queryKey: filters ? ["inventory-counts", organizationId, offset, filters] : ["inventory-counts", organizationId, offset], enabled: Boolean(organizationId), retry: false,
     refetchOnWindowFocus: false, refetchOnReconnect: false,
     queryFn: async ({ signal }) => {
-      const parsed = pageSchema.safeParse(await apiRequest<unknown>(`/inventory/counts?limit=21&offset=${offset}`, { organizationId, signal }));
+      const parsed = pageSchema.safeParse(await apiRequest<unknown>(`/inventory/counts?limit=21&offset=${offset}${filters ? `&${filters}` : ""}`, { organizationId, signal }));
       if (!parsed.success || parsed.data.items.some((count) => count.organization_id !== organizationId)
+          || parsed.data.items.some((count) => (filter.branch_id && count.branch_id !== filter.branch_id) || (filter.location_id && count.location_id !== filter.location_id))
           || new Set(parsed.data.items.map((count) => count.id)).size !== parsed.data.items.length) throw new Error("Invalid saved count page.");
       return parsed.data.items;
     },
   });
   const refresh = () => {
     setOffset(0);
-    void client.invalidateQueries({ queryKey: ["inventory-counts", organizationId, 0], exact: true, refetchType: "all" });
+    void client.invalidateQueries({ queryKey: filters ? ["inventory-counts", organizationId, 0, filters] : ["inventory-counts", organizationId, 0], exact: true, refetchType: "all" });
   };
   const items = query.data?.slice(0, 20) ?? [];
   const denied = query.error instanceof ApiError && query.error.status === 403;
@@ -51,6 +58,7 @@ export function InventoryCountHistory({ organizationId, canManage, isActing, onA
     <InfoDetails summary="About physical counts"><ul><li><Text value="Counts record observations; they do not adjust stock." /></li><li><Text value="New counts can change the page order." /></li></ul></InfoDetails>
     {!organizationId ? <p><Text value="Select an organization to inspect saved counts." /></p> : <>
       <LiveRefresh className="secondary-button" disabled={query.fetchStatus !== "idle" || isActing} onClick={refresh}><Text value="Refresh latest counts" /></LiveRefresh>
+      <LocationHistoryFilters onApply={(value) => { setFilter(value); setOffset(0); }} />
       {query.fetchStatus !== "idle" || query.isPending ? <p role="status">{query.fetchStatus === "paused" ? tr("Waiting for a connection to refresh saved counts…") : tr("Loading saved counts…")}</p>
         : query.isError ? <div className="form-error" role="alert"><p>{denied ? tr("Saved counts are not permitted for your current membership.") : tr("Unable to load saved counts. Try again or contact your administrator.")}</p><button className="secondary-button" onClick={() => void query.refetch()}><Text value="Retry counts" /></button></div>
           : <>
@@ -58,7 +66,7 @@ export function InventoryCountHistory({ organizationId, canManage, isActing, onA
               <p aria-live="polite"><Text value="Counts" />{" "}{formatNumber(offset + 1, locale)}–{formatNumber(offset + items.length, locale)} {" "}<Text value="in server order. No total count is provided." /></p>
               <div className="count-list">{items.map((count) => <article className="count-row" key={count.id}>
                 <div>
-                  <strong>{count.location_name}</strong><span>{tr(count.status)}</span>
+                  <strong>{count.branch_name ? `${count.branch_name} · ` : ""}{count.location_name}</strong><span>{tr(count.status)}</span>
                   <span><Text value="Count ID:" />{" "}{count.id}</span><span><Text value="Location ID:" />{" "}{count.location_id}</span>
                   <span>{count.reason}</span><span>{count.actor}</span>
                   <span><Text value="Created:" />{" "}<time dateTime={count.created_at}>{formatDate(count.created_at, locale)}</time></span>

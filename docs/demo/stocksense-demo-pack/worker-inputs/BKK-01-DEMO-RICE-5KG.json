@@ -1,0 +1,221 @@
+{
+  "series": [
+    {
+      "date": "2026-09-01",
+      "quantity_milli": 20000
+    },
+    {
+      "date": "2026-09-02",
+      "quantity_milli": 18000
+    },
+    {
+      "date": "2026-09-03",
+      "quantity_milli": 18000
+    },
+    {
+      "date": "2026-09-04",
+      "quantity_milli": 18000
+    },
+    {
+      "date": "2026-09-05",
+      "quantity_milli": 22000
+    },
+    {
+      "date": "2026-09-06",
+      "quantity_milli": 22000
+    },
+    {
+      "date": "2026-09-07",
+      "quantity_milli": 18000
+    },
+    {
+      "date": "2026-09-08",
+      "quantity_milli": 18000
+    },
+    {
+      "date": "2026-09-09",
+      "quantity_milli": 18000
+    },
+    {
+      "date": "2026-09-10",
+      "quantity_milli": 18000
+    },
+    {
+      "date": "2026-09-11",
+      "quantity_milli": 18000
+    },
+    {
+      "date": "2026-09-12",
+      "quantity_milli": 22000
+    },
+    {
+      "date": "2026-09-13",
+      "quantity_milli": 22000
+    },
+    {
+      "date": "2026-09-14",
+      "quantity_milli": 20000
+    },
+    {
+      "date": "2026-09-15",
+      "quantity_milli": 18000
+    },
+    {
+      "date": "2026-09-16",
+      "quantity_milli": 18000
+    },
+    {
+      "date": "2026-09-17",
+      "quantity_milli": 18000
+    },
+    {
+      "date": "2026-09-18",
+      "quantity_milli": 18000
+    },
+    {
+      "date": "2026-09-19",
+      "quantity_milli": 23000
+    },
+    {
+      "date": "2026-09-20",
+      "quantity_milli": 23000
+    },
+    {
+      "date": "2026-09-21",
+      "quantity_milli": 19000
+    },
+    {
+      "date": "2026-09-22",
+      "quantity_milli": 19000
+    },
+    {
+      "date": "2026-09-23",
+      "quantity_milli": 19000
+    },
+    {
+      "date": "2026-09-24",
+      "quantity_milli": 19000
+    },
+    {
+      "date": "2026-09-25",
+      "quantity_milli": 19000
+    },
+    {
+      "date": "2026-09-26",
+      "quantity_milli": 23000
+    },
+    {
+      "date": "2026-09-27",
+      "quantity_milli": 25000
+    },
+    {
+      "date": "2026-09-28",
+      "quantity_milli": 19000
+    },
+    {
+      "date": "2026-09-29",
+      "quantity_milli": 19000
+    },
+    {
+      "date": "2026-09-30",
+      "quantity_milli": 19000
+    },
+    {
+      "date": "2026-10-01",
+      "quantity_milli": 19000
+    },
+    {
+      "date": "2026-10-02",
+      "quantity_milli": 19000
+    },
+    {
+      "date": "2026-10-03",
+      "quantity_milli": 23000
+    },
+    {
+      "date": "2026-10-04",
+      "quantity_milli": 23000
+    },
+    {
+      "date": "2026-10-05",
+      "quantity_milli": 19000
+    },
+    {
+      "date": "2026-10-06",
+      "quantity_milli": 19000
+    },
+    {
+      "date": "2026-10-07",
+      "quantity_milli": 20000
+    },
+    {
+      "date": "2026-10-08",
+      "quantity_milli": 20000
+    },
+    {
+      "date": "2026-10-09",
+      "quantity_milli": 20000
+    },
+    {
+      "date": "2026-10-10",
+      "quantity_milli": 26000
+    },
+    {
+      "date": "2026-10-11",
+      "quantity_milli": 24000
+    },
+    {
+      "date": "2026-10-12",
+      "quantity_milli": 20000
+    },
+    {
+      "date": "2026-10-13",
+      "quantity_milli": 20000
+    },
+    {
+      "date": "2026-10-14",
+      "quantity_milli": 20000
+    },
+    {
+      "date": "2026-10-15",
+      "quantity_milli": 20000
+    },
+    {
+      "date": "2026-10-16",
+      "quantity_milli": 20000
+    },
+    {
+      "date": "2026-10-17",
+      "quantity_milli": 24000
+    },
+    {
+      "date": "2026-10-18",
+      "quantity_milli": 24000
+    },
+    {
+      "date": "2026-10-19",
+      "quantity_milli": 20000
+    },
+    {
+      "date": "2026-10-20",
+      "quantity_milli": 20000
+    },
+    {
+      "date": "2026-10-21",
+      "quantity_milli": 20000
+    },
+    {
+      "date": "2026-10-22",
+      "quantity_milli": 20000
+    },
+    {
+      "date": "2026-10-23",
+      "quantity_milli": 22000
+    },
+    {
+      "date": "2026-10-24",
+      "quantity_milli": 24000
+    }
+  ],
+  "horizon_days": 7
+}

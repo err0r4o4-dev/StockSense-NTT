@@ -114,6 +114,12 @@ func (r *Runner) Run(ctx context.Context, sources []SourceConfig) error {
 		return err
 	}
 	defer conn.Close(ctx)
+	// This operator run is authorized by the existing signed administrator;
+	// never bootstrap an unrelated actor into a source organization.
+	var allowed bool
+	if err = conn.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM memberships WHERE organization_id='349b06e1-48e0-43cb-8a00-592b6b8796e9' AND subject=$1 AND role='organization_admin' AND cardinality(branch_ids)=0)`, r.Actor).Scan(&allowed); err != nil || !allowed {
+		return fmt.Errorf("existing source administrator required: %v", err)
+	}
 	for _, source := range sources {
 		if source.ManifestHash == "" || source.Prefix == "" {
 			return fmt.Errorf("source %s is not pinned", source.Key)

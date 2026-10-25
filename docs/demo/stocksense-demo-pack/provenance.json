@@ -1,0 +1,37 @@
+{
+  "data_kind": "synthetic",
+  "execution": "local-only",
+  "python": "3.12.15",
+  "libraries": {
+    "lightgbm": "4.7.0",
+    "numpy": "2.5.4",
+    "pandas": "2.3.3",
+    "pydantic": "2.14.1"
+  },
+  "source_sha256": {
+    "services/ai-worker/src/ai_worker/forecasting.py": "4a3e01d0b80bcb3362b360d13cab5912043cc4692f555572b6bad411c3e68dbd",
+    "services/ai-worker/src/ai_worker/schema.py": "5f710bbcb7cb3dd817a3207f8f39364db0997fc35804c466b46f7eb0dc882797",
+    "services/ai-worker/src/ai_worker/evaluate.py": "8374e2ff9ccf4284f6b5393cf4f5647256998546d772df87f59e5a267052ebf0",
+    "apps/web/src/features/imports/csv.ts": "911caaea869f7f8ab5dbd28cb850c8da13e169ec6b9096aeed55bc252aa8d5df",
+    "apps/web/src/features/imports/product-references.ts": "92c50576936fd19e4aed057a3190efd1ac769036d0df90e6defafb0990a800bf"
+  },
+  "notes": [
+    "No source observations were altered or imported.",
+    "Worker results are measured on the attached generated data, not real-retailer effectiveness.",
+    "No HTTP request, database write, deployment or AWS call by preparation/validation."
+  ],
+  "sales_generation_rule": {
+    "start_date": "2026-09-01",
+    "observations_per_series": 54,
+    "day_index": "i=0..53",
+    "weekend": "1 when date weekday is Saturday or Sunday; otherwise 0",
+    "BKK-01": {
+      "DEMO-RICE-5KG": "18 + floor(i/18) + 4*weekend + 2*(i mod 13 == 0)",
+      "DEMO-NOODLES-6": "26 + floor(i/14) + 8*weekend + 6*(i mod 14 in {0,1})",
+      "DEMO-WATER-12": "40 + floor(i/21) + 10*weekend + 5*(i mod 10 == 0)"
+    },
+    "CM-01": "floor((BKK_value * 62 + 50) / 100)",
+    "quantity_milli": "whole product units * 1000",
+    "source_id": "stocksense-demo:v1:{branch_code}:{sku}:{date}"
+  }
+}

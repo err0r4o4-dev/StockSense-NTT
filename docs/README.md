@@ -71,6 +71,7 @@ Real-browser E2E additionally needs the explicitly opt-in `TestBrowserFixture` i
 
 ## References
 
+- Full real retail import progress and reconciliation: [retail-full-import-2026-10-25.md](data/retail-full-import-2026-10-25.md).
 - Architecture and boundaries: `docs/architecture/system.md`.
 - Authentication and tenant authority: `docs/authentication/README.md`.
 - Read-only account/current membership and local acceptance limits: `docs/workflows/account-settings.md`, `docs/deployment/account-settings-2026-10-20.md`.
@@ -93,4 +94,5 @@ Real-browser E2E additionally needs the explicitly opt-in `TestBrowserFixture` i
 - Implemented and missing UI: `docs/ux/screen-registry.md`.
 - Local verification evidence and unresolved release gates: `docs/deployment/verification-2026-10-20.md`.
 - AWS preparation and deployment blockers: `docs/deployment/aws.md`.
+- AWS pricing estimate and calculator inputs: `docs/deployment/aws-pricing-calculator.md`.
 - Dual-track local/AWS status and real AI integration boundary: `docs/deployment/dual-track-real-ai-2026-10-23.md`.

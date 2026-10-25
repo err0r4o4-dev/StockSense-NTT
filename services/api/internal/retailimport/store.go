@@ -18,7 +18,7 @@ type Result struct {
 }
 
 func authorize(ctx context.Context, tx pgx.Tx, target Target) error {
-	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0)),set_config('app.organization_id',$1,true)", target.Organization); err != nil {
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1::text,0)),set_config('app.organization_id',$1::text,true)", target.Organization); err != nil {
 		return err
 	}
 	var role string

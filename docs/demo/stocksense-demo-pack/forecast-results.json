@@ -1,0 +1,306 @@
+{
+  "data_kind": "synthetic",
+  "execution": "actual local worker, not a live API response",
+  "items": [
+    {
+      "branch_code": "BKK-01",
+      "sku": "DEMO-RICE-5KG",
+      "report": "worker-results/BKK-01-DEMO-RICE-5KG.json",
+      "request": "worker-inputs/BKK-01-DEMO-RICE-5KG.json",
+      "result": {
+        "model": "lightgbm",
+        "model_version": "lightgbm-4.7.0-features-v2",
+        "metrics": {
+          "mae": 490.7142857142857,
+          "wape": 0.023157303370786517
+        },
+        "points": [
+          {
+            "date": "2026-10-25",
+            "quantity_milli": 24256
+          },
+          {
+            "date": "2026-10-26",
+            "quantity_milli": 20150
+          },
+          {
+            "date": "2026-10-27",
+            "quantity_milli": 20155
+          },
+          {
+            "date": "2026-10-28",
+            "quantity_milli": 20155
+          },
+          {
+            "date": "2026-10-29",
+            "quantity_milli": 20343
+          },
+          {
+            "date": "2026-10-30",
+            "quantity_milli": 24460
+          },
+          {
+            "date": "2026-10-31",
+            "quantity_milli": 24256
+          }
+        ],
+        "training_rows": 54,
+        "generated_at": "2026-10-25T14:19:44Z",
+        "limitations": [
+          "Forecasts are demand estimates from one product-location daily series; promotions, stockouts, and lead times are not modeled.",
+          "Metrics use up to 3 recent seven-day chronological holdouts and are not a guarantee of future accuracy."
+        ]
+      }
+    },
+    {
+      "branch_code": "BKK-01",
+      "sku": "DEMO-NOODLES-6",
+      "report": "worker-results/BKK-01-DEMO-NOODLES-6.json",
+      "request": "worker-inputs/BKK-01-DEMO-NOODLES-6.json",
+      "result": {
+        "model": "lightgbm",
+        "model_version": "lightgbm-4.7.0-features-v2",
+        "metrics": {
+          "mae": 1066.2380952380952,
+          "wape": 0.033925757575757574
+        },
+        "points": [
+          {
+            "date": "2026-10-25",
+            "quantity_milli": 36730
+          },
+          {
+            "date": "2026-10-26",
+            "quantity_milli": 29109
+          },
+          {
+            "date": "2026-10-27",
+            "quantity_milli": 35396
+          },
+          {
+            "date": "2026-10-28",
+            "quantity_milli": 35360
+          },
+          {
+            "date": "2026-10-29",
+            "quantity_milli": 28997
+          },
+          {
+            "date": "2026-10-30",
+            "quantity_milli": 28997
+          },
+          {
+            "date": "2026-10-31",
+            "quantity_milli": 36747
+          }
+        ],
+        "training_rows": 54,
+        "generated_at": "2026-10-25T14:19:46Z",
+        "limitations": [
+          "Forecasts are demand estimates from one product-location daily series; promotions, stockouts, and lead times are not modeled.",
+          "Metrics use up to 3 recent seven-day chronological holdouts and are not a guarantee of future accuracy."
+        ]
+      }
+    },
+    {
+      "branch_code": "BKK-01",
+      "sku": "DEMO-WATER-12",
+      "report": "worker-results/BKK-01-DEMO-WATER-12.json",
+      "request": "worker-inputs/BKK-01-DEMO-WATER-12.json",
+      "result": {
+        "model": "lightgbm",
+        "model_version": "lightgbm-4.7.0-features-v2",
+        "metrics": {
+          "mae": 1040.857142857143,
+          "wape": 0.023179215270413573
+        },
+        "points": [
+          {
+            "date": "2026-10-25",
+            "quantity_milli": 52597
+          },
+          {
+            "date": "2026-10-26",
+            "quantity_milli": 42561
+          },
+          {
+            "date": "2026-10-27",
+            "quantity_milli": 42840
+          },
+          {
+            "date": "2026-10-28",
+            "quantity_milli": 43622
+          },
+          {
+            "date": "2026-10-29",
+            "quantity_milli": 42565
+          },
+          {
+            "date": "2026-10-30",
+            "quantity_milli": 42754
+          },
+          {
+            "date": "2026-10-31",
+            "quantity_milli": 51894
+          }
+        ],
+        "training_rows": 54,
+        "generated_at": "2026-10-25T14:19:47Z",
+        "limitations": [
+          "Forecasts are demand estimates from one product-location daily series; promotions, stockouts, and lead times are not modeled.",
+          "Metrics use up to 3 recent seven-day chronological holdouts and are not a guarantee of future accuracy."
+        ]
+      }
+    },
+    {
+      "branch_code": "CM-01",
+      "sku": "DEMO-RICE-5KG",
+      "report": "worker-results/CM-01-DEMO-RICE-5KG.json",
+      "request": "worker-inputs/CM-01-DEMO-RICE-5KG.json",
+      "result": {
+        "model": "lightgbm",
+        "model_version": "lightgbm-4.7.0-features-v2",
+        "metrics": {
+          "mae": 326.95238095238096,
+          "wape": 0.02524264705882353
+        },
+        "points": [
+          {
+            "date": "2026-10-25",
+            "quantity_milli": 15101
+          },
+          {
+            "date": "2026-10-26",
+            "quantity_milli": 12138
+          },
+          {
+            "date": "2026-10-27",
+            "quantity_milli": 12151
+          },
+          {
+            "date": "2026-10-28",
+            "quantity_milli": 12151
+          },
+          {
+            "date": "2026-10-29",
+            "quantity_milli": 12196
+          },
+          {
+            "date": "2026-10-30",
+            "quantity_milli": 15095
+          },
+          {
+            "date": "2026-10-31",
+            "quantity_milli": 15105
+          }
+        ],
+        "training_rows": 54,
+        "generated_at": "2026-10-25T14:19:49Z",
+        "limitations": [
+          "Forecasts are demand estimates from one product-location daily series; promotions, stockouts, and lead times are not modeled.",
+          "Metrics use up to 3 recent seven-day chronological holdouts and are not a guarantee of future accuracy."
+        ]
+      }
+    },
+    {
+      "branch_code": "CM-01",
+      "sku": "DEMO-NOODLES-6",
+      "report": "worker-results/CM-01-DEMO-NOODLES-6.json",
+      "request": "worker-inputs/CM-01-DEMO-NOODLES-6.json",
+      "result": {
+        "model": "lightgbm",
+        "model_version": "lightgbm-4.7.0-features-v2",
+        "metrics": {
+          "mae": 858.4761904761905,
+          "wape": 0.04429484029484029
+        },
+        "points": [
+          {
+            "date": "2026-10-25",
+            "quantity_milli": 22812
+          },
+          {
+            "date": "2026-10-26",
+            "quantity_milli": 18082
+          },
+          {
+            "date": "2026-10-27",
+            "quantity_milli": 22015
+          },
+          {
+            "date": "2026-10-28",
+            "quantity_milli": 22004
+          },
+          {
+            "date": "2026-10-29",
+            "quantity_milli": 18008
+          },
+          {
+            "date": "2026-10-30",
+            "quantity_milli": 18008
+          },
+          {
+            "date": "2026-10-31",
+            "quantity_milli": 22822
+          }
+        ],
+        "training_rows": 54,
+        "generated_at": "2026-10-25T14:19:51Z",
+        "limitations": [
+          "Forecasts are demand estimates from one product-location daily series; promotions, stockouts, and lead times are not modeled.",
+          "Metrics use up to 3 recent seven-day chronological holdouts and are not a guarantee of future accuracy."
+        ]
+      }
+    },
+    {
+      "branch_code": "CM-01",
+      "sku": "DEMO-WATER-12",
+      "report": "worker-results/CM-01-DEMO-WATER-12.json",
+      "request": "worker-inputs/CM-01-DEMO-WATER-12.json",
+      "result": {
+        "model": "lightgbm",
+        "model_version": "lightgbm-4.7.0-features-v2",
+        "metrics": {
+          "mae": 762.0952380952381,
+          "wape": 0.02749828178694158
+        },
+        "points": [
+          {
+            "date": "2026-10-25",
+            "quantity_milli": 32424
+          },
+          {
+            "date": "2026-10-26",
+            "quantity_milli": 26540
+          },
+          {
+            "date": "2026-10-27",
+            "quantity_milli": 26757
+          },
+          {
+            "date": "2026-10-28",
+            "quantity_milli": 27083
+          },
+          {
+            "date": "2026-10-29",
+            "quantity_milli": 26531
+          },
+          {
+            "date": "2026-10-30",
+            "quantity_milli": 26266
+          },
+          {
+            "date": "2026-10-31",
+            "quantity_milli": 32107
+          }
+        ],
+        "training_rows": 54,
+        "generated_at": "2026-10-25T14:19:53Z",
+        "limitations": [
+          "Forecasts are demand estimates from one product-location daily series; promotions, stockouts, and lead times are not modeled.",
+          "Metrics use up to 3 recent seven-day chronological holdouts and are not a guarantee of future accuracy."
+        ]
+      }
+    }
+  ]
+}

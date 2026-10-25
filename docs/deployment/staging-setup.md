@@ -1,5 +1,7 @@
 # Staging setup wizard and AWS value sources
 
+Current retail-import capacity differs from the original small staging profile: RDS is `db.m7g.large` / 150 GiB after the approved 2026-10-25 capacity change. See [the active import and reconciliation record](../data/retail-full-import-2026-10-25.md).
+
 The local wizard is `npm run staging:setup`. It collects only the AWS profile, region, existing Cognito identifiers, scopes and a budget target. It writes the selection to `.local/staging/setup.json` (already ignored by Git), performs an optional local CDK synth, and prints the ordered Foundation → Bootstrap → Application flow. It does not deploy, upload, create secrets, or print credentials.
 
 Run it interactively after signing in with AWS IAM Identity Center:
@@ -24,6 +26,7 @@ Use `--validate-cognito` to check OIDC discovery and JWKS over HTTPS, and add `-
 | Cognito domain | Selected user pool → **Branding** / **Managed login** → domain | HTTPS origin without a trailing slash, for example `https://<domain>.auth.<region>.amazoncognito.com` | [Cognito managed login](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-managed-login.html) |
 | Required scopes | The selected app client's allowed OAuth scopes and the API authorization decision | Space-separated scopes, or empty; review before deployment | [Cognito OAuth 2.0](https://docs.aws.amazon.com/cognito/latest/developerguide/authorization-endpoint.html) |
 | Monthly budget | Billing Console → **Budgets** → **Create budget** | Suggested alert is USD 150 for this small staging estimate; an alert does not stop spend | [AWS Budgets](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html) |
+| AWS pricing estimate | [AWS Pricing Calculator](https://calculator.aws/) | Recreate the Singapore staging inputs and save an account-specific estimate | [StockSense calculator inputs](aws-pricing-calculator.md) |
 
 The issuer, client ID and domain must refer to an **existing** staging pool/client/domain. This CDK profile never creates or changes Cognito resources. After the Foundation stack exists, register exactly the generated CloudFront origin plus `/auth/callback` and `/` as callback/sign-out URLs in that existing client through a separately reviewed identity change.
 

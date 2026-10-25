@@ -122,4 +122,16 @@ func TestBulkTransactionReconciliationReplayConflictAndAuthority(t *testing.T) {
 		t.Fatal("outbox failure accepted")
 	}
 	check(2)
+	if _, err = owner.Exec(ctx, `DROP TRIGGER fail_bulk_outbox ON outbox_events; REVOKE UPDATE ON organizations,users FROM stocksense_runtime`); err != nil {
+		t.Fatal(err)
+	}
+	catalog := map[string]CatalogProduct{"abc": {SKU: "abc", Name: "Source product", Unit: "unit"}}
+	provisioned, branches, productMap, err := ProvisionSource(ctx, conn, "importer", "uci", "Provision fixture", "GBP", []string{"online-channel"}, catalog)
+	if err != nil || len(branches) != 1 || len(productMap) != 1 {
+		t.Fatalf("provision with restricted grants: %+v %v", provisioned, err)
+	}
+	replayed, branches2, products2, err := ProvisionSource(ctx, conn, "importer", "uci", "Provision fixture", "GBP", []string{"online-channel"}, catalog)
+	if err != nil || replayed != provisioned || branches2["online-channel"] != branches["online-channel"] || products2["abc"] != productMap["abc"] {
+		t.Fatalf("provision replay: %+v %v", replayed, err)
+	}
 }

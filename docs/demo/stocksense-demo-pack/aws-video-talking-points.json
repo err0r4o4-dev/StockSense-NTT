@@ -1,0 +1,20 @@
+{
+  "data_kind": "source_verified_documentation",
+  "reviewed_date": "2026-10-25",
+  "live_aws_checks_run_for_this_pack": false,
+  "components": [
+    {"service": "Amazon Cognito", "purpose": "Authentication and signed browser session", "evidence": "docs/data/retail-live-import-2026-10-25.md", "recorded_scope": "User-signed historical import; does not verify this synthetic pack or every role."},
+    {"service": "CloudFront and S3 frontend", "purpose": "SPA delivery and same-origin API/auth routing", "evidence": "docs/deployment/staging-application-2026-10-24.md", "recorded_scope": "Deployed artifact verification; newer local UI may differ."},
+    {"service": "API Gateway and Lambda", "purpose": "Go API, tenant/role authorization and transactions", "evidence": "docs/deployment/staging-application-2026-10-24.md", "recorded_scope": "Recorded API/auth checks; this pack has not run a signed business workflow."},
+    {"service": "Amazon RDS PostgreSQL", "purpose": "Private operational database", "evidence": "docs/data/retail-full-import-capacity-2026-10-25.md", "recorded_scope": "Capacity/deployment evidence, not a new check or a synthetic import."},
+    {"service": "Amazon ECS/Fargate", "purpose": "Private Python forecasting worker", "evidence": "docs/deployment/staging-application-2026-10-24.md", "recorded_scope": "Recorded worker health and auth boundary. Six forecasts in this pack ran locally, not on ECS."},
+    {"service": "Private Amazon S3 datasets", "purpose": "Prepared retail artifacts, checksum provenance, encryption and public-access blocking", "evidence": "docs/data/retail-s3-demo.md", "recorded_scope": "Existing retail objects verified in the earlier run; this synthetic pack has not been uploaded."},
+    {"service": "EventBridge Scheduler, Lambda and SQS DLQ", "purpose": "Daily forecast scheduling and failure destination", "evidence": "docs/deployment/daily-forecast-2026-10-25.md", "recorded_scope": "Recorded deployed scheduling path; do not claim successful forecast processing of this pack."}
+  ],
+  "limits": [
+    "Architecture/source capability is separate from current deployed-version acceptance.",
+    "Bedrock is not established as active in the deployed workflow; earlier local inference is separate evidence.",
+    "Never show credentials, cookies, tokens or secret values in the recording.",
+    "No deployment, cloud write, paid inference, new monitoring or upload was performed for this pack."
+  ]
+}

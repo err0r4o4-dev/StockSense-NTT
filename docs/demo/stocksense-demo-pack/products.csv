@@ -1,0 +1,4 @@
+sku,name,unit,safety_stock_milli
+DEMO-RICE-5KG,ข้าวหอมมะลิ 5 กก. (จำลอง),bag,30000
+DEMO-NOODLES-6,บะหมี่แพ็ก 6 (จำลอง),pack,45000
+DEMO-WATER-12,น้ำแร่ 600 มล. แพ็ก 12 (จำลอง),case,60000

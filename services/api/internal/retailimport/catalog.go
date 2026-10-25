@@ -56,7 +56,7 @@ func ProvisionSource(ctx context.Context, conn *pgx.Conn, actor, source, name, c
 	}
 	defer tx.Rollback(context.Background())
 	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1::text,0))", name+"|"+currency); err != nil {
-		return Target{}, nil, nil, err
+		return Target{}, nil, nil, fmt.Errorf("provision source lock: %w", err)
 	}
 	var org string
 	err = tx.QueryRow(ctx, "SELECT id FROM organizations WHERE name=$1 AND currency=$2 ORDER BY id LIMIT 1", name, currency).Scan(&org)
@@ -64,13 +64,13 @@ func ProvisionSource(ctx context.Context, conn *pgx.Conn, actor, source, name, c
 		err = tx.QueryRow(ctx, "INSERT INTO organizations(name,currency) VALUES($1,$2) RETURNING id", name, currency).Scan(&org)
 	}
 	if err != nil {
-		return Target{}, nil, nil, err
+		return Target{}, nil, nil, fmt.Errorf("provision organization lookup/create: %w", err)
 	}
 	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1::text,0)),set_config('app.organization_id',$1::text,true)", org); err != nil {
-		return Target{}, nil, nil, err
+		return Target{}, nil, nil, fmt.Errorf("provision organization context: %w", err)
 	}
 	if _, err = tx.Exec(ctx, "INSERT INTO users(subject) VALUES($1) ON CONFLICT DO NOTHING", actor); err != nil {
-		return Target{}, nil, nil, err
+		return Target{}, nil, nil, fmt.Errorf("provision actor: %w", err)
 	}
 	var role string
 	var branchIDs []string
@@ -81,14 +81,14 @@ func ProvisionSource(ctx context.Context, conn *pgx.Conn, actor, source, name, c
 		err = fmt.Errorf("existing actor membership is not unrestricted administrator")
 	}
 	if err != nil {
-		return Target{}, nil, nil, err
+		return Target{}, nil, nil, fmt.Errorf("provision membership: %w", err)
 	}
 	branchIDsByCode := make(map[string]string, len(branches))
 	for _, code := range branches {
 		var id string
 		err = tx.QueryRow(ctx, "INSERT INTO branches(organization_id,name,code) VALUES($1,$2,$3) ON CONFLICT(organization_id,code) DO UPDATE SET code=EXCLUDED.code RETURNING id", org, name+" Store "+code, code).Scan(&id)
 		if err != nil {
-			return Target{}, nil, nil, err
+			return Target{}, nil, nil, fmt.Errorf("provision branch %s: %w", code, err)
 		}
 		branchIDsByCode[code] = id
 	}
@@ -102,15 +102,15 @@ func ProvisionSource(ctx context.Context, conn *pgx.Conn, actor, source, name, c
 			err = fmt.Errorf("catalog conflict for SKU %q", sku)
 		}
 		if err != nil {
-			return Target{}, nil, nil, err
+			return Target{}, nil, nil, fmt.Errorf("provision product %s: %w", sku, err)
 		}
 		productIDs[sku] = id
 	}
-	if _, err = tx.Exec(ctx, "INSERT INTO audit_events(organization_id,actor,action,resource_id) VALUES($1,$2,'retail.bulk.provision',$1)", org, actor); err != nil {
-		return Target{}, nil, nil, err
+	if _, err = tx.Exec(ctx, "INSERT INTO audit_events(organization_id,actor,action,resource_id) VALUES($1,$2,'retail.bulk.provision',$3)", org, actor, org); err != nil {
+		return Target{}, nil, nil, fmt.Errorf("provision audit: %w", err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		return Target{}, nil, nil, err
+		return Target{}, nil, nil, fmt.Errorf("provision commit: %w", err)
 	}
 	return Target{Organization: org, Actor: actor, Source: source}, branchIDsByCode, productIDs, nil
 }

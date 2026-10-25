@@ -6,7 +6,7 @@ import { z } from "zod";
 import { Field, useOrganization } from "../../app";
 import { formatNumber, formatQuantity } from "../../i18n/core";
 import { StatusBadge } from "../../ui/status-badge";
-import { FormActions, PaginationBar, SectionHeader } from "../../ui/operational-primitives";
+import { PaginationBar, SectionHeader } from "../../ui/operational-primitives";
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
 import { ApiError, apiRequest } from "../../lib/api";
@@ -91,7 +91,7 @@ function Directory({ organizationId, resource, onSelect, selectedID }: { organiz
       <form data-navigation-safe className="inventory-filter-form catalog-directory-search collection-tools" noValidate onSubmit={(event) => { event.preventDefault(); liveSearch.apply(); }}>
         <div className="collection-search">
         <Field label={tr(resource === "products" ? "Search product SKU or name" : "Search supplier names")} error={searchError ? tr("Use at most 200 characters for supplier search.") : undefined}>
-          <input id={searchID} className="input" type="search" value={draftSearch} aria-invalid={searchError} aria-describedby={`${searchID}-help`} {...liveSearch.inputProps} onChange={(event) => { setDraftSearch(event.target.value); setSearchError(false); liveSearch.schedule(); }} />
+          <input id={searchID} className="input" type="search" value={draftSearch} aria-invalid={searchError} {...liveSearch.inputProps} onChange={(event) => { setDraftSearch(event.target.value); setSearchError(false); liveSearch.schedule(); }} />
         </Field>
         </div>
         <Field label={tr("Catalog status")}>
@@ -100,14 +100,7 @@ function Directory({ organizationId, resource, onSelect, selectedID }: { organiz
           </Select>
         </Field>
         {resource === "products" && <CatalogCategoryFilter organizationId={organizationId} value={draftCategory} onChange={(category) => { setDraftCategory(category); liveSearch.cancel(); applySearch({ category }); }} />}
-        <div className="collection-footer">
-          <FormActions className="collection-submit">
-            <button type="button" className="secondary-button" disabled={!draftSearch && !search && !draftCategory && !category && draftStatus === "active" && status === "active"} onClick={() => { liveSearch.cancel(); setDraftSearch(""); setSearch(""); setDraftCategory(""); setCategory(""); setDraftStatus("active"); setStatus("active"); setSearchError(false); setOffset(0); }}><RotateCcw size={16} aria-hidden="true" />{tr("Clear filters")}</button>
-          </FormActions>
-          <div className="collection-footer-copy">
-            <p id={`${searchID}-help`} className="field-help filter-help collection-help">{tr("Search updates as you type. Filters apply when selected. Press Enter to search now.")}</p>
-          </div>
-        </div>
+        {(draftSearch || search || draftCategory || category || draftStatus !== "active" || status !== "active") && <button type="button" className="secondary-button" onClick={() => { liveSearch.cancel(); setDraftSearch(""); setSearch(""); setDraftCategory(""); setCategory(""); setDraftStatus("active"); setStatus("active"); setSearchError(false); setOffset(0); }}><RotateCcw size={16} aria-hidden="true" />{tr("Clear filters")}</button>}
       </form>
       {search && <p aria-live="polite">{tr("Search results for “{p0}”", { p0: search })}</p>}
       {busy ? <p role="status">{tr(label.loading)}</p>

@@ -150,7 +150,9 @@ it("moves focus to validation feedback when the import source label is missing",
   await userEvent.selectOptions(screen.getByLabelText("Import branch"), branch);
   await upload();
   await userEvent.click(screen.getByRole("button", { name: "Review sales rows" }));
-  expect(screen.getByRole("alert")).toHaveTextContent("Enter an import source label");
+  expect(screen.getByText("Enter an import source label of 1–200 characters.", { selector: "li" })).toBeVisible();
+  expect(screen.getByLabelText("Import source label")).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByLabelText("Import source label")).toHaveAttribute("aria-describedby");
   expect(screen.getByRole("heading", { name: "Resolve data quality issues before importing" })).toHaveFocus();
   expect(screen.queryByRole("button", { name: "Import reviewed rows" })).not.toBeInTheDocument();
   expect(fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);

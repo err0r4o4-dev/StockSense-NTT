@@ -22,7 +22,6 @@ import { productDetailSchema } from "./catalog-detail-contract";
 import { useSupplierTermEligibility } from "./supplier-term-eligibility";
 import { ActionDialog, DialogSubmit, useActionDialog, useDialogForm } from "../../ui/action-dialog";
 import { PaginationBar, SectionHeader } from "../../ui/operational-primitives";
-import { FilterFooter } from "../inventory-filters";
 import { RotateCcw } from "lucide-react";
 import { useLiveSearch } from "../../lib/use-live-search";
 
@@ -78,9 +77,9 @@ function SupplierCatalogWorkspace({ organizationId, detailsOnly, selectedSupplie
       liveSearch.apply();
     }}>
       <div className="collection-search"><Field label={tr("Find a catalog supplier")} error={searchError ? tr("Use at most 200 characters for supplier search.") : undefined}>
-        <input id={searchID} className="input" type="search" value={draftSearch} aria-invalid={searchError} aria-describedby={`${searchID}-help`} {...liveSearch.inputProps} onChange={(event) => { setDraftSearch(event.target.value); setSearchError(false); liveSearch.schedule(); }} />
+        <input id={searchID} className="input" type="search" value={draftSearch} aria-invalid={searchError} {...liveSearch.inputProps} onChange={(event) => { setDraftSearch(event.target.value); setSearchError(false); liveSearch.schedule(); }} />
       </Field></div>
-      <FilterFooter help={tr("Search updates as you type. Filters apply when selected. Press Enter to search now.")} helpId={`${searchID}-help`}><button type="button" className="secondary-button" disabled={!search && !draftSearch} onClick={() => { liveSearch.cancel(); setSearch(""); setDraftSearch(""); setSearchError(false); }}><RotateCcw size={16} aria-hidden="true" /><Text value="Clear filters" /></button></FilterFooter>
+      {(search || draftSearch) && <button type="button" className="secondary-button" onClick={() => { liveSearch.cancel(); setSearch(""); setDraftSearch(""); setSearchError(false); }}><RotateCcw size={16} aria-hidden="true" /><Text value="Clear filters" /></button>}
     </form>
     {search && <p aria-live="polite">{tr("Search results for “{p0}”", { p0: search })}</p>}
     <SupplierChoiceSelect organizationId={organizationId} search={search} register={selection.register} /></>}

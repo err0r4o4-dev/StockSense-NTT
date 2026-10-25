@@ -10,11 +10,10 @@ import { CopyValue, DetailFields, RecordDetails, TableIdentity } from "../../ui/
 import { ApiError, apiRequest } from "../../lib/api";
 import { PaginationBar } from "../../ui/operational-primitives";
 import { Field } from "../../app";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { RotateCcw } from "lucide-react";
 import { useLiveSearch } from "../../lib/use-live-search";
 import { ReferenceSelect } from "../reference-selects";
-import { FilterFooter } from "../inventory-filters";
 import { branchChoiceSchema } from "./branch-choice-contract";
 import "./location-directory.css";
 
@@ -122,7 +121,9 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
 
 function LocationFilters({ onApply }: { onApply: (value: { branch_id: string; search: string; kind: string }) => void }) {
   const { t } = useI18n();
-  const { register, getValues, reset, setError, clearErrors, formState: { errors } } = useForm({ defaultValues: { branch_id: "", search: "", kind: "" } });
+  const { register, control, getValues, reset, setError, clearErrors, formState: { errors } } = useForm({ defaultValues: { branch_id: "", search: "", kind: "" } });
+  const current = useWatch({ control });
+  const hasActiveFilters = Boolean(current.branch_id || current.search || current.kind);
   const liveSearch = useLiveSearch(() => {
     const value = getValues();
     const search = value.search.trim();
@@ -139,6 +140,6 @@ function LocationFilters({ onApply }: { onApply: (value: { branch_id: string; se
     <ReferenceSelect resource="branches" label={t("Branch (all by default)")} name="branch_id" register={register} paginated />
     <Field label={t("Search locations")} error={errors.search?.message}><input type="search" className="input" placeholder={t("Location name or ID")} {...register("search")} {...liveSearch.inputProps} /></Field>
     <Field label={t("Location kind")}><select className="input" {...register("kind")}><option value="">{t("All kinds")}</option><option value="shelf">{t("shelf")}</option><option value="backroom">{t("backroom")}</option><option value="warehouse">{t("warehouse")}</option></select></Field>
-    <FilterFooter help={t("Search updates as you type. Filters apply when selected. Press Enter to search now.")}><button type="button" className="secondary-button" onClick={() => { liveSearch.cancel(); reset(); onApply({ branch_id: "", search: "", kind: "" }); }}><RotateCcw size={16} aria-hidden="true" />{t("Clear filters")}</button></FilterFooter>
+    {hasActiveFilters && <button type="button" className="secondary-button" onClick={() => { liveSearch.cancel(); reset(); onApply({ branch_id: "", search: "", kind: "" }); }}><RotateCcw size={16} aria-hidden="true" />{t("Clear filters")}</button>}
   </form>;
 }

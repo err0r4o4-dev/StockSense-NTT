@@ -80,6 +80,7 @@ function ImportWorkspace({ organizationId, subject, historyLink }: { organizatio
   const signature = JSON.stringify([source, branch, mapping, quantityUnit, fileName, referenceKind, referenceKind === "uuid" ? 0 : references.dataUpdatedAt]);
   const currentReferenceIndex = referenceKind === "uuid" ? undefined : references.data;
   const currentReview = referencesReady && review?.signature === signature && review.referenceIndex === currentReferenceIndex ? review : undefined;
+  const sourceHasIssue = Boolean(currentReview?.issues.some((issue) => issue === "Enter an import source label of 1–200 characters."));
   useEffect(() => {
     if (currentReview) reviewHeading.current?.focus();
   }, [currentReview]);
@@ -150,7 +151,7 @@ function ImportWorkspace({ organizationId, subject, historyLink }: { organizatio
         setReview(undefined);
         if (parsed) setMapping({ ...mapping, product_id: parsed.headers.indexOf(next === "uuid" ? "product_id" : next) });
       }}><option value="uuid"><Text value="Saved product UUID" /></option><option value="sku"><Text value="Exact saved SKU" /></option><option value="barcode"><Text value="Exact saved barcode" /></option></Select></Field>
-      <Field label={tr("Import source label")}><input className={fieldClass} value={source} maxLength={200} onChange={(event) => { setSource(event.target.value); }} /></Field>
+      <Field label={tr("Import source label")} error={sourceHasIssue ? "Enter an import source label of 1–200 characters." : undefined}><input className={fieldClass} value={source} maxLength={200} onChange={(event) => { setSource(event.target.value); }} /></Field>
       <Field label={tr("Sales CSV file")}><input ref={fileInput} className={`${fieldClass} sales-file-input`} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => void readFile(event.target.files?.[0])} /></Field>
       <p className="sales-file-state" aria-live="polite">
         {fileName ? <>{!parsed && <strong>{fileName}</strong>}{parsed && <span>{isExcelFile(fileName) ? "XLSX" : "CSV"} · {parsed.records.length} <Text value="row ready for review" /></span>}{fileSize > 0 && <span className="sales-file-size">{formatFileSize(fileSize)}</span>}</> : <Text value="No file selected" />}

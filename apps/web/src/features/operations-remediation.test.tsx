@@ -29,7 +29,6 @@ async function applyFilters() {
   await waitFor(() => expect(screen.getByLabelText("Branch")).not.toBeDisabled());
   fireEvent.change(screen.getByLabelText("Branch"), { target: { value: branch } });
   fireEvent.change(screen.getByLabelText("Product"), { target: { value: product } });
-  fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
   await screen.findByRole("columnheader", { name: "Shortage" });
 }
 it("shows server risk quantities without calculating sellable stock in the browser", async () => {

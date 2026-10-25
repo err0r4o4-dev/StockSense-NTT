@@ -202,12 +202,13 @@ it("switches locale without losing the applied search or issuing a different req
   expect(requests).toHaveLength(2);
 });
 
-it("uses the shared field, action and help structure for supplier search", async () => {
+it("uses the shared field and conditional clear action for supplier search", async () => {
   mount(async () => json({ items: suppliers.slice(0, 1) }));
   const form = screen.getByLabelText("Find a catalog supplier").closest("form");
   expect(form).not.toBeNull();
   expect(form?.querySelector(".field input[type=search]")).not.toBeNull();
   expect(form?.querySelector(".field > label")).not.toBeNull();
-  expect(form?.querySelector(".form-actions")).not.toBeNull();
-  expect(form?.querySelector(".filter-help")).not.toBeNull();
+  expect(form?.querySelector(".form-actions")).toBeNull();
+  expect(form?.querySelector(".collection-footer")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Clear filters" })).not.toBeInTheDocument();
 });

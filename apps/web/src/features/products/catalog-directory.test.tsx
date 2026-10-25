@@ -84,7 +84,7 @@ it("commits category and status immediately with pending text and cancels it on 
   expect(view.getByLabelText("Catalog status")).toHaveValue("active");
 });
 
-it("uses the shared field, action and help structure for directory filters", async () => {
+it("uses the shared field and conditional clear action for directory filters", async () => {
   mount();
   const view = directory("products");
   await view.findByText("Products 1–20");
@@ -92,8 +92,9 @@ it("uses the shared field, action and help structure for directory filters", asy
   expect(form).not.toBeNull();
   expect(form?.querySelector(".collection-search > .field")).not.toBeNull();
   expect(form?.querySelector(".collection-search > label")).toBeNull();
-  expect(form?.querySelector(".collection-submit.form-actions")).not.toBeNull();
-  expect(form?.querySelector(".collection-help.filter-help")).not.toBeNull();
+  expect(form?.querySelector(".collection-submit.form-actions")).toBeNull();
+  expect(form?.querySelector(".collection-footer")).toBeNull();
+  expect(view.queryByRole("button", { name: "Clear filters" })).not.toBeInTheDocument();
 });
 it("requests archived status explicitly and renders the saved lifecycle state", async () => {
   const archivedAt = "2026-10-22T09:00:00Z";

@@ -60,7 +60,6 @@ it("reviews forecast explanations in a dialog while risk filters remain on the p
   mount(<Intelligence view="risks" />, "/intelligence/risks", fetcher);
   await waitFor(() => expect(screen.getByLabelText("Product")).toBeEnabled());
   for (const select of screen.getAllByRole("combobox")) fireEvent.change(select, { target: { value: organization } });
-  await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
   await userEvent.click(screen.getByRole("button", { name: "Explain current forecast" }));
   const dialog = screen.getByRole("dialog", { name: "Explain current forecast" });
   expect(screen.getByRole("heading", { name: "Risk and recommendation filter" }).closest("dialog")).toBeNull();

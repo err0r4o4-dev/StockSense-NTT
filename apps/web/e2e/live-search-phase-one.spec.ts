@@ -53,7 +53,7 @@ test.describe("phase one live search (intercepted APIs)", () => {
       const form = page.locator("main form[data-navigation-safe]").first();
       await expect(form).toBeVisible();
       const clear = form.getByRole("button", { name: locale === "th" ? "ล้างตัวกรอง" : "Clear filters", exact: true });
-      await expect(clear).toBeVisible();
+      await expect(clear).toHaveCount(0);
       await expect(form.getByRole("button", { name: locale === "th" ? "ค้นหาและกรอง" : "Apply filters", exact: true })).toHaveCount(0);
       await page.clock.install();
       await page.clock.pauseAt(new Date(Date.now() + 1000));
@@ -71,6 +71,7 @@ test.describe("phase one live search (intercepted APIs)", () => {
         await page.clock.runFor(1);
         await searched;
         await expect(input).toBeFocused();
+        await expect(clear).toBeVisible();
         const immediate = page.waitForRequest((request) => {
           const url = new URL(request.url());
           return url.pathname.endsWith(surface.endpoint) && url.searchParams.get("search") === "enter";
@@ -113,6 +114,7 @@ test.describe("phase one live search (intercepted APIs)", () => {
         await page.locator(".ss-select-popup").getByRole("option", { name: "Central branch (C)", exact: true }).click();
         await selected;
         await expect(control).toBeFocused();
+        await expect(clear).toBeVisible();
         await clear.click();
         await expect(control).toHaveValue("");
       }

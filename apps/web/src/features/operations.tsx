@@ -1,4 +1,4 @@
-import { ChartNoAxesCombined, RotateCcw, Search } from "lucide-react";
+import { ChartNoAxesCombined, RotateCcw } from "lucide-react";
 import { useRetainedRequest } from "../lib/use-retained-request";
 import { ActionDialog, DialogForm, DialogLifecycle, DialogSubmit } from "../ui/action-dialog";
 import { ErrorText } from "../i18n/error-text";
@@ -19,7 +19,6 @@ import { InventoryAdjustment } from "./inventory-adjustment";
 import { LocationDirectories } from "./locations/location-directory";
 import { LocationCreation } from "./locations/location-creation";
 import { TaskCreationPage } from "../task-creation-page";
-import { FilterFooter } from "./inventory-filters";
 import { RecommendationRows, ForecastExplanation } from "./intelligence-results";
 import { ForecastHistory } from "./forecast-history";
 import { ProductIdentity } from "./products/product-identity";
@@ -71,22 +70,33 @@ function OrganizationIntelligence({ view }: { view?: string }) {
   const organizations = useQuery({ queryKey: ["organizations"], queryFn: () => list<{ id: string; currency?: string }>("/organizations", "") });
   const currency = organizations.isSuccess ? organizations.data.items.find((item) => item.id === organizationId)?.currency : undefined;
   const [filter, setFilter] = useState({ branch_id: "", product_id: "" });
-  const filterForm = useForm<{ branch_id: string; product_id: string }>();
+  const filterForm = useForm<{ branch_id: string; product_id: string }>({ defaultValues: { branch_id: "", product_id: "" } });
   const filters = filter.branch_id && filter.product_id ? `?branch_id=${encodeURIComponent(filter.branch_id)}&product_id=${encodeURIComponent(filter.product_id)}` : "";
   const risks = useQuery({ queryKey: ["risks", organizationId, filters], enabled: Boolean(organizationId) && Boolean(filters), queryFn: () => list<Item>(`/risks${filters}`, organizationId) });
   const recommendations = useQuery({ queryKey: ["recommendations", organizationId, filters], enabled: Boolean(organizationId) && Boolean(filters), queryFn: () => list<Item>(`/recommendations${filters}`, organizationId) });
   const explanationRequest = useRetainedRequest([organizationId, "forecast-explanation", filter.branch_id, filter.product_id]);
   const explanation = useMutation({ mutationFn: () => explanationRequest.request<Item>("/forecast-explanations", { method: "POST", body: filter, organizationId }) });
+  const applyRiskFilters = () => {
+    const values = filterForm.getValues();
+    const next = { branch_id: values.branch_id ?? "", product_id: values.product_id ?? "" };
+    setFilter(next.branch_id && next.product_id ? next : { branch_id: "", product_id: "" });
+    explanation.reset();
+  };
+  const clearRiskFilters = () => {
+    filterForm.reset({ branch_id: "", product_id: "" });
+    setFilter({ branch_id: "", product_id: "" });
+    explanation.reset();
+  };
   return <Page title={view ? ({forecasts: "Demand forecasts", risks: "Risks and recommendations"}[view] ?? "Intelligence") : tr("Intelligence")} description={tr("Forecast demand, review stock risks and compare replenishment plans before taking action.")}>
     {(!view || view === "forecasts") && <ApiForm key={organizationId} title={tr("Request forecast")} endpoint="/forecasts" schema={z.object({ branch_id: uuid, product_id: uuid })} fields={[
       { name: "branch_id", label: "Branch", resource: "branches" },
       { name: "product_id", label: "Product", resource: "products" },
     ]} />}
-    {(!view || view === "risks") && <form data-navigation-safe className="panel form-panel inventory-filter-form workspace-filter-form collection-tools" onSubmit={filterForm.handleSubmit((values) => { setFilter(values); explanation.reset(); })}>
+    {(!view || view === "risks") && <form data-navigation-safe className="panel form-panel inventory-filter-form workspace-filter-form collection-tools" onSubmit={(event) => { event.preventDefault(); applyRiskFilters(); }} onChange={(event) => { if (event.target instanceof HTMLSelectElement) applyRiskFilters(); }}>
       <h2><Text value="Risk and recommendation filter" /></h2>
       <ReferenceSelect resource="branches" label={tr("Branch")} name="branch_id" register={filterForm.register} paginated />
       <ReferenceSelect resource="products" label={tr("Product")} name="product_id" register={filterForm.register} paginated />
-      <FilterFooter help={tr("Press Enter or Search to apply all filters.")}><button className="button"><Search size={17} aria-hidden="true" /><Text value="Apply filters" /></button><button type="button" className="secondary-button" onClick={() => { filterForm.reset({ branch_id: "", product_id: "" }); setFilter({ branch_id: "", product_id: "" }); explanation.reset(); }}><RotateCcw size={16} aria-hidden="true" /><Text value="Clear filters" /></button></FilterFooter>
+      {(filter.branch_id || filter.product_id) && <button type="button" className="secondary-button" onClick={clearRiskFilters}><RotateCcw size={16} aria-hidden="true" /><Text value="Clear filters" /></button>}
     </form>}
     {(!view || view === "risks") && (filters ? <ActionDialog key={`${organizationId}:${filters}`} title="Explain current forecast" triggerLabel="Explain current forecast" triggerIcon={false} size="small">
       <DialogLifecycle dirty={false} busy={explanation.isPending || explanationRequest.pending} uncertain={explanationRequest.uncertain} success={explanation.isSuccess} />

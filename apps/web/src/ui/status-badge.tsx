@@ -12,6 +12,7 @@ const states: Record<string, StatusMeta> = {
   active: ["Active", "success", CircleCheck], archived: ["Archived", "neutral", Archive],
   critical: ["Critical", "danger", OctagonAlert], high: ["High", "danger", OctagonAlert], medium: ["Medium", "warning", TriangleAlert], low: ["Low", "info", CircleArrowDown],
   warning: ["Warning", "warning", TriangleAlert], healthy: ["Healthy", "success", CircleCheck],
+  unknown: ["Not assessed", "neutral", CircleHelp],
 };
 
 /** Only persisted state determines the tone. Unrecognized values stay neutral. */

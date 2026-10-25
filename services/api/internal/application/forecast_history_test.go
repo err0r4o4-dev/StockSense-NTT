@@ -19,7 +19,7 @@ func TestForecastHistoryPaginatesAfterBranchScope(t *testing.T) {
 			branch = otherBranch
 		}
 		if _, err := fixture.pool.Exec(context.Background(), `INSERT INTO forecast_runs(organization_id,branch_id,product_id,result,created_at)
-VALUES($1,$2,$3,'{"model":"seasonal","model_version":"test","points":[]}'::jsonb,now()-($4::text||' seconds')::interval)`, fixture.org, branch, fixture.product, index); err != nil {
+VALUES($1,$2,$3,'{"model":"seasonal","model_version":"test","points":[]}'::jsonb,now()-($4::integer * interval '1 second'))`, fixture.org, branch, fixture.product, index); err != nil {
 			t.Fatal(err)
 		}
 	}

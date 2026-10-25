@@ -18,6 +18,22 @@ func (session *session) resourceAudiences(request *http.Request, body []byte, re
 	if !knownBranchMutation(path) {
 		return []string{"all"}, nil
 	}
+	if path == "/api/v1/stock-alerts/evaluate" {
+		rows, err := session.tx.Query(session.ctx, "SELECT id::text FROM branches WHERE organization_id=$1 AND (cardinality($2::uuid[])=0 OR id=ANY($2::uuid[])) ORDER BY id", session.org, session.branches)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		audiences := []string{"all"}
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				return nil, err
+			}
+			audiences = append(audiences, id)
+		}
+		return audiences, rows.Err()
+	}
 	branches := map[string]struct{}{}
 	locations := map[string]struct{}{}
 	for _, payload := range [][]byte{body, marshalResult(result)} {
@@ -105,6 +121,7 @@ func knownBranchMutation(path string) bool {
 		"/api/v1/locations", "/api/v1/inventory/adjustments", "/api/v1/inventory/counts",
 		"/api/v1/inventory/snapshots", "/api/v1/transfers", "/api/v1/replenishments",
 		"/api/v1/purchase-orders", "/api/v1/sales/import", "/api/v1/forecasts",
+		"/api/v1/stock-alerts",
 	} {
 		if path == prefix || strings.HasPrefix(path, prefix+"/") {
 			return true

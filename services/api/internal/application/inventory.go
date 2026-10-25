@@ -150,13 +150,28 @@ WHERE organization_id=$1 AND id=$2`, session.org, id, inserted, duplicates)
 		return map[string]any{"id": id, "inserted": inserted, "duplicates": duplicates}, err
 	})
 	api.route(router, "GET", "/dashboard", "read", func(session *session, _ *http.Request, _ []byte) (any, error) {
-		return session.object(`SELECT
+		riskItems, err := session.stockHealth("", "")
+		if err != nil {
+			return nil, err
+		}
+		value, err := session.object(`SELECT
  (SELECT count(*) FROM products WHERE organization_id=$1) AS product_count,
  (SELECT count(*) FROM branches WHERE organization_id=$1 AND (cardinality($2::uuid[])=0 OR id=ANY($2::uuid[]))) AS branch_count,
  (SELECT coalesce(sum(b.on_hand_milli),0)::bigint FROM inventory_balances b JOIN locations l ON l.organization_id=b.organization_id AND l.id=b.location_id WHERE b.organization_id=$1 AND (cardinality($2::uuid[])=0 OR l.branch_id=ANY($2::uuid[]))) AS total_on_hand_milli,
  (SELECT count(*) FROM purchase_orders p JOIN locations l ON l.organization_id=p.organization_id AND l.id=p.location_id WHERE p.organization_id=$1 AND p.status NOT IN ('completed','cancelled','rejected') AND (cardinality($2::uuid[])=0 OR l.branch_id=ANY($2::uuid[]))) AS open_purchase_orders,
  (SELECT count(*) FROM inventory_movements m JOIN locations l ON l.organization_id=m.organization_id AND l.id=m.location_id WHERE m.organization_id=$1 AND (cardinality($2::uuid[])=0 OR l.branch_id=ANY($2::uuid[]))) AS movement_count,
- now() AS evaluated_at`, session.org, session.branches)
+	 now() AS evaluated_at`, session.org, session.branches)
+		if err != nil {
+			return nil, err
+		}
+		result := map[string]any{}
+		if err := json.Unmarshal(value, &result); err != nil {
+			return nil, err
+		}
+		for key, count := range summarizeStockHealth(riskItems) {
+			result[key] = count
+		}
+		return result, nil
 	})
 	api.route(router, "GET", "/audit", "admin", func(session *session, request *http.Request, _ []byte) (any, error) {
 		limit, offset := bounds(request)

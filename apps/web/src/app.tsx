@@ -12,7 +12,7 @@ import { useI18n } from "./i18n/provider";
 import { Text } from "./i18n/text";
 import { lazy, Suspense, cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, Boxes, Building2, LoaderCircle, Menu, PlusCircle, RotateCcw, Search, ShieldAlert, X } from "lucide-react";
+import { Boxes, Building2, LoaderCircle, Menu, PlusCircle, RotateCcw, Search, ShieldAlert, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { TaskNavigation, RouteContext } from "./task-navigation";
 import { navigation } from "./navigation";
@@ -20,6 +20,7 @@ const DashboardOverview = lazy(() => import("./features/dashboard/dashboard-over
 const CreateOrganizationForm = lazy(() => import("./features/organizations/create-organization"));
 import { ApiError, apiRequest, list } from "./lib/api";
 import { LiveDataBoundary, LiveDataProvider, LiveDataStatus } from "./features/realtime/live-data";
+import { StockAlerts } from "./features/stock-alerts";
 
 type Item = Record<string, unknown> & { id?: string; name?: string; code?: string; created_at?: string };
 
@@ -195,7 +196,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <WorkspaceSearch />
         <OrganizationPicker />
         <div className="workspace-utilities">
-          <button type="button" className="icon-button notifications-unavailable" aria-disabled="true" aria-label={tr("Notifications are not available yet")} title={tr("Notifications are not available yet")}><Bell aria-hidden="true" size={22} /><span className="notification-tooltip" aria-hidden="true">{tr("Notifications are not available yet")}</span></button>
+          <LiveDataBoundary><StockAlerts key={organizationId} organizationId={organizationId} /></LiveDataBoundary>
           <div className="workspace-language"><LanguageSelect /></div>
         </div>
         <WorkspaceAccount pending={logout.isPending} failed={logout.isError} hasUnsavedChanges={draftProtection.hasChanges} onSignOut={() => logout.mutate()} />

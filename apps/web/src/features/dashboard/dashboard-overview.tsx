@@ -3,6 +3,7 @@ import { ArrowRight, BarChart3, Box, CalendarDays, ChartNoAxesCombined, CircleHe
 import { formatDate, formatNumber, formatQuantity } from "../../i18n/core";
 import { useI18n } from "../../i18n/provider";
 import { PageAction } from "../../ui/page-actions";
+import { StatusBadge } from "../../ui/status-badge";
 import { SalesTrend, type SalesObservation } from "./sales-trend";
 import { createDashboardReport } from "./dashboard-report";
 import "./dashboard.css";
@@ -60,12 +61,28 @@ function SalesTable({ branch = false }: { branch?: boolean }) {
 
 function InventoryPanel({ data }: { data: Snapshot }) {
   const { t, locale } = useI18n();
+  const health = [
+    ["critical", data.critical_stock_count],
+    ["warning", data.warning_stock_count],
+    ["healthy", data.healthy_stock_count],
+    ["unknown", data.unknown_stock_count],
+  ] as const;
+  const healthCounts = health.map(([, value]) => hasNumber(value) ? value : null);
+  const hasHealth = healthCounts.some((value) => value !== null);
+  const totalHealth = healthCounts.reduce<number>((total, value) => total + (value ?? 0), 0);
   return <section className="panel dashboard-inventory">
-    <PanelHeading title="Inventory status" Icon={Box} href="/inventory/balances" />
+    <PanelHeading title="Inventory status" Icon={Box} href="/intelligence/risks" />
     <div className="dashboard-inventory-content"><div className="dashboard-stock-total"><span className="dashboard-stock-icon"><Box size={30} strokeWidth={1.5} aria-hidden="true" /></span><strong>{hasNumber(data.product_count) ? formatNumber(data.product_count, locale) : "—"}</strong><span>{t("Product items")}</span></div>
       <dl className="dashboard-stock-facts">{["total_on_hand_milli", "open_purchase_orders", "movement_count"].map((key) => <div key={key}><dt>{t(key === "total_on_hand_milli" ? "On hand (product units)" : key.replaceAll("_", " "))}</dt><dd>{hasNumber(data[key]) ? key === "total_on_hand_milli" ? formatQuantity(data[key], locale) : formatNumber(data[key], locale) : "—"}</dd></div>)}</dl>
     </div>
-    <p className="dashboard-stock-note"><CircleHelp size={14} aria-hidden="true" />{t("Stock health breakdown is not available yet.")}</p>
+    {hasHealth ? <div className="dashboard-stock-health" aria-label={t("Stock health breakdown")}>
+      <div className="dashboard-stock-health-bar" role="img" aria-label={t("Stock health evaluated across {p0} product-branch pairs", { p0: formatNumber(totalHealth, locale) })}>
+        {health.map(([severity, value]) => hasNumber(value) && value > 0 && <span key={severity} className={`stock-health-segment ${severity}`} style={{ flexBasis: `${totalHealth ? (value / totalHealth) * 100 : 0}%` }} aria-hidden="true" />)}
+      </div>
+      <ul className="dashboard-stock-health-list">
+        {health.map(([severity, value]) => <li key={severity}><StatusBadge value={severity} /><strong>{hasNumber(value) ? formatNumber(value, locale) : "—"}</strong></li>)}
+      </ul>
+    </div> : <p className="dashboard-stock-note"><CircleHelp size={14} aria-hidden="true" />{t("Stock health breakdown is not available yet.")}</p>}
   </section>;
 }
 
@@ -89,7 +106,7 @@ export function DashboardOverview({ data }: { data: Snapshot }) {
       <Metric label="product count" value={data.product_count} Icon={Box} tone="blue" note="Product items" />
       <Metric label="branch count" value={data.branch_count} Icon={Store} note="Accessible branches" />
       <Metric label="Gross profit (estimated)" Icon={Coins} />
-      <Metric label="Low-stock products" Icon={TriangleAlert} tone="amber" />
+      <Metric label="Low-stock product-branch pairs" value={data.low_stock_count} Icon={TriangleAlert} tone="amber" note="Critical and warning risks" />
     </div>
     <div className="dashboard-charts">{series.length ? <SalesTrend series={series} /> : <EmptySalesTrend />}<CategoryPanel /></div>
     <div className="dashboard-details"><SalesTable /><SalesTable branch /><InventoryPanel data={data} /></div>

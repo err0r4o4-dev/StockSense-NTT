@@ -1,6 +1,7 @@
 package application
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"unicode/utf8"
@@ -74,7 +75,7 @@ func (session *session) inventoryBalances(request *http.Request) (any, error) {
 		}
 	}
 	limit, offset := bounds(request)
-	return session.list(`SELECT b.*,b.on_hand_milli-b.reserved_milli AS available_milli,
+	result, err := session.list(`SELECT b.*,b.on_hand_milli-b.reserved_milli AS available_milli,
 p.name AS product_name,p.sku,p.unit,l.name AS location_name,l.kind,l.branch_id,br.name AS branch_name
 FROM inventory_balances b
 JOIN products p ON p.organization_id=b.organization_id AND p.id=b.product_id
@@ -85,4 +86,32 @@ AND ($5='' OR strpos(lower(p.sku),lower($5))>0 OR strpos(lower(p.name),lower($5)
 AND (NULLIF($6,'')::uuid IS NULL OR l.branch_id=NULLIF($6,'')::uuid)
 AND (NULLIF($7,'')::uuid IS NULL OR l.id=NULLIF($7,'')::uuid)
 ORDER BY `+filters.orderBy+` LIMIT $3 OFFSET $4`, session.org, session.branches, limit, offset, filters.search, filters.branch, filters.location)
+	if err != nil {
+		return nil, err
+	}
+	health, err := session.stockHealth(filters.branch, "")
+	if err != nil {
+		return nil, err
+	}
+	byPair := map[string]stockHealth{}
+	for _, item := range health {
+		byPair[item.Branch+":"+item.Product] = item
+	}
+	value := result.(map[string]any)
+	enriched := []map[string]any{}
+	for _, raw := range value["items"].([]json.RawMessage) {
+		var item map[string]any
+		if err := json.Unmarshal(raw, &item); err != nil {
+			return nil, err
+		}
+		assessment, ok := byPair[item["branch_id"].(string)+":"+item["product_id"].(string)]
+		item["branch_stock_severity"] = "unknown"
+		if ok {
+			item["branch_stock_severity"] = assessment.Severity
+			item["branch_stock_reason"] = assessment.Reason
+		}
+		enriched = append(enriched, item)
+	}
+	value["items"] = enriched
+	return value, nil
 }

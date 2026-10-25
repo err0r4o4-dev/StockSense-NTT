@@ -9,8 +9,10 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { useInRouterContext, useLocation } from "react-router-dom";
+import { StockHealthList } from "./stock-health/stock-health-list";
 import { list } from "../lib/api";
-import { DataState, Field, Page, RecordTable, fieldClass, useOrganization } from "../app";
+import { DataState, Field, Page, fieldClass, useOrganization } from "../app";
 import { ReferenceSelect } from "./reference-selects";
 import { InventoryCounts } from "./inventory-counts";
 import { InventoryLedger } from "./inventory-ledger";
@@ -57,29 +59,32 @@ export function Inventory({ view }: { view?: string } = {}) {
 
 export { SalesImport } from "./imports/sales-import";
 
-function RiskRows({ items }: { items: Item[] }) { return <RecordTable items={items.map((item) => { const projection = item.projection as Record<string, unknown> | undefined; return { id: String(item.forecast_id ?? ""), product_name: item.product_name, severity: item.severity, on_hand_milli: item.on_hand_milli, reserved_milli: item.reserved_milli, first_stockout_day: projection?.first_stockout_day, shortage_milli: projection?.shortage_milli, reason: item.reason }; })} columns={[["product_name", "Product"], ["severity", "Severity"], ["on_hand_milli", "On hand"], ["reserved_milli", "Reserved"], ["first_stockout_day", "First stockout"], ["shortage_milli", "Shortage"], ["reason", "Reason"]]} />; }
-
 export function Intelligence({ view }: { view?: string } = {}) {
   const { organizationId } = useOrganization();
-  return <OrganizationIntelligence key={organizationId} view={view} />;
+  const routed = useInRouterContext();
+  return routed ? <RoutedIntelligence key={organizationId} view={view} /> : <OrganizationIntelligence key={organizationId} view={view} />;
 }
-
-function OrganizationIntelligence({ view }: { view?: string }) {
+function RoutedIntelligence({ view }: { view?: string }) {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  const initialFilter = { branch_id: params.get("branch_id") ?? "", product_id: params.get("product_id") ?? "" };
+  return <OrganizationIntelligence key={search} view={view} initialFilter={initialFilter} />;
+}
+function OrganizationIntelligence({ view, initialFilter = { branch_id: "", product_id: "" } }: { view?: string; initialFilter?: { branch_id: string; product_id: string } }) {
   const { t: tr } = useI18n();
   const { organizationId } = useOrganization();
   const organizations = useQuery({ queryKey: ["organizations"], queryFn: () => list<{ id: string; currency?: string }>("/organizations", "") });
   const currency = organizations.isSuccess ? organizations.data.items.find((item) => item.id === organizationId)?.currency : undefined;
-  const [filter, setFilter] = useState({ branch_id: "", product_id: "" });
-  const filterForm = useForm<{ branch_id: string; product_id: string }>({ defaultValues: { branch_id: "", product_id: "" } });
+  const [filter, setFilter] = useState(initialFilter);
+  const filterForm = useForm<{ branch_id: string; product_id: string }>({ defaultValues: initialFilter });
   const filters = filter.branch_id && filter.product_id ? `?branch_id=${encodeURIComponent(filter.branch_id)}&product_id=${encodeURIComponent(filter.product_id)}` : "";
-  const risks = useQuery({ queryKey: ["risks", organizationId, filters], enabled: Boolean(organizationId) && Boolean(filters), queryFn: () => list<Item>(`/risks${filters}`, organizationId) });
   const recommendations = useQuery({ queryKey: ["recommendations", organizationId, filters], enabled: Boolean(organizationId) && Boolean(filters), queryFn: () => list<Item>(`/recommendations${filters}`, organizationId) });
   const explanationRequest = useRetainedRequest([organizationId, "forecast-explanation", filter.branch_id, filter.product_id]);
   const explanation = useMutation({ mutationFn: () => explanationRequest.request<Item>("/forecast-explanations", { method: "POST", body: filter, organizationId }) });
   const applyRiskFilters = () => {
     const values = filterForm.getValues();
     const next = { branch_id: values.branch_id ?? "", product_id: values.product_id ?? "" };
-    setFilter(next.branch_id && next.product_id ? next : { branch_id: "", product_id: "" });
+    setFilter(next);
     explanation.reset();
   };
   const clearRiskFilters = () => {
@@ -94,8 +99,8 @@ function OrganizationIntelligence({ view }: { view?: string }) {
     ]} />}
     {(!view || view === "risks") && <form data-navigation-safe className="panel form-panel inventory-filter-form workspace-filter-form collection-tools" onSubmit={(event) => { event.preventDefault(); applyRiskFilters(); }} onChange={(event) => { if (event.target instanceof HTMLSelectElement) applyRiskFilters(); }}>
       <h2><Text value="Risk and recommendation filter" /></h2>
-      <ReferenceSelect resource="branches" label={tr("Branch")} name="branch_id" register={filterForm.register} paginated />
-      <ReferenceSelect resource="products" label={tr("Product")} name="product_id" register={filterForm.register} paginated />
+      <ReferenceSelect key={`branch-${filter.branch_id}`} current={filter.branch_id ? { id: filter.branch_id } : undefined} resource="branches" label={tr("Branch")} name="branch_id" register={filterForm.register} paginated />
+      <ReferenceSelect key={`product-${filter.product_id}`} current={filter.product_id ? { id: filter.product_id } : undefined} resource="products" label={tr("Product")} name="product_id" register={filterForm.register} paginated />
       {(filter.branch_id || filter.product_id) && <button type="button" className="secondary-button" onClick={clearRiskFilters}><RotateCcw size={16} aria-hidden="true" /><Text value="Clear filters" /></button>}
     </form>}
     {(!view || view === "risks") && (filters ? <ActionDialog key={`${organizationId}:${filters}`} title="Explain current forecast" triggerLabel="Explain current forecast" triggerIcon={false} size="small">
@@ -105,8 +110,8 @@ function OrganizationIntelligence({ view }: { view?: string }) {
       <DialogSubmit type="button" className="button" disabled={explanation.isPending || explanationRequest.pending} onClick={() => explanation.mutate()}>{explanation.isPending ? tr("Requesting explanation…") : explanationRequest.locked ? tr("Retry original request") : tr("Explain current forecast")}</DialogSubmit>
     </ActionDialog> : <button type="button" className="secondary-button" disabled>{tr("Explain current forecast")}</button>)}
     {(!view || view === "forecasts") && <ForecastHistory key={organizationId} organizationId={organizationId} />}
-    {(!view || view === "risks") && <section className="panel"><h2><Text value="Risks" /></h2>{filters ? <DataState query={risks} empty={tr("No risks detected")}>{(items) => <RiskRows items={items} />}</DataState> : <p><Text value="Select a branch and product to query current risks." /></p>}</section>}
-    {(!view || view === "risks") && <section className="panel"><h2><Text value="Recommendations" /></h2>{filters ? <DataState query={recommendations} empty={tr("No recommendations available")}>{(items) => <RecommendationRows items={items} currency={currency} />}</DataState> : <p><Text value="Select a branch and product to compare evaluated alternatives." /></p>}</section>}
+    {(!view || view === "risks") && <section className="panel"><h2><Text value="Risks" /></h2><StockHealthList key={`${organizationId}:${filter.branch_id}:${filter.product_id}`} organizationId={organizationId} filter={filter} onSelect={(item) => { const next = { branch_id: item.branch_id, product_id: item.product_id }; setFilter(next); filterForm.reset(next); explanation.reset(); document.getElementById("stock-recommendations")?.focus(); }} /></section>}
+    {(!view || view === "risks") && <section className="panel" id="stock-recommendations" tabIndex={-1}><h2><Text value="Recommendations" /></h2>{filters ? <DataState query={recommendations} empty={tr("No recommendations available")}>{(items) => <RecommendationRows items={items} currency={currency} />}</DataState> : <p><Text value="Select a branch and product to compare evaluated alternatives." /></p>}</section>}
     {explanation.data && <ForecastExplanation data={explanation.data} />}
   </Page>;
 }

@@ -7,9 +7,10 @@ import operationalUI from "./operational-ui.th.json";
 import realtime from "./realtime.th.json";
 import workspace from "./workspace.th.json";
 import dashboard from "./dashboard.th.json";
+import stockHealth from "./stock-health.th.json";
 import remediation from "./remediation.th.json";
 
-export const thai = { ...workflows, ...operations, ...common, ...workflowActions, ...navigation, ...operationalUI, ...realtime, ...workspace, ...dashboard, ...remediation };
+export const thai = { ...workflows, ...operations, ...common, ...workflowActions, ...navigation, ...operationalUI, ...realtime, ...workspace, ...dashboard, ...remediation, ...stockHealth };
 export type TranslationKey = keyof typeof thai;
 export type Locale = "en" | "th";
 export type Params = Record<string, string | number | undefined>;

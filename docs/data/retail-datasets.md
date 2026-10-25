@@ -252,6 +252,8 @@ Use the bounded actual-parser command above for the full Favorita output; the ge
 
 ## Verification and remaining boundaries
 
+For the executable local import queue, blank saved-ID mapping templates and bounded CSV dry-run, see [retail-import-preflight.md](retail-import-preflight.md). The tool never submits API requests; saved-reference resolution and explicit operational import approval remain separate requirements.
+
 Executed commands and final counts are recorded in `retail-datasets-validation.json`; full local logs are `.local/datasets/script-tests.log`, `worker-tests.log`, `import-tests-final.log` and `uci/prepare-v3.log`.
 
 - **PASS:** source-specific preparation/evaluation regression tests, complete standard-library scripts suite, actual worker suite, focused web CSV/SKU/import tests, generated OpenAPI check, raw Git-ignore checks and diff whitespace check.

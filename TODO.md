@@ -6,6 +6,11 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 
 ## Open delivery work
 
+### Coordinated release preparation
+- [/] Verify an isolated snapshot of the current web/API/worker/contracts through migration 19; record exact source hashes, focused/full checks and rollback behavior without changing shared databases.
+- [ ] Prepare the staging release/recovery checklist from measured results; preserve the deployed worker while its image gate is unresolved. No automatic operational import.
+- [?] Live staging release needs a reviewed committed source on develop, verified recovery point and authorized migration/runtime execution. AWS session and designated signed-user organization/identities remain unresolved; finish all independent local checks first.
+
 ### Sales import quantity units
 - [x] Reproduce the internal-unit UX defect; accept exact product-unit quantities, preserve legacy thousandths files and show product units in review without changing the API contract. Focused import regressions pass 128/128 after RED.
 - [x] Verify exact bounds, review invalidation and retained requests; Chromium EN/TH desktop/mobile quantity/recovery checks pass 6/6, lint/typecheck/build and task diff review pass. Evidence: `.local/verify/sales-import-quantity-units/verification.md`. No live Cognito/PostgreSQL acceptance.
@@ -51,6 +56,9 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 - [x] Verify full web tests 1,364/1,364 across 84 files, lint, typecheck, build, bundle 3/3, contract drift and diff checks; EN/TH Chromium 80/80 and independent source review pass. Browser uses intercepted APIs; signed-session/PostgreSQL acceptance was not run. Existing bundle-size and test-harness warnings remain. Evidence: `docs/ux/action-dialogs.md`; plan: `docs/superpowers/plans/2026-10-25-system-action-dialogs.md`. No deployment or database changes.
 
 ### Real retail dataset preparation
+- [x] Prepare deterministic offline import preflight for all three real sources: reconcile 46,318 sales files / 185,148,900 manifest observations and all local artifact sizes; validate 12,000 real sample rows and deterministic reruns. Focused 21/21 and full scripts 98/98 PASS; no network/API/database writes by the CLI. Guide: `docs/data/retail-import-preflight.md`; outputs/evidence: `.local/datasets/import-preflight-v1/`.
+- [?] Refresh read-only S3 verification after AWS session renewal. CLI profile `stocksense-datasets` currently cannot load its login session; `aws login` needs explicit confirmation under the signing-in skill. Prior full S3 evidence remains historical.
+- [?] Resolve full-source saved references before generating real payload previews. Requires an explicitly designated non-production/non-staging endpoint, legitimate Cognito access and separate source organizations with actual saved branches/products; mappings remain blank. Operational imports require separate explicit approval.
 - [x] Fix the silent sales Review presentation: focus and reveal validation/review headings inside the scrolling dialog. RED→GREEN focus regressions, focused import/parser/recovery 94/94 and EN/TH desktop/mobile Chromium 4/4 with 4,000 SKU rows PASS; no import requests. Build/lint PASS. Latest full web run: 1,528 PASS / 1 FAIL (`transfer-approvals.test.tsx`, Central Warehouse display); full import-history browser scenario also has an unrelated stale full-UUID expectation. Evidence: `.local/verify/sales-review-focus/verification.md`. No deployment or operational API/database writes.
 - [x] Make the offline Favorita preview show 12 actual CSV rows immediately and keep all 4,366 observations expanded; preserve the immutable v1 report. Static HTML checks verify no collapsed/hidden sections, all source IDs retained, local links and zero scripts/API requests. Output `.local/datasets/favorita-offline-preview-visible-v2/preview.html`; evidence `visibility-verification.json`. This is a report visibility fix, not a StockSense database import.
 - [?] Resolve real Favorita demo organization, original-store-1 branch and saved products 105574/105575/105857 through an authenticated demo API, then generate a resolved preview without confirming import. Requires an explicitly designated non-production/non-staging demo endpoint and legitimate Cognito authorization through an approved secret mechanism. No browser/desktop access is needed for this API route. Computer Use URL inspection remains unavailable; do not bypass it, fabricate UUIDs or submit operational imports.
@@ -604,3 +612,8 @@ These completed items retain their prior bounded status; they are not checks run
 - [x] Add forecast-history API/UI pagination beyond latest 100; verify server tenant/branch scopes and page continuation. Contract and browser checks reach offsets 0, 20, 40, 60, 80, 100 and 120.
 - [x] Replace remaining primary document/account UUID displays using real names or server-issued document references; resolve authorized account branch names and preserve copyable technical IDs. Technical IDs remain available only in explicit details/copy controls; no names or references are invented.
 - [x] Measure remaining initial-load performance and translate supported server limitation/caveat vocabulary; current bundle warning and arbitrary server prose remain visible limitations. Build reports a 714.29 kB initial entry and retains Vite's >500 kB warning; no Core Web Vitals claim is made.
+
+### Low-stock health and in-app notifications
+- [x] Add server-owned stock health levels, explicit missing-data state, authorized branch summaries and stock-alert persistence/acknowledgment; verify thresholds, transitions and tenant isolation against PostgreSQL.
+- [x] Add Dashboard health counts/bar, inventory severity rails, organization-wide risk view and notification links with TH/EN, loading/error/empty and keyboard states.
+- [x] Verify focused regressions, full web/API checks, OpenAPI generation, migration rollback and browser desktop/mobile flow; review the complete task diff.

@@ -63,6 +63,17 @@ it("distinguishes unavailable sales and profit from actual zero counts and offer
   expect(screen.getByRole("heading", { name: "Inventory status" })).toBeVisible();
 });
 
+it("shows server-evaluated stock health counts and low-stock total", async () => {
+  sessionStorage.setItem("stocksense.organizationId", "organization-a");
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ product_count: 5, branch_count: 1, total_on_hand_milli: 12000, open_purchase_orders: 1, movement_count: 3, low_stock_count: 3, healthy_stock_count: 2, warning_stock_count: 2, critical_stock_count: 1, evaluated_at: "2026-10-25T00:00:00Z" }))));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><OrganizationContext><Dashboard /></OrganizationContext></QueryClientProvider>);
+  expect(await screen.findByRole("article", { name: "Low-stock product-branch pairs" })).toHaveTextContent("3");
+  expect(screen.getByText("Critical")).toBeVisible();
+  expect(screen.getByText("Warning")).toBeVisible();
+  expect(screen.getByText("Healthy")).toBeVisible();
+});
+
 it("conceals the previous organization's report and metrics while the next organization loads", async () => {
   sessionStorage.setItem("stocksense.organizationId", "organization-a");
   const first = { product_count: 7, sales_series: [] };

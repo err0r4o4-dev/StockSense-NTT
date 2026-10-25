@@ -6,7 +6,7 @@ const resources = new Set([
   "products", "product", "suppliers", "supplier", "supplier-products", "branches", "locations",
   "product-categories", "product-metadata-categories", "product-metadata-barcodes", "product-metadata-units",
   "purchase-orders", "transfers", "dispatch-transfers", "replenishments", "approvals", "approval-policies", "transfer-policies",
-  "forecasts", "risks", "recommendations", "memberships", "account-settings", "sales-import-references",
+  "forecasts", "risks", "stock-health", "stock-alerts", "recommendations", "memberships", "account-settings", "sales-import-references",
 ]);
 
 export function isServerData(key: QueryKey, organizationId: string): boolean {

@@ -72,6 +72,8 @@ func (api *API) Handler() http.Handler {
 	api.replenishmentRoutes(router)
 	api.receiptRoutes(router)
 	api.intelligenceRoutes(router)
+	api.stockHealthRoutes(router)
+	api.stockAlertRoutes(router)
 	api.planningRoutes(router)
 	return router
 }
@@ -212,6 +214,12 @@ func (api *API) route(router chi.Router, method, path, permission string, operat
 			return
 		}
 		if method != "GET" {
+			if affectsStockHealth(request.URL.Path) {
+				if err := session.reconcileStockAlerts(); err != nil {
+					fail(writer, err)
+					return
+				}
+			}
 			encoded, marshalErr := json.Marshal(value)
 			if marshalErr != nil {
 				fail(writer, marshalErr)

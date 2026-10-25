@@ -70,6 +70,16 @@
 .dashboard-stock-facts dd { color: #142f41; flex: 0 0 auto; font-size: 13px; font-variant-numeric: tabular-nums; font-weight: 600; margin: 0; }
 .dashboard-stock-note { align-items: flex-start; color: #607887; display: flex; font-size: 11px; gap: 6px; line-height: 1.6; margin: 3px 0 0; }
 .dashboard-stock-note svg { flex: 0 0 auto; margin-top: 2px; }
+.dashboard-stock-health { border-top: 1px solid #e6efed; margin-top: 12px; padding-top: 12px; }
+.dashboard-stock-health-bar { background: #edf4f1; border-radius: 999px; display: flex; height: 10px; overflow: hidden; }
+.stock-health-segment { display: block; min-width: 2px; }
+.stock-health-segment.critical { background: #b42318; }
+.stock-health-segment.warning { background: #c77a00; }
+.stock-health-segment.healthy { background: #269d7e; }
+.dashboard-stock-health-list { display: grid; gap: 7px; grid-template-columns: repeat(3, minmax(0, 1fr)); list-style: none; margin: 11px 0 0; padding: 0; }
+.dashboard-stock-health-list li { align-items: center; display: flex; gap: 6px; justify-content: space-between; min-width: 0; }
+.dashboard-stock-health-list .status-badge { font-size: 10px; padding: 3px 6px; }
+.dashboard-stock-health-list strong { color: #142f41; font-size: 12px; font-variant-numeric: tabular-nums; }
 .dashboard-data-note { color: #607887; display: flex; flex-wrap: wrap; font-size: 11px; gap: 6px 18px; justify-content: space-between; margin: 13px 2px 0; }
 .dashboard-sales-chart { height: 218px; min-width: 0; width: 100%; }
 .dashboard-chart-legend { align-items: center; color: #526f7d; display: flex; font-size: 11px; gap: 7px; justify-content: flex-end; margin: 6px 0 0; }
@@ -147,3 +157,5 @@
   .dashboard-stock-facts > div { gap: 8px; }
   .app-shell .dashboard-ranking table { min-width: 280px; }
 }
+
+.stock-health-segment.unknown { background: var(--ss-muted); }

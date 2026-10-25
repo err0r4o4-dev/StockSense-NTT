@@ -159,9 +159,11 @@ it("dismisses header help when clicking outside it", async () => {
   expect(screen.queryByRole("region", { name: "Workspace help" })).not.toBeInTheDocument();
 });
 
-it("identifies notifications as unavailable without presenting unread counts", () => {
+it("opens stock notifications and requests organization selection before fetching", async () => {
   renderSessionShell();
-  expect(screen.getByRole("button", { name: "Notifications are not available yet" })).toHaveAttribute("aria-disabled", "true");
+  await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
+  expect(screen.getByRole("region", { name: "Stock notifications" })).toBeVisible();
+  expect(screen.getByText("Select an organization to view stock alerts.")).toBeVisible();
 });
 
 it("opens profile/sign-out choices and returns focus when Escape closes the account dropdown", async () => {

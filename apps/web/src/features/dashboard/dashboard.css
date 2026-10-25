@@ -51,11 +51,13 @@
 .dashboard-category-note strong { color: #365b50; display: block; font-size: 13px; font-weight: 500; margin-top: 10px; }
 .dashboard-category-note p { color: #607887; font-size: 12px; line-height: 1.7; margin: 6px 0 0; }
 .dashboard-table-wrap { overflow-x: auto; }
-.app-shell .dashboard-ranking table { min-width: 310px; }
+.app-shell .dashboard-ranking table { min-width: 0; table-layout: fixed; }
 .app-shell .dashboard-ranking th { border-bottom: 1px solid #e6efed; color: #607887; font-size: 11px; font-weight: 500; padding: 1px 7px 8px; text-transform: none; white-space: nowrap; }
 .app-shell .dashboard-ranking th { background: transparent; position: static; }
-.app-shell .dashboard-ranking th:first-child { padding-left: 3px; width: 28px; }
-.app-shell .dashboard-ranking td { border: 0; padding: 0; }
+.app-shell .dashboard-ranking th:first-child { padding-left: 3px; width: 24px; }
+.app-shell .dashboard-ranking th:nth-child(3) { width: 80px; }
+.app-shell .dashboard-ranking th:nth-child(4) { width: 62px; }
+.app-shell .dashboard-ranking td { border: 0; padding: 8px 3px; overflow-wrap: anywhere; }
 .dashboard-ranking-empty { align-items: center; display: flex; flex-direction: column; justify-content: center; min-height: 165px; padding: 20px 15px; text-align: center; }
 .dashboard-ranking-empty p { color: #607887; font-size: 12px; margin: 10px 0 0; max-width: 29ch; }
 .dashboard-inventory-content { align-items: center; display: flex; gap: 20px; justify-content: space-between; min-height: 160px; }
@@ -154,7 +156,14 @@
   .dashboard-inventory-content { gap: 12px; }
   .dashboard-stock-total { flex-basis: 92px; }
   .dashboard-stock-facts > div { gap: 8px; }
-  .app-shell .dashboard-ranking table { min-width: 280px; }
+  .app-shell .dashboard-ranking table { min-width: 0; }
 }
 
 .stock-health-segment.unknown { background: var(--ss-muted); }
+
+.dashboard-category-breakdown { display: grid; gap: 16px; list-style: none; margin: 20px 0 0; padding: 0; max-height: 380px; overflow-y: auto; }
+.dashboard-category-breakdown li { min-width: 0; }
+.dashboard-category-breakdown li > div { display: flex; justify-content: space-between; gap: 12px; overflow-wrap: anywhere; }
+.dashboard-category-breakdown meter { display: block; width: 100%; height: 12px; accent-color: var(--ss-primary, #197b65); margin-block: 5px; }
+.dashboard-category-breakdown small, .dashboard-ranking-sku { color: var(--ss-muted); }
+.dashboard-ranking-sku { display: block; font-size: 11px; overflow-wrap: anywhere; }

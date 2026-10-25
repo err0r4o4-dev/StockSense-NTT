@@ -17,7 +17,9 @@ function mount(fetcher: typeof fetch, organizationId = org) {
   sessionStorage.setItem("stocksense.organizationId", organizationId);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   client.setQueryData(["organizations"], { items: [{ id: org, role: "organization_admin" }, { id: "00000000-0000-4000-8000-000000000099", role: "organization_admin" }] });
-  vi.stubGlobal("fetch", fetcher);
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, options?: RequestInit) => String(input).includes("/products?")
+    ? Promise.resolve(new Response(JSON.stringify({ items: [{ id: product, name: "Rice", sku: "RICE" }] })))
+    : fetcher(input, options));
   return { ...render(<QueryClientProvider client={client}><OrganizationContext><ForecastHistory organizationId={organizationId} /></OrganizationContext></QueryClientProvider>), client };
 }
 
@@ -38,10 +40,46 @@ it("pages forecast history with an explicit next offset so runs beyond the forme
   expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
 });
 
+it("filters all forecast pages by product immediately and clears back to the first unfiltered page", async () => {
+  const fetcher = vi.fn<typeof fetch>(async (input) => {
+    const url = new URL(String(input), "http://localhost");
+    const offset = Number(url.searchParams.get("offset"));
+    if (url.searchParams.get("product_id")) return offset === 0
+      ? response(Array.from({ length: 20 }, (_, index) => forecast(index + 101)), 20)
+      : response([forecast(121)], null);
+    return offset === 0 ? response(Array.from({ length: 20 }, (_, index) => forecast(index + 1)), 20) : response([forecast(21)], null);
+  });
+  mount(fetcher);
+  await screen.findByText("Rice 1");
+  await userEvent.click(screen.getByRole("button", { name: "Next page" }));
+  await screen.findByText("Rice 21");
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Product (all by default)" }), product);
+  await screen.findByText("Rice 101");
+  expect(fetcher.mock.calls.at(-1)?.[0]).toBe(`/api/v1/forecasts?limit=20&offset=0&product_id=${product}`);
+  expect(screen.queryByText("Rice 21")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Next page" }));
+  await screen.findByText("Rice 121");
+  expect(fetcher.mock.calls.at(-1)?.[0]).toBe(`/api/v1/forecasts?limit=20&offset=20&product_id=${product}`);
+  await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+  await screen.findByText("Rice 1");
+  expect(screen.getByRole("combobox", { name: "Product (all by default)" })).toHaveValue("");
+  expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
+});
+
 it("conceals denied history responses and does not expose backend diagnostics", async () => {
   mount(vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ error: { message: "Private branch diagnostic" } }), { status: 403 })));
   expect(await screen.findByRole("alert")).toHaveTextContent("Forecast history is not permitted for your current membership.");
   expect(screen.queryByText("Private branch diagnostic")).not.toBeInTheDocument();
+});
+
+it("conceals forecasts that do not match the selected product", async () => {
+  mount(vi.fn<typeof fetch>(async (input) => String(input).includes("product_id=")
+    ? response([{ ...forecast(99), product_id: "00000000-0000-4000-8000-000000000099" }], null)
+    : response([forecast(1)], null)));
+  await screen.findByText("Rice 1");
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Product (all by default)" }), product);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Unable to load forecast history.");
+  expect(screen.queryByText("Rice 99")).not.toBeInTheDocument();
 });
 
 it.each([

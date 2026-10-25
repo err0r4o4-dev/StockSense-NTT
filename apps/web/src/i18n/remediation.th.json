@@ -1,4 +1,7 @@
 {
+  "Insufficient sales data. Import daily sales history first.": "ไม่มีข้อมูลยอดขายเพียงพอ กรุณานำเข้ายอดขายรายวันของสาขาและสินค้าที่เลือกก่อน",
+  "Sales history is stale. Import through yesterday before operational forecasting.": "ข้อมูลยอดขายเก่าเกินไป กรุณานำเข้ายอดขายให้ครบถึงเมื่อวานก่อนพยากรณ์เพื่อใช้งานจริง",
+  "Daily sales must be contiguous. Explicitly import zero-demand dates after checking data completeness.": "ข้อมูลยอดขายรายวันขาดช่วง กรุณาตรวจสอบข้อมูลให้ครบทุกวัน และนำเข้ายอดขายเป็นศูนย์เฉพาะวันที่ยืนยันว่าไม่มีการขาย",
   "Select an organization to review forecasts.": "เลือกองค์กรเพื่อดูประวัติการพยากรณ์",
   "Forecast history is not permitted for your current membership.": "สิทธิ์ปัจจุบันของคุณไม่อนุญาตให้ดูประวัติการพยากรณ์",
   "Unable to load forecast history. Try again or contact your administrator.": "โหลดประวัติการพยากรณ์ไม่ได้ ลองอีกครั้งหรือติดต่อผู้ดูแลระบบ",

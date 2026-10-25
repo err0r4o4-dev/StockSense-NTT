@@ -166,6 +166,8 @@ export function LiveDataBoundary({ children }: { children: ReactNode }) {
 
 export function LiveDataStatus() {
   const live = useContext(Context); const { t, locale } = useI18n(); if (!live) return null;
+  // Transient transport retries run automatically; access recovery stays actionable.
+  if (live.state === "reconnecting" && !live.blocked) return null;
   const labels: Record<State, string> = { connecting: "Connecting updates…", live: "Live updates", polling: "Updates every 5 seconds", reconnecting: "Reconnecting updates…", denied: "Update access unavailable", offline: "Offline · showing previously loaded data", paused: "Updates paused" };
   const connected = live.state === "live" || live.state === "polling";
   const reconnecting = live.state === "reconnecting";

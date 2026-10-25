@@ -31,8 +31,20 @@ function mount(offset = 0) {
   }
   const tree = (org: string) => <QueryClientProvider client={client}><I18nProvider initialLocale="en"><LiveDataProvider organizationId={org}><LiveDataStatus /><LiveDataBoundary><Data /></LiveDataBoundary></LiveDataProvider></I18nProvider></QueryClientProvider>;
   const view = render(tree(organizationId));
-  return { client, emit, reads, connections, setValue: (next: string) => { value = next; }, failAccess: () => { failAccess = true; }, restoreAccess: () => { failAccess = false; }, holdAccess: () => { holdAccess = true; }, releaseAccess: () => finishAccess?.(), view, tree };
+  return { client, emit, reads, connections, disconnect: () => act(() => writer.error(new Error("Connection lost"))), setValue: (next: string) => { value = next; }, failAccess: () => { failAccess = true; }, restoreAccess: () => { failAccess = false; }, holdAccess: () => { holdAccess = true; }, releaseAccess: () => finishAccess?.(), view, tree };
 }
+
+it("silently reconnects a lost update stream while keeping loaded data available", async () => {
+  const state = mount(); await screen.findByText("original"); state.emit("a"); await screen.findByText("Live updates");
+  state.disconnect();
+  await waitFor(() => expect(state.connections[0].aborted).toBe(true));
+  expect(screen.queryByText("Reconnecting updates…")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Reconnect updates" })).not.toBeInTheDocument();
+  expect(screen.getByTestId("saved-value")).toBeVisible();
+  await waitFor(() => expect(state.connections).toHaveLength(2), { timeout: 2500 });
+  state.setValue("recovered"); state.emit("c");
+  await screen.findByText("Live updates"); await screen.findByText("recovered");
+});
 
 it("updates active data after a revision and coalesces duplicates without routine refresh controls", async () => {
   const state = mount(); await screen.findByText("original"); state.emit("a");

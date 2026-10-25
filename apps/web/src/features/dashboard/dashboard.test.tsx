@@ -8,6 +8,27 @@ import { LanguageSelect } from "../../i18n/language-select";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); localStorage.clear(); });
 
+it("renders server product rankings, branch totals and category shares in product units", async () => {
+  sessionStorage.setItem("stocksense.organizationId", "organization-a");
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    sales_total_milli: 10000, sales_series: [],
+    best_selling_products: [{ product_id: "product-a", sku: "DEMO-TEA", name: "Demo tea", quantity_milli: 6500, share_bps: 6500 }],
+    sales_by_branch: [{ branch_id: "branch-a", name: "Bangkok demo", quantity_milli: 10000, share_bps: 10000 }],
+    sales_by_category: [{ category_id: "category-a", name: "Beverages demo", quantity_milli: 7500, share_bps: 7500 }, { category_id: null, name: null, quantity_milli: 2500, share_bps: 2500 }],
+  }))));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><OrganizationContext><Dashboard /></OrganizationContext></QueryClientProvider>);
+  expect(await screen.findByText("Demo tea")).toBeVisible();
+  expect(screen.getByText("DEMO-TEA")).toBeVisible();
+  expect(screen.getByText("Bangkok demo")).toBeVisible();
+  expect(screen.getByText("Beverages demo")).toBeVisible();
+  expect(screen.getByText("Uncategorized")).toBeVisible();
+  expect(screen.getByText("75%")).toBeVisible();
+  expect(screen.getByText("6.5")).toBeVisible();
+  expect(screen.queryByText("No category breakdown yet")).not.toBeInTheDocument();
+  expect(screen.queryByText("Product sales rankings are not available yet.")).not.toBeInTheDocument();
+});
+
 it("translates server dashboard metrics when switching to Thai and preserves their units", async () => {
   sessionStorage.setItem("stocksense.organizationId", "organization-a");
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ total_on_hand_milli: 12000, open_purchase_orders: 0, movement_count: 3, sales_series: [] }), { status: 200 })));

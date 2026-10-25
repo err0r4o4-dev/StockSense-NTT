@@ -40,8 +40,14 @@ The public frontend responds HTTP 200 with source header `9f834bd`. GitHub run `
 
 Previous API artifact: key `staging-releases/9f834bdb60de5399171499d8d6d1ba14bbae9fec/40184594248-1/api/bootstrap.zip`, version `aMLoraMAjEapVC6CnttyjQdds6jyMVgZ`; runtime template and parameter identifiers are retained in task evidence. Recheck the rollback object's existence before uploading. Retain the prior frontend assets and versioned index.
 
-## Approval blocker
+## Deployment result
 
-Automatic approval review rejected the command that would check the old object, upload the new proprietary API ZIP and create an unexecuted change set. Its reason was that the user had not explicitly approved the exact source payload and destination for sensitive egress. The command did not execute, so no upload or change set exists from this task.
+After explicit user confirmation, the API was uploaded and deployed through two reviewed change sets. The first package omitted `rds-ca-bundle.pem` and failed startup with `invalid database configuration`; it was not left running. The recovery package reused the exact CA bundle from the prior approved artifact and the latest `bootstrap`, then passed readiness. Final API Lambda checksum is `0/VkVstvimdzDbXTx9MkcWJVorVJDMdybRvqGENVHoU=`. The frontend publisher completed with CloudFront invalidation `IAA1V5OO0K5M72HWP9YZNZQ0T0`; 38 objects, SPA deep link, anonymous API denial and anonymous S3 denial passed. Live `index.html` source metadata matches `e2087fb724fdbac25c558df1c897ebe9862526b2`. Worker remains healthy, desired/running 1, task definition revision 3.
+
+Signed Cognito business workflows were not run because no designated organization identity was supplied. No retail import or business data mutation occurred.
+
+## Approval blocker (resolved)
+
+Automatic approval review initially rejected the command that would upload the proprietary API ZIP and create an unexecuted change set. The user subsequently confirmed deployment of the latest source to the staging destinations above, after which the reviewed upload and change sets were executed.
 
 Resume only after explicit user confirmation of this source and the staging destinations above. Then check artifact integrity, inspect and execute the API-only change set, verify API health/readiness and authentication denial, publish the prepared frontend through the existing publisher, and verify all delivered hashes, SPA routing and anonymous API/S3 denial. Do not infer deployment success from these local checks.

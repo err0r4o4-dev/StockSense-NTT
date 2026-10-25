@@ -28,7 +28,7 @@ it.each([
   ["suppliers", "Add supplier", "Create supplier", "Supplier name"],
   ["branches", "Add branch", "Create branch", "Branch name"],
   ["storage", "Add location", "Create location", "Location name"],
-] as const)("opens %s creation by keyboard and protects its unsaved draft", async (kind, label, formName, field) => {
+] as const)("opens %s creation by keyboard and discards its draft on close", async (kind, label, formName, field) => {
   mount(kind);
   const trigger = screen.getByRole("button", { name: label, expanded: false });
   expect(screen.queryByRole("form", { name: formName })).not.toBeInTheDocument();
@@ -40,10 +40,6 @@ it.each([
   expect(document.getElementById(trigger.getAttribute("aria-controls")!)).toContainElement(form);
   await userEvent.type(within(form).getByLabelText(field), "Unsaved draft");
   await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-  await userEvent.click(screen.getByRole("button", { name: "Keep editing" }));
-  expect(within(form).getByLabelText(field)).toHaveValue("Unsaved draft");
-  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-  await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
   expect(trigger).toHaveFocus();
   expect(trigger).toHaveAttribute("aria-expanded", "false");
   expect(form).not.toBeVisible();

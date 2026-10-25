@@ -36,15 +36,12 @@ it("opens a named modal, focuses its input, keeps footer submission associated a
   expect(trigger).toHaveFocus();
 });
 
-it("guards dirty cancellation, preserves editing, and resets only after explicit discard", async () => {
+it("closes dirty forms immediately and discards the draft", async () => {
   mount();
   await userEvent.click(screen.getByRole("button", { name: "Add record" }));
   await userEvent.type(screen.getByLabelText("Name"), "Retained draft");
-  fireEvent(screen.getByRole("dialog"), new Event("cancel", { bubbles: false, cancelable: true }));
-  await userEvent.click(screen.getByRole("button", { name: "Keep editing" }));
-  expect(screen.getByLabelText("Name")).toHaveValue("Retained draft");
   await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-  await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Add record" }));
   expect(screen.getByLabelText("Name")).toHaveValue("");
 });

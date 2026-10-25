@@ -116,7 +116,6 @@ it("retains a conflicted draft and never retries with an unseen version", async 
   expect(active().getByLabelText("Minimum amount (THB)")).toHaveValue("18");
   expect(fetcher.mock.calls.filter(([, request]) => request?.method === "PATCH")).toHaveLength(1);
   await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-  await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
   await userEvent.click(screen.getByRole("button", { name: "Refresh policies" }));
   await waitFor(() => expect(screen.queryByRole("button", { name: "Save policy changes" })).not.toBeInTheDocument());
 });

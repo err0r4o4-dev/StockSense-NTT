@@ -76,10 +76,6 @@ it("opens direct import URLs above history and returns to history after explicit
   expect(screen.getByRole("heading", { name: "Saved import history", level: 2 }).closest("dialog")).toBeNull();
   await userEvent.type(within(dialog).getByLabelText("Import source label"), "Unsaved source");
   await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-  await userEvent.click(screen.getByRole("button", { name: "Keep editing" }));
-  expect(screen.getByLabelText("Import source label")).toHaveValue("Unsaved source");
-  await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-  await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/sales/history"));
 });
 
@@ -108,10 +104,6 @@ it.each([
   expect((Component === Transfers ? screen.getByLabelText(listHeading) : screen.getByRole("heading", { name: listHeading })).closest("dialog")).toBeNull();
   await userEvent.type(within(dialog).getByLabelText("Quantity (product units)"), "42");
   await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-  await userEvent.click(screen.getByRole("button", { name: "Keep editing" }));
-  expect(within(dialog).getByLabelText("Quantity (product units)")).toHaveValue("42");
-  await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-  await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
   await waitFor(() => expect(router.state.location.pathname).toBe(`${path}/list`));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });

@@ -74,11 +74,9 @@ export function ActionDialog({ id: suppliedId, title, triggerLabel, triggerIcon 
   const id = suppliedId ?? generatedId;
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
-  const keepEditing = useRef<HTMLButtonElement>(null);
   const states = useRef(new Map<string, () => DialogFormState>());
   const [, changed] = useReducer((value: number) => value + 1, 0);
   const [localOpen, setLocalOpen] = useState(initialOpen);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [notice, setNotice] = useState("");
   const [actions, setActions] = useState<HTMLDivElement | null>(null);
   const visible = open ?? localOpen;
@@ -93,11 +91,17 @@ export function ActionDialog({ id: suppliedId, title, triggerLabel, triggerIcon 
   const close = useCallback(() => {
     const current = [...states.current.values()].map((read) => read());
     if (current.some((state) => state.busy)) return;
-    // Unknown results may be concealed, but never discarded or replaced.
-    if (!current.some((state) => state.uncertain) && current.some((state) => state.dirty)) setConfirmDiscard(true);
-    else setOpen(false);
-  }, [setOpen]);
-  const complete = useCallback((message = "Changes saved.") => { setConfirmDiscard(false); setNotice(message); setOpen(false); }, [setOpen]);
+    // An explicit close always abandons an ordinary draft. An uncertain request
+    // remains available for retry so its original idempotent attempt is never lost.
+    if (!current.some((state) => state.uncertain) && current.some((state) => state.dirty)) {
+      flushSync(() => {
+        current.forEach((state) => state.onDiscard?.());
+        onDiscard?.();
+      });
+    }
+    setOpen(false);
+  }, [onDiscard, setOpen]);
+  const complete = useCallback((message = "Changes saved.") => { setNotice(message); setOpen(false); }, [setOpen]);
   const context = useMemo<DialogContext>(() => ({ formId: `${id}-form`, complete, close, register, changed, actions, busy }), [id, complete, close, register, actions, busy]);
 
   useLayoutEffect(() => {
@@ -122,7 +126,6 @@ export function ActionDialog({ id: suppliedId, title, triggerLabel, triggerIcon 
     document.documentElement.style.overflow = "hidden";
     return () => { document.documentElement.style.overflow = previous; };
   }, [visible]);
-  useLayoutEffect(() => { if (confirmDiscard) keepEditing.current?.focus(); }, [confirmDiscard]);
   useLayoutEffect(() => {
     const node = dialog.current;
     return () => {
@@ -134,15 +137,6 @@ export function ActionDialog({ id: suppliedId, title, triggerLabel, triggerIcon 
     };
   }, []);
 
-  const discard = () => {
-    const current = [...states.current.values()].map((read) => read());
-    if (current.some((state) => state.busy || state.uncertain)) { setConfirmDiscard(false); return; }
-    // Route-backed dialogs may navigate immediately after closing. Commit resets
-    // first so the navigation guard observes the explicitly discarded draft.
-    flushSync(() => { current.forEach((state) => state.onDiscard?.()); onDiscard?.(); });
-    setConfirmDiscard(false);
-    setOpen(false);
-  };
   const TriggerIcon = Icon ?? (triggerIcon ? Plus : undefined);
   const triggerVariant = variant ?? (triggerIcon ? "primary" : "secondary");
   const trigger = triggerLabel && <button type="button" className={`${triggerVariant === "secondary" ? "secondary-button" : triggerVariant === "danger" ? "button button-danger" : "button"} task-create-trigger`} aria-hidden={visible || undefined} tabIndex={visible ? -1 : undefined} aria-haspopup="dialog" aria-expanded={visible} aria-controls={id} onClick={() => { setNotice(""); setOpen(true); }}>
@@ -151,13 +145,12 @@ export function ActionDialog({ id: suppliedId, title, triggerLabel, triggerIcon 
   return <>
     {placement === "page" ? <PageAction>{trigger}</PageAction> : trigger}
     {notice && <p className="success action-dialog-notice" role="status">{t(notice)}</p>}
-    <dialog ref={dialog} id={id} data-navigation-draft data-navigation-dirty={snapshots.some((state) => state.dirty) || busy} data-navigation-busy={busy} data-navigation-uncertain={uncertain} className={`action-dialog${size ? ` action-dialog-${size}` : ""}`} aria-labelledby={`${id}-title`} onCancel={(event) => { event.preventDefault(); if (confirmDiscard) setConfirmDiscard(false); else close(); }}>
+    <dialog ref={dialog} id={id} data-navigation-draft data-navigation-dirty={snapshots.some((state) => state.dirty) || busy} data-navigation-busy={busy} data-navigation-uncertain={uncertain} className={`action-dialog${size ? ` action-dialog-${size}` : ""}`} aria-labelledby={`${id}-title`} onCancel={(event) => { event.preventDefault(); close(); }}>
       <Context.Provider value={context}>
         <div className="action-dialog-layout">
           <header className="action-dialog-heading"><h2 id={`${id}-title`}>{t(title)}</h2><button type="button" className="icon-button" aria-label={t("Close dialog")} disabled={busy} onClick={close}><X size={22} aria-hidden="true" /></button></header>
-          <div className="action-dialog-body" hidden={confirmDiscard}>{children}</div>
-          {confirmDiscard && <section className="action-dialog-discard" role="alert"><h3>{t("Unsaved changes")}</h3><p>{t("Discard the changes in this form?")}</p><div className="action-dialog-confirm-actions"><button ref={keepEditing} type="button" className="button" onClick={() => setConfirmDiscard(false)}>{t("Keep editing")}</button><button type="button" className="secondary-button danger-text" onClick={discard}>{t("Discard changes")}</button></div></section>}
-          <footer className="action-dialog-footer" hidden={confirmDiscard}><button type="button" className="secondary-button" disabled={busy} onClick={close}>{t(closeLabel ?? (uncertain ? "Close" : "Cancel"))}</button><div ref={setActions} className="action-dialog-primary" /></footer>
+          <div className="action-dialog-body">{children}</div>
+          <footer className="action-dialog-footer"><button type="button" className="secondary-button" disabled={busy} onClick={close}>{t(closeLabel ?? (uncertain ? "Close" : "Cancel"))}</button><div ref={setActions} className="action-dialog-primary" /></footer>
         </div>
       </Context.Provider>
     </dialog>

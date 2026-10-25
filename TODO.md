@@ -7,7 +7,7 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 ## Open delivery work
 
 ### Coordinated release preparation
-- [/] Verify an isolated snapshot of the current web/API/worker/contracts through migration 19; record exact source hashes, focused/full checks and rollback behavior without changing shared databases.
+- [x] Verify an isolated snapshot of the current web/API/worker/contracts through migration 19; web 1,540/1,540, worker 80/80, scripts 98/98, Go race suite PASS, infra 38/38 + synth PASS, fresh/upgrade SQL PASS, and rollback evidence regression PASS. Evidence: `docs/deployment/release-readiness-2026-10-25-v2.md` and `.local/release-readiness-20261025-v1/`.
 - [ ] Prepare the staging release/recovery checklist from measured results; preserve the deployed worker while its image gate is unresolved. No automatic operational import.
 - [?] Live staging release needs a reviewed committed source on develop, verified recovery point and authorized migration/runtime execution. AWS session and designated signed-user organization/identities remain unresolved; finish all independent local checks first.
 

@@ -4,8 +4,9 @@ import common from "./common.th.json";
 import operations from "./operations.th.json";
 import workflows from "./workflows.th.json";
 import operationalUI from "./operational-ui.th.json";
+import realtime from "./realtime.th.json";
 
-export const thai = { ...workflows, ...operations, ...common, ...workflowActions, ...navigation, ...operationalUI };
+export const thai = { ...workflows, ...operations, ...common, ...workflowActions, ...navigation, ...operationalUI, ...realtime };
 export type TranslationKey = keyof typeof thai;
 export type Locale = "en" | "th";
 export type Params = Record<string, string | number | undefined>;

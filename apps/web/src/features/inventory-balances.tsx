@@ -1,3 +1,4 @@
+import { LiveRefresh } from "./realtime/live-data";
 import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
 import { useState } from "react";
@@ -48,7 +49,7 @@ export function InventoryBalances({ organizationId }: { organizationId: string }
   const items = query.data?.slice(0, 20) ?? [];
   const denied = query.error instanceof ApiError && query.error.status === 403;
   return <section className="panel inventory-workspace" aria-label={tr("Inventory balance snapshot")}>
-    <SectionHeader title={<Text value="Stock by location" />} description={<Text value="Available stock excludes reserved goods and goods in transit." />} actions={organizationId && <button type="button" className="secondary-button" disabled={query.isFetching} onClick={refresh}><RefreshCw size={16} aria-hidden="true" /><Text value="Refresh latest balances" /></button>} />
+    <SectionHeader title={<Text value="Stock by location" />} description={<Text value="Available stock excludes reserved goods and goods in transit." />} actions={organizationId && <LiveRefresh type="button" className="secondary-button" disabled={query.isFetching} onClick={refresh}><RefreshCw size={16} aria-hidden="true" /><Text value="Refresh latest balances" /></LiveRefresh>} />
     {!organizationId ? <p><Text value="Select an organization to inspect saved balances." /></p> : <>
       <InventoryFilters onApply={(value) => { setFilter(value); setOffset(0); }} />
       {query.isFetching || query.isPending ? <div className="table-loading" role="status"><span className="loading-line" /><span className="loading-line" /><span className="loading-line" /><p><Text value="Loading saved balances…" /></p></div>

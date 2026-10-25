@@ -26,6 +26,7 @@ import { CatalogCreation } from "./features/products/catalog-create";
 import { CatalogDirectory } from "./features/products/catalog-directory";
 import { ProductMetadata } from "./features/products/product-metadata";
 import { SupplierCatalog } from "./features/products/supplier-catalog";
+import { LiveDataBoundary, LiveDataProvider, LiveDataStatus } from "./features/realtime/live-data";
 
 type Item = Record<string, unknown> & { id?: string; name?: string; code?: string; created_at?: string };
 
@@ -206,7 +207,7 @@ export function Shell({ children }: { children: ReactNode }) {
       queryClient.getMutationCache().clear();
     },
   });
-  return <div className={collapsed ? "app-shell nav-collapsed" : "app-shell"}>
+  return <LiveDataProvider organizationId={organizationId} hasDraft={draftProtection.hasChanges}><div className={collapsed ? "app-shell nav-collapsed" : "app-shell"}>
     <a className="skip-link" href="#main"><Text value="Skip to content" /></a>
     <header className="workspace-header" inert={drawer.mobile && open}>
       <div className="workspace-header-main">
@@ -224,7 +225,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <button ref={drawer.trigger} className="icon-button menu" aria-controls="primary-sidebar" aria-expanded={navigationVisible} title={tr(navigationVisible ? "Close navigation" : "Open navigation")} aria-label={tr(navigationVisible ? "Close navigation" : "Open navigation")} onClick={() => drawer.mobile ? (open ? closeNavigation() : setOpen(true)) : setCollapsed((value) => !value)}><Menu aria-hidden="true" /></button>
           <RouteContext />
         </div>
-        <WorkspaceHelp />
+        <div className="workspace-live-utilities"><LiveDataStatus /><WorkspaceHelp /></div>
       </div>
     </header>
     {open && drawer.mobile && <div className="navigation-backdrop" aria-hidden="true" onClick={closeNavigation} />}
@@ -234,9 +235,9 @@ export function Shell({ children }: { children: ReactNode }) {
     </aside>
     <div className="content" inert={drawer.mobile && open}>
       <NavigationGuard key={organizationId} protection={draftProtection} />
-      <main id="main" tabIndex={-1}>{children}</main>
+      <main id="main" tabIndex={-1}><LiveDataBoundary>{children}</LiveDataBoundary></main>
     </div>
-  </div>;
+  </div></LiveDataProvider>;
 }
 
 export function Dashboard() {

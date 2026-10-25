@@ -1,3 +1,4 @@
+import { LiveRefresh } from "./realtime/live-data";
 import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
 import { InfoDetails } from "../ui/info-details";
@@ -41,7 +42,7 @@ export function InventoryLedger({ organizationId }: { organizationId: string }) 
     <p className="field-help"><Text value="Review saved stock movements." /></p>
     <InfoDetails summary="About stock movements"><ul><li><Text value="Signed quantities show stock changes, not a balance." /></li><li><Text value="New movements can change the page order." /></li></ul></InfoDetails>
     {!organizationId ? <p><Text value="Select an organization to inspect saved movements." /></p> : <>
-      <button className="secondary-button" disabled={query.isFetching} onClick={refresh}><Text value="Refresh latest movements" /></button>
+      <LiveRefresh className="secondary-button" disabled={query.isFetching} onClick={refresh}><Text value="Refresh latest movements" /></LiveRefresh>
       {query.isFetching || query.isPending ? <p role="status"><Text value="Loading saved movements…" /></p>
         : query.isError ? <div className="form-error" role="alert"><p>{denied ? tr("Movement history is not permitted for your current membership.") : tr("Unable to load saved movements. Try again or contact your administrator.")}</p><button className="secondary-button" onClick={() => void query.refetch()}><Text value="Retry movements" /></button></div>
           : <>

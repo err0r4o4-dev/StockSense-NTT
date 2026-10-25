@@ -1,3 +1,4 @@
+import { LiveRefresh } from "../realtime/live-data";
 import { ActionDialog, DialogForm, DialogSubmit } from "../../ui/action-dialog";
 import { useRetainedRequest } from "../../lib/use-retained-request";
 import { Select } from "../../ui/select";
@@ -54,7 +55,7 @@ function PurchaseOrderApprovalInbox({ canDecide }: { canDecide: boolean }) {
   const orders = useCollection<PurchaseOrder>("purchase-orders", offset, "status=pending_approval");
   return <>
     <section className="panel">
-      <SectionHeader title={<Text value="Pending purchase orders" />} description={<Text value="All pending orders in your authorized branches, not only requests assigned to your role." />} actions={<button className="secondary-button" disabled={orders.isFetching} onClick={() => { setSelected(null); void orders.refetch(); }}><Text value="Refresh orders" /></button>} />
+      <SectionHeader title={<Text value="Pending purchase orders" />} description={<Text value="All pending orders in your authorized branches, not only requests assigned to your role." />} actions={<LiveRefresh className="secondary-button" disabled={orders.isFetching} onClick={() => { setSelected(null); void orders.refetch(); }}><Text value="Refresh orders" /></LiveRefresh>} />
       {saved && <p className="success" role="status"><Text value="Decision recorded. Supplier release remains a separate action." /></p>}
       <CollectionState query={orders} empty={tr("No pending purchase orders.")}>{(items) => <ul className="approval-order-list">{items.map((order) => <li key={order.id}>
         <div><h3>{order.supplier_name}</h3><p>{order.location_name} {" "}<Text value="· Version" />{" "}{order.version} {" "}<Text value="· Step" />{" "}{order.approval_step_index + 1} {" "}<Text value="of" />{" "}{order.approval_steps?.length ?? 0}</p><p>{formatMoney(order.total_minor, order.currency, locale)}</p></div>
@@ -103,7 +104,7 @@ function TransferApprovalInbox({ canDecide }: { canDecide: boolean }) {
   const transfers = useCollection<TransferOrder>("transfers", offset, "status=pending_approval");
   return <>
     <section className="panel">
-      <SectionHeader title={<Text value="Pending transfers" />} description={<Text value="All pending transfers in your authorized branches awaiting supervisor or manager approval." />} actions={<button className="secondary-button" disabled={transfers.isFetching} onClick={() => { setSelected(null); void transfers.refetch(); }}><Text value="Refresh transfers" /></button>} />
+      <SectionHeader title={<Text value="Pending transfers" />} description={<Text value="All pending transfers in your authorized branches awaiting supervisor or manager approval." />} actions={<LiveRefresh className="secondary-button" disabled={transfers.isFetching} onClick={() => { setSelected(null); void transfers.refetch(); }}><Text value="Refresh transfers" /></LiveRefresh>} />
       {saved && <p className="success" role="status"><Text value="Transfer decision recorded." /></p>}
       <CollectionState query={transfers} empty={tr("No pending transfers.")}>{(items) => <ul className="approval-order-list">{items.map((transfer) => <li key={transfer.id}>
         <div><h3>{transfer.source_name ?? transfer.source_location_id} → {transfer.destination_name ?? transfer.destination_location_id}</h3><p><Text value="Version" />{" "}{transfer.version} {" "}<Text value="· Step" />{" "}{transfer.approval_step_index + 1} {" "}<Text value="of" />{" "}{transfer.approval_steps?.length ?? 1} · {transfer.items?.length ?? 0} {" "}<Text value="items" /></p>{transfer.expected_date && <p><Text value="Expected:" />{" "}{formatDate(transfer.expected_date, locale)}</p>}</div>

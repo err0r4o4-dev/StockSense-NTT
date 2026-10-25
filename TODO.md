@@ -6,6 +6,11 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 
 ## Open delivery work
 
+### System-wide live data
+- [x] Add transactional audience revisions, authenticated SSE and explicit JSON fallback for buffered Lambda delivery. Disposable PostgreSQL application suite: 107 passed, one opt-in worker skip; commit/rollback/replay and tenant/branch/scope regressions pass.
+- [x] Connect workspace server reads to batched updates, reconnect/resume, stable paging and protected drafts/attempts; reduce routine refresh controls. Native dialog state survives temporary scope concealment through a suspended boundary.
+- [x] Verify web tests 1,399/1,399, lint/typecheck/build, five EN/TH desktop/mobile Chromium fixtures, contract drift, bundle 3/3, Go vet/build, available Go package regressions and independent review. Latest auth/e2e executables remain blocked by Windows Application Control; worker, race and deployed signed-session acceptance remain open. Evidence/limits: `docs/workflows/realtime.md`. No deployment or operational migration.
+
 ### System-wide readable data tables
 - [x] Add shared compact dates, readable identities/references and read-only detail dialogs with full-value copy; preserve exact quantities and accessible table semantics. RED→GREEN coverage verifies no network request or mutation when details open.
 - [x] Apply the table pattern to movement/audit/import history, catalog/locations/terms, counts/receipts/document lines and intelligence tables; preserve permissions, filters and paging.
@@ -24,9 +29,10 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 - [x] Verify the user's Kaggle login with official CLI 2.2.5: authenticated file lists succeed for M5 (5 files) and Favorita (8 files); preserve metadata/hash evidence in `.local/datasets/kaggle-access-20261024T205608Z/`. No credentials displayed or copied.
 - [x] Download, extract, profile and validate real M5: official archive and member hashes/CRC, 59,181,090 observations, 3,049 SKUs, 10 stores, 14,800 bounded CSVs and no inferred dates. Output: `.local/datasets/m5/prepared-v1/`.
 - [x] Validate all M5 generated files with the actual web CSV parser using a disk-backed source-ID index; 14,800/14,800 files and 59,181,090/59,181,090 observations pass. Evidence: `.local/datasets/m5/parser-validation.json`.
-- [?] Download/profile/validate actual Favorita data: latest official download after user confirmation still returns 403; evidence `.local/datasets/favorita-download-attempt-20261024T222706Z.json`. No raw archive downloaded; adapter has fixture evidence only.
+- [x] Download/extract and profile all Favorita training rows: 125,497,040 rows, 4,036 observed products, 54 source stores; archive/member hashes, full source-ID/daily-key checks and 7,795 separated returns PASS. Prepare explicit store-1 subset: 18,259 observations, 18 products, five actual-parser-validated CSVs. Evidence `.local/datasets/favorita/preparation-provenance-v1.json`.
+- [?] Export all Favorita observations in one adapter run: measured 100,000-row pilot projects 44.4 GB working space with 20% margin, versus 38.4 GB available. Resume after sufficient disk space or a separately validated store-partitioned export; raw download, complete profile and partial demo/evaluation already succeeded.
 - [x] Measure actual worker LightGBM versus seasonal-naive on three complete M5 series with a separate seven-day chronological holdout. Results: `.local/datasets/m5/evaluation-v1/report.json`.
-- [?] Measure LightGBM versus seasonal-naive on additional eligible real series: Favorita remains blocked; UCI's longest observed run is 11 days and below 28. Do not fill missing rows or shift dates.
+- [x] Measure actual worker on three eligible real Favorita subset series, with 279/138/54 training days and separate seven-day holdouts; selected models LightGBM/seasonal-naive/seasonal-naive. Evidence `.local/datasets/favorita/evaluation-subset-v1/report.json`. UCI LightGBM remains SKIP due insufficient contiguous history; no dates filled or shifted.
 
 ### Submission readiness: deployed AI and signed workflow
 - [x] Verify committed source `c49a0eb` independently of in-progress workspace edits: web 1,372/1,372, AI 80/80, lint/typecheck/build and bundle 3/3 pass. Archive-only CRLF contract failure was traced to checkout line endings; regenerated artifacts match committed bytes and check passes. Evidence: `docs/deployment/submission-readiness-2026-10-25.md`.

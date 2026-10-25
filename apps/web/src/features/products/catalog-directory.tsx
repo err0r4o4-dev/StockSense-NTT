@@ -1,3 +1,4 @@
+import { LiveRefresh } from "../realtime/live-data";
 import { Select } from "../../ui/select";
 import { useCallback, useEffect, useId, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -83,9 +84,9 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
   };
   const headings = resource === "products" ? ["SKU", "Name", "Unit", "Safety stock"] : ["Name", "Lead time (days)"];
   return <section className="panel catalog-directory" aria-label={tr(label.title)}>
-    <SectionHeader title={tr(label.title)} description={<Text value="Find and manage products or suppliers." />} actions={organizationId && <button type="button" className="secondary-button" disabled={busy} onClick={refresh}>
+    <SectionHeader title={tr(label.title)} description={<Text value="Find and manage products or suppliers." />} actions={organizationId && <LiveRefresh type="button" className="secondary-button" disabled={busy} onClick={refresh}>
       <RefreshCw size={16} aria-hidden="true" />{tr(label.refresh)}
-    </button>} />
+    </LiveRefresh>} />
     {!organizationId ? <p><Text value="Select an organization to browse the catalog directory." /></p> : <>
       <label htmlFor={`${searchID}-status`}>{tr("Catalog status")}</label>
       <Select id={`${searchID}-status`} className="input" value={status} onChange={(event) => { setStatus(event.target.value as CatalogStatus); setOffset(0); }}>

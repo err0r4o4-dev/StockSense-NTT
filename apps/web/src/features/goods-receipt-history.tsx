@@ -1,3 +1,4 @@
+import { LiveRefresh } from "./realtime/live-data";
 import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
 import { CopyValue, DetailFields, RecordDetails, ShortReference, TableIdentity } from "../ui/table-content";
@@ -65,7 +66,7 @@ function ReceiptHistory({ organizationId, documentType }: { organizationId: stri
     <p className="field-help"><Text value="Review saved receipt quantities." /></p>
     <InfoDetails summary="About receipt history"><ul><li><Text value="Receipt quantities are records, not current stock." /></li><li><Text value="New receipts can change the page order." /></li></ul></InfoDetails>
     {!organizationId ? <p><Text value="Select an organization to inspect saved receipts." /></p> : <>
-      <button className="secondary-button" disabled={busy} onClick={refresh}><Text value="Refresh latest receipts" /></button>
+      <LiveRefresh className="secondary-button" disabled={busy} onClick={refresh}><Text value="Refresh latest receipts" /></LiveRefresh>
       {busy ? <p role="status"><Text value="Loading saved receipts…" /></p>
         : query.isError ? <div className="form-error" role="alert"><p>{denied ? tr("Receipt history is not permitted for your current membership.") : tr("Unable to load saved receipts. Try again or contact your administrator.")}</p><button className="secondary-button" onClick={() => void query.refetch()}><Text value="Retry receipts" /></button></div>
           : <>

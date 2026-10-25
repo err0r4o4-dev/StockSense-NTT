@@ -1,3 +1,4 @@
+import { LiveRefresh } from "../realtime/live-data";
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
 import { InfoDetails } from "../../ui/info-details";
@@ -47,7 +48,7 @@ export function AccountSettings({ organizationId }: { organizationId: string }) 
     <h2><Text value="Account and current membership" /></h2>
     <p className="field-help"><Text value="View your current account and membership." /></p>
     <InfoDetails summary="About account access"><ul><li><Text value="This page is read-only." /></li><li><Text value="Each action still requires current role and branch access." /></li></ul></InfoDetails>
-    <button className="secondary-button" disabled={query.isFetching} onClick={() => void query.refetch()}><Text value="Refresh account details" /></button>
+    <LiveRefresh className="secondary-button" disabled={query.isFetching} onClick={() => void query.refetch()}><Text value="Refresh account details" /></LiveRefresh>
     {query.isFetching || query.isPending ? <p role="status"><Text value="Loading account details…" /></p>
       : query.isError ? <div className="form-error" role="alert"><p>{status === 401 ? tr("Your session is unavailable. Sign in again to inspect account details.") : status === 403 ? tr("Account details are not permitted for your current session.") : tr("Unable to load account details. Try again or contact your administrator.")}</p><button className="secondary-button" onClick={() => void query.refetch()}><Text value="Retry account details" /></button></div>
         : !membership ? <p><Text value="No current membership was returned for the selected organization. Select another organization or ask an administrator to check your membership." /></p>

@@ -1,3 +1,4 @@
+import { LiveRefresh } from "../realtime/live-data";
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
 import { CopyValue, DetailFields, RecordDetails, ShortReference, TableDate, TableIdentity } from "../../ui/table-content";
@@ -47,7 +48,7 @@ export function ImportHistory({ organizationId }: { organizationId: string }) {
     <p className="field-help"><Text value="View the latest 100 import records." /></p>
     <InfoDetails summary="About import history"><ul><li><Text value="Only committed imports are shown." /></li><li><Text value="The list contains up to 100 recent records." /></li><li><Text value="Duplicate rows are shown in the Duplicates column." /></li></ul></InfoDetails>
     {!organizationId ? <p><Text value="Select an organization to inspect saved imports." /></p> : <>
-      <button className="secondary-button" disabled={query.isFetching} onClick={refresh}><Text value="Refresh import history" /></button>
+      <LiveRefresh className="secondary-button" disabled={query.isFetching} onClick={refresh}><Text value="Refresh import history" /></LiveRefresh>
       {query.isFetching || query.isPending ? <p role="status"><Text value="Loading saved imports…" /></p>
         : query.isError ? <div className="form-error" role="alert"><p>{denied ? tr("Import history is not permitted for your current membership or branch restrictions.") : tr("Unable to load saved import history. Check your connection or contact your administrator.")}</p><button className="secondary-button" onClick={refresh}><Text value="Retry import history" /></button></div>
           : !items.length ? <p><Text value="No saved sales imports. Only batches committed by the API appear here." /></p>

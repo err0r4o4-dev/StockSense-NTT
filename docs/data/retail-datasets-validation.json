@@ -168,38 +168,382 @@
       "evaluation_report": ".local/datasets/m5/evaluation-v1/report.json"
     },
     "favorita": {
-      "status": "AUTHENTICATED_DOWNLOAD_BLOCKED",
-      "official_api_status": 403,
-      "reason": "Latest official download attempt after user confirmation still returned HTTP 403; no archive saved",
-      "measured_profile": null,
-      "adapter_evidence": "fixtures only",
+      "status": "DOWNLOADED_FULLY_PROFILED_PARTIAL_PREPARATION",
+      "official_api_status": null,
+      "reason": "Official authenticated CLI download succeeded; archive CRC and all eight member names/sizes match official file listing",
+      "measured_profile": {
+        "input_rows": 125497040,
+        "missing": {
+          "id": 0,
+          "date": 0,
+          "store_nbr": 0,
+          "item_nbr": 0,
+          "unit_sales": 0,
+          "onpromotion": 21657651
+        },
+        "negative_quantity_rows": 7795,
+        "zero_quantity_rows": 0,
+        "fractional_quantity_rows": 8191095,
+        "precision_exceeds_milli_rows": 52483,
+        "accepted_rows": 125436762,
+        "promotion_values": {
+          "": 21657651,
+          "False": 96028767,
+          "True": 7810622
+        },
+        "missing_item_or_store_join_rows": 0,
+        "duplicate_source_ids": 0,
+        "duplicate_daily_keys": 0,
+        "first_date": "2013-01-01",
+        "last_date": "2017-08-15",
+        "date_count": 1684,
+        "selected_rows": 18260,
+        "min_source_id": 0,
+        "max_source_id": 125497039,
+        "products": 4036,
+        "source_branches": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29",
+          "30",
+          "31",
+          "32",
+          "33",
+          "34",
+          "35",
+          "36",
+          "37",
+          "38",
+          "39",
+          "40",
+          "41",
+          "42",
+          "43",
+          "44",
+          "45",
+          "46",
+          "47",
+          "48",
+          "49",
+          "50",
+          "51",
+          "52",
+          "53",
+          "54"
+        ],
+        "schema": [
+          "id",
+          "date",
+          "store_nbr",
+          "item_nbr",
+          "unit_sales",
+          "onpromotion"
+        ],
+        "source_id_uniqueness": "PASS: strictly increasing across entire file",
+        "daily_key_uniqueness": "PASS: exact store/item set per nondecreasing observed date",
+        "missing_sales_dates_filled": 0,
+        "free_disk_bytes_after_profile": 38412152832,
+        "inspected_at_utc": "2026-10-25T01:44:26.907310+00:00",
+        "global_calendar_gap_days": 4
+      },
+      "adapter_evidence": "Real source subset and fixture regression tests PASS",
       "authentication": "PASS: local OAuth credentials; no secrets displayed/copied",
       "listed_file_count": 8,
       "listed_total_bytes": 479884308,
       "official_files_manifest": ".local/datasets/kaggle-access-20261024T205608Z/favorita-official-files.json",
       "official_files_manifest_sha256": "40b20e32e07e8e4acb5638fd29896c0e744fc5bf6e440e77dc497734f798fb74",
       "download_executed": true,
-      "download_exit_code": 1,
-      "downloaded_archives": 0,
+      "download_exit_code": 0,
+      "downloaded_archives": 1,
       "rules_url": "https://www.kaggle.com/competitions/favorita-grocery-sales-forecasting/rules",
-      "rules_acceptance": "REQUIRED: verified server RulesAcceptanceRequired",
+      "rules_acceptance": "Official download access granted; previous RulesAcceptanceRequired blocker superseded",
       "license": "Subject to Competition Rules",
       "competition_deadline": "2018-01-15 23:59:00",
       "new_entrant_deadline": "2018-01-08 23:59:00",
-      "user_has_entered": false,
       "terms_evidence": ".local/datasets/kaggle-diagnostics-20261024T212111Z.json",
       "rules_content_sha256": "8d0165fd0a195aa78579e745e9573b6c0c99cc548cb328283a4b6efed91bbf5d",
-      "download_evidence": ".local/datasets/favorita-download-attempt-20261024T222706Z.json",
+      "download_evidence": ".local/datasets/favorita-download-attempt-20261025T013246Z.json",
       "latest_download_attempt": {
-        "checked_at_utc": "2026-10-24T22:27:06.120507+00:00",
-        "exit_code": 1,
-        "http_status": 403,
-        "rules_acceptance_required": false,
-        "files": [],
-        "raw_output_url_count": 2
+        "checked_at_utc": "2026-10-25T01:33:30.881430+00:00",
+        "started_at_utc": "2026-10-25T01:32:46.061890+00:00",
+        "competition": "favorita-grocery-sales-forecasting",
+        "exit_code": 0,
+        "http_status": null,
+        "reason": "Official CLI completed successfully",
+        "files": [
+          {
+            "name": "favorita-grocery-sales-forecasting.zip",
+            "bytes": 480014675
+          }
+        ],
+        "credentials_displayed": false
       },
-      "prepared": false,
-      "followup_attempt": {
+      "prepared": true,
+      "archive": {
+        "archive": "favorita-grocery-sales-forecasting.zip",
+        "bytes": 480014675,
+        "sha256": "dfd22643758ca70d61874f79f9a4065a2d3e964fd012c6481796f5fa086d46af",
+        "zip_crc_check": "PASS",
+        "official_file_list_names_sizes": "PASS",
+        "members": [
+          {
+            "name": "holidays_events.csv.7z",
+            "bytes": 1898,
+            "compressed_bytes": 1903,
+            "crc32": "b14efd0b"
+          },
+          {
+            "name": "items.csv.7z",
+            "bytes": 14315,
+            "compressed_bytes": 14320,
+            "crc32": "fb1e5557"
+          },
+          {
+            "name": "oil.csv.7z",
+            "bytes": 3762,
+            "compressed_bytes": 3767,
+            "crc32": "725c26fb"
+          },
+          {
+            "name": "sample_submission.csv.7z",
+            "bytes": 666528,
+            "compressed_bytes": 649511,
+            "crc32": "659d1ea6"
+          },
+          {
+            "name": "stores.csv.7z",
+            "bytes": 648,
+            "compressed_bytes": 653,
+            "crc32": "c4157ed0"
+          },
+          {
+            "name": "test.csv.7z",
+            "bytes": 4885065,
+            "compressed_bytes": 4886553,
+            "crc32": "ef46c624"
+          },
+          {
+            "name": "train.csv.7z",
+            "bytes": 474092593,
+            "compressed_bytes": 474237203,
+            "crc32": "840fd650"
+          },
+          {
+            "name": "transactions.csv.7z",
+            "bytes": 219499,
+            "compressed_bytes": 219569,
+            "crc32": "5c3aa449"
+          }
+        ]
+      },
+      "prepared_scope": "PARTIAL: lowest numeric source store and 20 metadata-selected item IDs; 18 observed products",
+      "full_prepared": false,
+      "prepared_directory": ".local/datasets/favorita/prepared-subset-v1",
+      "prepared_profile": {
+        "accepted_rows": 18259,
+        "cancellation_rows": 0,
+        "daily_observations": 18259,
+        "end_date": "2017-08-15",
+        "exact_duplicates": 0,
+        "exclusions": {
+          "negative_return": 1
+        },
+        "input_rows": 18260,
+        "missing": {
+          "date": 0,
+          "id": 0,
+          "item_nbr": 0,
+          "onpromotion": 4995,
+          "store_nbr": 0,
+          "unit_sales": 0
+        },
+        "negative_price_rows": 0,
+        "negative_quantity_rows": 1,
+        "products": 18,
+        "raw_end_date": "2017-08-15",
+        "raw_start_date": "2013-01-02",
+        "sheets": {},
+        "source_branches": [
+          "1"
+        ],
+        "start_date": "2013-01-02",
+        "sub_minor_price_rows": 0,
+        "zero_quantity_rows": 0
+      },
+      "prepared_continuity": {
+        "eligible_runs_28_days": 56,
+        "longest_observed_run_days": 286,
+        "missing_days_filled": 0,
+        "observed_contiguous_runs": 4160,
+        "product_branch_series": 18
+      },
+      "sales_files": 5,
+      "prepared_manifest_sha256": "b9842256034e91281b5ff0a9ba7f7302bc1870ccf67dbe0cce5041be0fd4f4a8",
+      "evaluation_report": ".local/datasets/favorita/evaluation-subset-v1/report.json",
+      "provenance": ".local/datasets/favorita/preparation-provenance-v1.json",
+      "storage_preflight": {
+        "basis": "Measured first 100000 original rows with unchanged existing adapter; extrapolation, not a guarantee",
+        "pilot_rows": 100000,
+        "full_rows": 125497040,
+        "projected_variable_artifacts_plus_scratch_bytes": 37004818981,
+        "safety_margin_fraction": 0.2,
+        "estimated_required_free_bytes_with_margin": 44405782778,
+        "available_free_bytes": 38412140544,
+        "full_single_run_export": "DEFERRED: projected working-space margin exceeds available space; complete raw download/profile retained; partial observed selection prepared separately"
+      },
+      "metadata_profile": {
+        "holidays_events.csv": {
+          "rows": 350,
+          "columns": [
+            "date",
+            "type",
+            "locale",
+            "locale_name",
+            "description",
+            "transferred"
+          ],
+          "missing": {
+            "date": 0,
+            "type": 0,
+            "locale": 0,
+            "locale_name": 0,
+            "description": 0,
+            "transferred": 0
+          },
+          "first_date": "2012-03-02",
+          "last_date": "2017-12-26",
+          "bytes": 22309
+        },
+        "items.csv": {
+          "rows": 4100,
+          "columns": [
+            "item_nbr",
+            "family",
+            "class",
+            "perishable"
+          ],
+          "missing": {
+            "item_nbr": 0,
+            "family": 0,
+            "class": 0,
+            "perishable": 0
+          },
+          "first_date": null,
+          "last_date": null,
+          "bytes": 101841
+        },
+        "oil.csv": {
+          "rows": 1218,
+          "columns": [
+            "date",
+            "dcoilwtico"
+          ],
+          "missing": {
+            "date": 0,
+            "dcoilwtico": 43
+          },
+          "first_date": "2013-01-01",
+          "last_date": "2017-08-31",
+          "bytes": 20580
+        },
+        "sample_submission.csv": {
+          "rows": 3370464,
+          "columns": [
+            "id",
+            "unit_sales"
+          ],
+          "missing": {
+            "id": 0,
+            "unit_sales": 0
+          },
+          "first_date": null,
+          "last_date": null,
+          "bytes": 40445582
+        },
+        "stores.csv": {
+          "rows": 54,
+          "columns": [
+            "store_nbr",
+            "city",
+            "state",
+            "type",
+            "cluster"
+          ],
+          "missing": {
+            "store_nbr": 0,
+            "city": 0,
+            "state": 0,
+            "type": 0,
+            "cluster": 0
+          },
+          "first_date": null,
+          "last_date": null,
+          "bytes": 1387
+        },
+        "test.csv": {
+          "rows": 3370464,
+          "columns": [
+            "id",
+            "date",
+            "store_nbr",
+            "item_nbr",
+            "onpromotion"
+          ],
+          "missing": {
+            "id": 0,
+            "date": 0,
+            "store_nbr": 0,
+            "item_nbr": 0,
+            "onpromotion": 0
+          },
+          "first_date": "2017-08-16",
+          "last_date": "2017-08-31",
+          "bytes": 126163026
+        },
+        "transactions.csv": {
+          "rows": 83488,
+          "columns": [
+            "date",
+            "store_nbr",
+            "transactions"
+          ],
+          "missing": {
+            "date": 0,
+            "store_nbr": 0,
+            "transactions": 0
+          },
+          "first_date": "2013-01-01",
+          "last_date": "2017-08-15",
+          "bytes": 1552637
+        }
+      },
+      "historical_network_blocked_attempt": {
         "evidence_path": ".local/datasets/favorita-download-retry-20261025.json",
         "status": "BLOCKED_BY_NETWORK_SANDBOX",
         "exit_code": 1,
@@ -358,6 +702,94 @@
           "lightgbm_selection": "executed"
         }
       ]
+    },
+    "favorita_subset": {
+      "scope": "PARTIAL: lowest numeric source store and 20 metadata-selected item IDs; 18 observed products",
+      "report": ".local/datasets/favorita/evaluation-subset-v1/report.json",
+      "selection": "Longest contiguous observed run per product/branch; rank by coverage then original identifiers, no demand-volume ranking",
+      "results": [
+        {
+          "sku": "105575",
+          "source_branch": "1",
+          "model": "lightgbm",
+          "training_start": "2016-03-14",
+          "training_end": "2016-12-17",
+          "training_days": 279,
+          "holdout_start": "2016-12-18",
+          "holdout_end": "2016-12-24",
+          "outer_holdout_metrics": {
+            "mae_milli": 5384.142857142857,
+            "mae_units": 5.384142857142857,
+            "wape": 0.3967263157894737
+          },
+          "outer_candidate_metrics": {
+            "lightgbm": {
+              "mae_milli": 5384.142857142857,
+              "mae_units": 5.384142857142857,
+              "wape": 0.3967263157894737
+            },
+            "seasonal_naive": {
+              "mae_milli": 8571.42857142857,
+              "mae_units": 8.571428571428571,
+              "wape": 0.631578947368421
+            }
+          }
+        },
+        {
+          "sku": "105574",
+          "source_branch": "1",
+          "model": "seasonal_naive",
+          "training_start": "2013-04-02",
+          "training_end": "2013-08-17",
+          "training_days": 138,
+          "holdout_start": "2013-08-18",
+          "holdout_end": "2013-08-24",
+          "outer_holdout_metrics": {
+            "mae_milli": 2857.1428571428573,
+            "mae_units": 2.857142857142857,
+            "wape": 0.5405405405405406
+          },
+          "outer_candidate_metrics": {
+            "lightgbm": {
+              "mae_milli": 2849.714285714286,
+              "mae_units": 2.8497142857142856,
+              "wape": 0.5391351351351351
+            },
+            "seasonal_naive": {
+              "mae_milli": 2857.1428571428573,
+              "mae_units": 2.857142857142857,
+              "wape": 0.5405405405405406
+            }
+          }
+        },
+        {
+          "sku": "105857",
+          "source_branch": "1",
+          "model": "seasonal_naive",
+          "training_start": "2013-04-30",
+          "training_end": "2013-06-22",
+          "training_days": 54,
+          "holdout_start": "2013-06-23",
+          "holdout_end": "2013-06-29",
+          "outer_holdout_metrics": {
+            "mae_milli": 7000.0,
+            "mae_units": 7.0,
+            "wape": 0.8909090909090909
+          },
+          "outer_candidate_metrics": {
+            "lightgbm": {
+              "mae_milli": 5121.571428571428,
+              "mae_units": 5.121571428571428,
+              "wape": 0.6518363636363637
+            },
+            "seasonal_naive": {
+              "mae_milli": 7000.0,
+              "mae_units": 7.0,
+              "wape": 0.8909090909090909
+            }
+          }
+        }
+      ]
     }
   },
   "checks": [
@@ -431,7 +863,9 @@
       "status": "FAIL/BLOCKED",
       "http_status": 403,
       "exit_code": 1,
-      "archive_count": 0
+      "archive_count": 0,
+      "historical": true,
+      "superseded_by": "Successful official download 2026-10-25T01:33:30Z"
     },
     {
       "command": "node .local/datasets/validate-parser-bounded.mjs .local/datasets/m5/prepared-v1 .local/datasets/m5/evaluation-v1 .local/datasets/m5/parser-validation.json",
@@ -442,10 +876,58 @@
       "bounded_source_id_index": "SQLite disk-backed WITHOUT ROWID primary key",
       "max_estimated_api_body_bytes": 924175,
       "demo_rows": 5823
+    },
+    {
+      "command": "Official Kaggle CLI Favorita retry with network permission",
+      "status": "PASS",
+      "exit_code": 0,
+      "archive_bytes": 480014675,
+      "zip_crc_and_official_member_reconciliation": "PASS",
+      "evidence": ".local/datasets/favorita-download-attempt-20261025T013246Z.json"
+    },
+    {
+      "command": "services/ai-worker/.venv/Scripts/python.exe .local/datasets/profile-favorita.py",
+      "status": "PASS",
+      "input_rows": 125497040,
+      "source_id_and_daily_key_uniqueness": "PASS",
+      "return_rows": 7795
+    },
+    {
+      "command": "services/ai-worker/.venv/Scripts/python.exe scripts/prepare_retail_datasets.py prepare --source favorita --raw .local/datasets/favorita/selection-v1 --output .local/datasets/favorita/prepared-subset-v1",
+      "status": "PASS",
+      "scope": "PARTIAL",
+      "observations": 18259,
+      "sales_files": 5
+    },
+    {
+      "command": "services/ai-worker/.venv/Scripts/python.exe scripts/prepare_retail_datasets.py evaluate --prepared .local/datasets/favorita/prepared-subset-v1 --output .local/datasets/favorita/evaluation-subset-v1",
+      "status": "PASS",
+      "series": 3,
+      "scope": "PARTIAL"
+    },
+    {
+      "command": "node .local/datasets/validate-parser-bounded.mjs .local/datasets/favorita/prepared-subset-v1 .local/datasets/favorita/evaluation-subset-v1 .local/datasets/favorita/parser-validation-subset-v1.json",
+      "status": "PASS",
+      "sales_files": 5,
+      "observations": 18259
+    },
+    {
+      "command": "services/ai-worker/.venv/Scripts/python.exe -m unittest discover -s scripts -p test_retail_datasets.py",
+      "status": "PASS",
+      "tests": 10
+    },
+    {
+      "command": "services/ai-worker/.venv/Scripts/python.exe -m unittest discover -s scripts -p test_retail_evaluation.py",
+      "status": "PASS",
+      "tests": 2
+    },
+    {
+      "command": "Original row mapping, full returns reconciliation and three synthetic scenario MOQ/pack checks",
+      "status": "PASS"
     }
   ],
   "skipped": [
-    "Favorita profile, preparation and evaluation: latest authenticated download still blocked with 403",
+    "Favorita full single-run export deferred: measured storage estimate with margin 44.4 GB exceeds 38.4 GB available; complete raw/profile and partial preparation/evaluation succeeded",
     "UCI LightGBM selection: no 28-day contiguous observed runs",
     "Saved tenant/branch/product UUID resolution and operational import",
     "PostgreSQL integration, AWS and operational transfer/purchase acceptance"
@@ -556,5 +1038,19 @@
       "error": "RangeError: Set maximum size exceeded",
       "cause": "JavaScript Set could not hold all 59,181,090 source IDs; this did not indicate a dataset/schema failure"
     }
+  },
+  "web_parser_favorita_subset": {
+    "status": "PASS",
+    "actual_web_parser": true,
+    "bounded_source_id_index": "SQLite disk-backed WITHOUT ROWID primary key",
+    "sales_files": 5,
+    "observations": 18259,
+    "catalog_skus": 18,
+    "max_file_bytes": 400286,
+    "max_estimated_api_body_bytes": 952520,
+    "demo_files": 2,
+    "demo_rows": 4366,
+    "http_requests": 0,
+    "saved_uuid_resolution": "SKIP: no approved saved tenant/catalog/branch context"
   }
 }

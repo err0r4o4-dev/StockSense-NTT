@@ -1,3 +1,4 @@
+import { LiveRefresh } from "./realtime/live-data";
 import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
 import { InfoDetails } from "../ui/info-details";
@@ -49,7 +50,7 @@ export function InventoryCountHistory({ organizationId, canManage, isActing, onA
     <p className="field-help"><Text value="Review physical counts and recorded variances." /></p>
     <InfoDetails summary="About physical counts"><ul><li><Text value="Counts record observations; they do not adjust stock." /></li><li><Text value="New counts can change the page order." /></li></ul></InfoDetails>
     {!organizationId ? <p><Text value="Select an organization to inspect saved counts." /></p> : <>
-      <button className="secondary-button" disabled={query.fetchStatus !== "idle" || isActing} onClick={refresh}><Text value="Refresh latest counts" /></button>
+      <LiveRefresh className="secondary-button" disabled={query.fetchStatus !== "idle" || isActing} onClick={refresh}><Text value="Refresh latest counts" /></LiveRefresh>
       {query.fetchStatus !== "idle" || query.isPending ? <p role="status">{query.fetchStatus === "paused" ? tr("Waiting for a connection to refresh saved counts…") : tr("Loading saved counts…")}</p>
         : query.isError ? <div className="form-error" role="alert"><p>{denied ? tr("Saved counts are not permitted for your current membership.") : tr("Unable to load saved counts. Try again or contact your administrator.")}</p><button className="secondary-button" onClick={() => void query.refetch()}><Text value="Retry counts" /></button></div>
           : <>

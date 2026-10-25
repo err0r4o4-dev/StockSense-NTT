@@ -1,3 +1,4 @@
+import { LiveRefresh } from "../realtime/live-data";
 import { formatNumber } from "../../i18n/core";
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
@@ -49,7 +50,7 @@ export function AuditTrail({ organizationId }: { organizationId: string }) {
     <h2><Text value="Saved events" /></h2>
     <p className="field-help"><Text value="Review saved audit events." /></p>
     <InfoDetails summary="About audit events"><ul><li><Text value="This page shows recent events, not a complete export." /></li><li><Text value="Resource references are saved request paths." /></li></ul></InfoDetails>
-    <button className="secondary-button" disabled={query.isFetching} onClick={refresh}><Text value="Refresh latest audit events" /></button>
+    <LiveRefresh className="secondary-button" disabled={query.isFetching} onClick={refresh}><Text value="Refresh latest audit events" /></LiveRefresh>
     {query.isFetching || query.isPending ? <p role="status"><Text value="Loading saved audit events…" /></p>
       : query.isError ? <div className="form-error" role="alert"><p>{denied ? tr("Audit history is not permitted for your current membership.") : tr("Unable to load saved audit events. Try again or contact your administrator.")}</p><button className="secondary-button" onClick={() => void query.refetch()}><Text value="Retry audit events" /></button></div>
         : <>

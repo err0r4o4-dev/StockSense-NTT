@@ -1,3 +1,4 @@
+import { LiveRefresh } from "../realtime/live-data";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
@@ -90,7 +91,7 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
   return <section className="panel location-directory" aria-label={tr(label.title)}>
     <h2>{tr(label.title)}</h2>
     <p className="field-help"><Text value="Browse saved branches and locations." /></p>
-    <button type="button" className="secondary-button" disabled={busy || denial.data > 0} onClick={refresh}>{tr(label.refresh)}</button>
+    <LiveRefresh type="button" className="secondary-button" disabled={busy || denial.data > 0} onClick={refresh}>{tr(label.refresh)}</LiveRefresh>
     {busy ? <p role="status">{tr(label.loading)}</p>
       : !data ? <div role="alert" className="form-error"><p>{tr(denial.data > 0 ? "Permission required" : "Unable to load this data")}</p><button type="button" className="secondary-button" onClick={() => void retry()}>{tr(label.retry)}</button></div>
         : !items.length ? <p><Text value="No records on this page." /></p> : <>

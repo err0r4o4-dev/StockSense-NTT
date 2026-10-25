@@ -1,0 +1,16 @@
+{
+  "Live updates": "อัปเดตแบบเรียลไทม์",
+  "Updates every 5 seconds": "อัปเดตทุก 5 วินาที",
+  "Connecting updates…": "กำลังเชื่อมต่อการอัปเดต…",
+  "Reconnecting updates…": "กำลังเชื่อมต่อการอัปเดตใหม่…",
+  "Update access unavailable": "ไม่สามารถตรวจสอบสิทธิ์อัปเดตข้อมูลได้",
+  "Offline · showing previously loaded data": "ออฟไลน์ · แสดงข้อมูลที่โหลดไว้",
+  "Updates paused": "พักการอัปเดตข้อมูล",
+  "Checked at {p0}": "ตรวจสอบเมื่อ {p0}",
+  "New data available": "มีข้อมูลใหม่",
+  "Update data": "อัปเดตข้อมูล",
+  "Updates will apply after your current task is finished.": "จะอัปเดตข้อมูลหลังทำงานปัจจุบันเสร็จ",
+  "Reconnect updates": "เชื่อมต่อการอัปเดตใหม่",
+  "Current access is unavailable. Your draft has been retained.": "ไม่สามารถยืนยันสิทธิ์ปัจจุบันได้ ระบบเก็บฉบับร่างของคุณไว้แล้ว",
+  "Checking current access…": "กำลังตรวจสอบสิทธิ์ปัจจุบัน…"
+}

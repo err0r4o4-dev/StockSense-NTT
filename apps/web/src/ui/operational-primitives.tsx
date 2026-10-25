@@ -48,7 +48,7 @@ export function PaginationBar({ label, page, previousDisabled, nextDisabled, onP
   nextLabel?: ReactNode;
   pageLabel?: ReactNode;
 }) {
-  return <nav className="pagination-bar" aria-label={label}>
+  return <nav className="pagination-bar" aria-label={label} data-live-page={page ?? 1}>
     <button type="button" className="secondary-button" disabled={previousDisabled} onClick={onPrevious}>{previousLabel}</button>
     {page !== undefined && <span aria-live="polite">{pageLabel} {page}</span>}
     <button type="button" className="secondary-button" disabled={nextDisabled} onClick={onNext}>{nextLabel}</button>

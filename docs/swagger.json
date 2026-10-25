@@ -16,6 +16,73 @@
     }
   ],
   "paths": {
+    "/api/v1/realtime": {
+      "get": {
+        "operationId": "getRealtimeRevision",
+        "description": "Authenticated read-only invalidation signal. JSON is intended for periodic checks (web fallback every 5 seconds). Accept: text/event-stream requests a bounded 20-second stream with revision frames every 2 seconds; each frame revalidates the existing Cognito/BFF identity and current membership. event: revision has JSON RealtimeRevision data. event: access-denied has only {status:401|403} and terminates the stream. The caller must continue to use branch-authorized business APIs. No event payload, branch identifier, resource identifier, activity count, access token, cursor or business value is returned. Buffered adapters (including the current Lambda adapter) return 501 for SSE; clients may fall back to JSON. Reconnect/resume must revalidate data, not replay business mutations.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Organization"
+          },
+          {
+            "name": "Accept",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "application/json",
+                "text/event-stream"
+              ],
+              "default": "application/json"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized revision sample or bounded event stream.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RealtimeRevision"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "event: revision\ndata: {\"revision\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"scope\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}\n\n"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "501": {
+            "description": "SSE unavailable on this adapter. Retry as application/json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/me": {
       "get": {
         "operationId": "getMe",
@@ -1195,6 +1262,26 @@
       }
     },
     "schemas": {
+      "RealtimeRevision": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "scope"
+        ],
+        "properties": {
+          "revision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Opaque token of changes visible to the current organization/branch scope; not an event cursor."
+          },
+          "scope": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Opaque subject/role/branch scope token. A change requires concealing previous server-data caches before fresh authorized reads."
+          }
+        }
+      },
       "UUID": {
         "type": "string",
         "format": "uuid"

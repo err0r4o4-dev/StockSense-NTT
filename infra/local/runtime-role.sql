@@ -44,6 +44,7 @@ GRANT SELECT, INSERT, UPDATE ON branches, locations, products, suppliers, suppli
 GRANT DELETE ON purchase_order_items TO stocksense_runtime;
 -- The inventory ledger is append-only even if an application query is compromised.
 GRANT SELECT, INSERT ON inventory_movements, approval_decisions, audit_events, outbox_events TO stocksense_runtime;
+GRANT SELECT, INSERT, UPDATE ON realtime_audience_revisions TO stocksense_runtime;
 -- Receipt history and receiving require reads/inserts, never mutable receipt lines.
 GRANT SELECT, INSERT ON goods_receipt_items TO stocksense_runtime;
 REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON goods_receipt_items FROM stocksense_runtime;

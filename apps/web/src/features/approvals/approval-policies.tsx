@@ -1,3 +1,4 @@
+import { LiveRefresh } from "../realtime/live-data";
 import { ActionDialog, DialogForm, DialogLifecycle, DialogSubmit } from "../../ui/action-dialog";
 import { useRetainedRequest } from "../../lib/use-retained-request";
 import { Select } from "../../ui/select";
@@ -155,7 +156,7 @@ export function ApprovalPolicies({ canManage }: { canManage: boolean }) {
   const select = (policy: Policy, action: PolicySelection["action"]) => { setSaved(""); setSelection({ policy, action }); setEditing(true); };
   return <>
     <section className="panel">
-      <SectionHeader title={<Text value="Configured policies" />} actions={<button className="secondary-button" disabled={busy || policies.isFetching} onClick={() => { setSelection(null); setSaved(""); void policies.refetch(); }}><Text value="Refresh policies" /></button>} />
+      <SectionHeader title={<Text value="Configured policies" />} actions={<LiveRefresh className="secondary-button" disabled={busy || policies.isFetching} onClick={() => { setSelection(null); setSaved(""); void policies.refetch(); }}><Text value="Refresh policies" /></LiveRefresh>} />
       {saved && <p className="success" role="status">{tr(saved)}</p>}
       <CollectionState query={policies} empty={tr("No approval policies configured.")}>{(items) => <ul className="approval-policy-list">{items.map((policy) => <li key={policy.id}>
         <h3>{policy.name}</h3>

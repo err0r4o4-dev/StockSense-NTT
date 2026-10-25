@@ -1,0 +1,3 @@
+DROP TRIGGER outbox_advances_realtime_audience_revisions ON outbox_events;
+DROP FUNCTION advance_realtime_audience_revisions();
+DROP TABLE realtime_audience_revisions;

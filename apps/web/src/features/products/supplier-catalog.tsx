@@ -1,3 +1,4 @@
+import { LiveRefresh } from "../realtime/live-data";
 import { formatNumber } from "../../i18n/core";
 import { ErrorText } from "../../i18n/error-text";
 import { useI18n } from "../../i18n/provider";
@@ -98,7 +99,7 @@ function SupplierTerms({ organizationId, supplierID, canWrite }: { organizationI
   return <div className="metadata-layout">
     <section aria-label={tr("Saved supplier terms")}>
       <SectionHeader level={3} title={<Text value="Saved product terms" />} />
-      <button type="button" className="secondary-button" disabled={saving || !data} onClick={refresh}><Text value="Refresh saved supplier terms" /></button>
+      <LiveRefresh type="button" className="secondary-button" disabled={saving || !data} onClick={refresh}><Text value="Refresh saved supplier terms" /></LiveRefresh>
       {busy ? <p role="status"><Text value="Loading saved supplier terms…" /></p> : !data ? <div role="alert" className="form-error"><p>{tr(denied ? "Permission required" : "Unable to load this data")}</p><button type="button" className="secondary-button" onClick={() => void terms.retry()}><Text value="Retry saved supplier terms" /></button></div>
         : !data!.items.length ? <p><Text value="No saved terms for this supplier" /></p> : <div className="table-wrap" role="region" aria-label={tr("Supplier product terms table")} tabIndex={0}><table>
         <thead><tr><th scope="col"><Text value="Product" /></th><th scope="col"><Text value="SKU" /></th><th scope="col"><Text value="Cost (minor units)" /></th><th scope="col"><Text value="MOQ (thousandths)" /></th><th scope="col"><Text value="Pack (thousandths)" /></th>{canWrite && <th scope="col"><Text value="Actions" /></th>}</tr></thead>

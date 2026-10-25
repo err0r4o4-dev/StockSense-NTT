@@ -65,6 +65,31 @@ func TestMiddlewareAcceptsVerifiedCognitoAccessToken(t *testing.T) {
 	}
 }
 
+func TestReauthenticateRequiresTheSameCurrentSessionSubject(t *testing.T) {
+	store := newMemoryStore()
+	svc, err := New(Config{Issuer: "https://issuer.example/pool", ClientID: "client", BaseURL: "https://app.example", CognitoDomain: "https://cognito.example", SessionSecret: []byte(strings.Repeat("s", 32)), SessionStore: store})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Create(context.Background(), Session{ID: "session-id", Subject: "person-1", AccessExpiresAt: time.Now().Add(time.Minute), ExpiresAt: time.Now().Add(time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/realtime", nil)
+	request.AddCookie(&http.Cookie{Name: svc.cookieName, Value: "session-id"})
+	if status := svc.Reauthenticate(request, "person-1"); status != 0 {
+		t.Fatalf("valid stream reauthentication status = %d", status)
+	}
+	if status := svc.Reauthenticate(request, "person-2"); status != http.StatusUnauthorized {
+		t.Fatalf("changed subject status = %d, want 401", status)
+	}
+	if err := store.Delete(context.Background(), "session-id"); err != nil {
+		t.Fatal(err)
+	}
+	if status := svc.Reauthenticate(request, "person-1"); status != http.StatusUnauthorized {
+		t.Fatalf("revoked session status = %d, want 401", status)
+	}
+}
+
 func TestMiddlewareRejectsAccessTokenWithoutConfiguredScope(t *testing.T) {
 	key := testKey(t)
 	issuer := "https://issuer.example/pool"

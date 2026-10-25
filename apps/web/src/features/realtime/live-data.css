@@ -1,0 +1,13 @@
+.workspace-live-utilities { display: flex; align-items: center; justify-content: flex-end; gap: .75rem; min-width: 0; }
+.live-data-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .35rem .65rem; font-size: .75rem; color: var(--ss-muted); }
+.live-connection { display: inline-flex; align-items: center; gap: .35rem; }
+.live-data-status[data-state="live"] .live-connection { color: var(--ss-success, #166044); }
+.live-data-status .secondary-button { min-height: 32px; padding: .25rem .6rem; font-size: inherit; }
+.live-data-status small { flex-basis: 100%; text-align: right; font-size: inherit; }
+.live-access-notice { padding: 1rem; color: var(--ss-muted); }
+.live-data-content[hidden] { display: none; }
+@media (max-width: 640px) {
+  .live-last-check { display: none; }
+  .live-data-status { max-width: 65%; font-size: .6875rem; }
+  .live-data-status .secondary-button { min-height: 44px; }
+}

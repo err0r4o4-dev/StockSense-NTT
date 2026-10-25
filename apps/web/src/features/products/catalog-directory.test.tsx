@@ -42,6 +42,17 @@ function mount(reply: (resource: Resource, offset: number, options?: RequestInit
 function directory(resource: Resource) { return within(screen.getByRole("region", { name: `${titles[resource]} directory` })); }
 
 const categoryRow = (index = 1, org = organization) => ({ id: `20000000-0000-4000-8000-${String(index).padStart(12, "0")}`, organization_id: org, name: `Category ${index}` });
+it("uses the shared field, action and help structure for directory filters", async () => {
+  mount();
+  const view = directory("products");
+  await view.findByText("Products 1–20");
+  const form = view.getByRole("searchbox").closest("form");
+  expect(form).not.toBeNull();
+  expect(form?.querySelector(".collection-search > .field")).not.toBeNull();
+  expect(form?.querySelector(".collection-search > label")).toBeNull();
+  expect(form?.querySelector(".collection-submit.form-actions")).not.toBeNull();
+  expect(form?.querySelector(".collection-help.filter-help")).not.toBeNull();
+});
 it("requests archived status explicitly and renders the saved lifecycle state", async () => {
   const archivedAt = "2026-10-22T09:00:00Z";
   const { fetcher } = mount(async (resource, _offset, _options, _search, _category, status) => json({ items: [{ ...row(resource, 7), archived_at: status === "archived" ? archivedAt : null, lifecycle_version: 4 }] }));

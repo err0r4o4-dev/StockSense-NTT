@@ -65,15 +65,14 @@ function SupplierCatalogWorkspace({ organizationId, detailsOnly, selectedSupplie
       if (Array.from(term).length > 200) { setSearchError(true); return; }
       setSearchError(false); setSearch(term);
     }}>
-      <label htmlFor={searchID}><Text value="Find a catalog supplier" /></label>
-      <input id={searchID} className="input" type="search" value={draftSearch} aria-invalid={searchError} aria-describedby={`${searchID}-help${searchError ? ` ${searchID}-error` : ""}`} onChange={(event) => { setDraftSearch(event.target.value); setSearchError(false); }} />
-      <p id={`${searchID}-help`} className="field-help"><Text value="Search saved supplier names." /></p>
-      {searchError && <p id={`${searchID}-error`} role="alert"><Text value="Use at most 200 characters for supplier search." /></p>}
+      <Field label={tr("Find a catalog supplier")} error={searchError ? tr("Use at most 200 characters for supplier search.") : undefined}>
+        <input id={searchID} className="input" type="search" value={draftSearch} aria-invalid={searchError} aria-describedby={`${searchID}-help`} onChange={(event) => { setDraftSearch(event.target.value); setSearchError(false); }} />
+      </Field>
       <FormActions>
         <button type="submit" className="button"><Search size={17} aria-hidden="true" /><Text value="Apply filters" /></button>
         <button type="button" className="secondary-button" disabled={!search && !draftSearch} onClick={() => { setSearch(""); setDraftSearch(""); setSearchError(false); }}><RotateCcw size={16} aria-hidden="true" /><Text value="Clear filters" /></button>
       </FormActions>
-      <p className="field-help filter-help"><Text value="Search supplier names, then choose a saved supplier to view its terms." /></p>
+      <p id={`${searchID}-help`} className="field-help filter-help"><Text value="Search supplier names, then choose a saved supplier to view its terms." /></p>
     </form>
     {search && <p aria-live="polite">{tr("Search results for “{p0}”", { p0: search })}</p>}
     <SupplierChoiceSelect organizationId={organizationId} search={search} register={selection.register} /></>}

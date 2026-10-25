@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
+import { Field } from "../../app";
 import { ApiError, apiRequest } from "../../lib/api";
 import { PaginationBar } from "../../ui/operational-primitives";
 import { LiveRefresh } from "../realtime/live-data";
@@ -32,16 +33,17 @@ export function CatalogCategoryFilter({ organizationId, value, onChange }: { org
   const choices = visible ? query.data.items.slice(0, pageSize) : [];
   const denied = query.error instanceof ApiError && (query.error.status === 401 || query.error.status === 403);
   return <div className="catalog-category-filter">
-    <label htmlFor={id}><Text value="Filter products by category" /></label>
-    <Select id={id} className="input" value={value} onChange={(event) => {
-      const next = event.target.value;
-      if (next === "" || next === "none" || choices.some((item) => item.id === next)) onChange(next);
-    }}>
-      <option value=""><Text value="All categories" /></option>
-      <option value="none"><Text value="Uncategorized products" /></option>
-      {value && value !== "none" && !choices.some((item) => item.id === value) && <option value={value}><Text value="Selected category (outside this choice page)" /></option>}
-      {choices.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-    </Select>
+    <Field label={tr("Filter products by category")}>
+      <Select id={id} className="input" value={value} onChange={(event) => {
+        const next = event.target.value;
+        if (next === "" || next === "none" || choices.some((item) => item.id === next)) onChange(next);
+      }}>
+        <option value=""><Text value="All categories" /></option>
+        <option value="none"><Text value="Uncategorized products" /></option>
+        {value && value !== "none" && !choices.some((item) => item.id === value) && <option value={value}><Text value="Selected category (outside this choice page)" /></option>}
+        {choices.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+      </Select>
+    </Field>
     <LiveRefresh type="button" className="secondary-button" disabled={busy} onClick={() => {
       setOffset(0);
       void client.invalidateQueries({ queryKey: ["product-categories", organizationId, "directory-filter", 0], exact: true, refetchType: "all" });

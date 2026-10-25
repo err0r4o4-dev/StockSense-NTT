@@ -3,10 +3,10 @@ import { Select } from "../../ui/select";
 import { useId, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
-import { useOrganization } from "../../app";
+import { Field, useOrganization } from "../../app";
 import { formatNumber, formatQuantity } from "../../i18n/core";
 import { StatusBadge } from "../../ui/status-badge";
-import { PaginationBar, SectionHeader } from "../../ui/operational-primitives";
+import { FormActions, PaginationBar, SectionHeader } from "../../ui/operational-primitives";
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
 import { ApiError, apiRequest } from "../../lib/api";
@@ -88,23 +88,23 @@ function Directory({ organizationId, resource, onSelect, selectedID }: { organiz
     {!organizationId ? <p><Text value="Select an organization to browse the catalog directory." /></p> : <>
       <form data-navigation-safe className="inventory-filter-form catalog-directory-search collection-tools" noValidate onSubmit={(event) => { event.preventDefault(); applySearch(); }}>
         <div className="collection-search">
-        <label htmlFor={searchID}>{tr(resource === "products" ? "Search product SKU or name" : "Search supplier names")}</label>
-        <input id={searchID} className="input" type="search" value={draftSearch} aria-invalid={searchError} aria-describedby={`${searchID}-help${searchError ? ` ${searchID}-error` : ""}`} onChange={(event) => { setDraftSearch(event.target.value); setSearchError(false); }} />
+        <Field label={tr(resource === "products" ? "Search product SKU or name" : "Search supplier names")} error={searchError ? tr("Use at most 200 characters for supplier search.") : undefined}>
+          <input id={searchID} className="input" type="search" value={draftSearch} aria-invalid={searchError} aria-describedby={`${searchID}-help`} onChange={(event) => { setDraftSearch(event.target.value); setSearchError(false); }} />
+        </Field>
         </div>
-        <div className="collection-status"><label htmlFor={`${searchID}-status`}>{tr("Catalog status")}</label>
+        <Field label={tr("Catalog status")}>
           <Select id={`${searchID}-status`} className="input" value={draftStatus} onChange={(event) => setDraftStatus(event.target.value as CatalogStatus)}>
             <option value="active">{tr("Active records")}</option><option value="archived">{tr("Archived records")}</option><option value="all">{tr("All records")}</option>
           </Select>
-        </div>
+        </Field>
         {resource === "products" && <CatalogCategoryFilter organizationId={organizationId} value={draftCategory} onChange={setDraftCategory} />}
         <div className="collection-footer">
-          <div className="form-actions collection-submit">
+          <FormActions className="collection-submit">
             <button type="submit" className="button"><Search size={16} aria-hidden="true" />{tr("Apply filters")}</button>
             <button type="button" className="secondary-button" disabled={!draftSearch && !search && !draftCategory && !category && draftStatus === "active" && status === "active"} onClick={() => { setDraftSearch(""); setSearch(""); setDraftCategory(""); setCategory(""); setDraftStatus("active"); setStatus("active"); setSearchError(false); setOffset(0); }}><RotateCcw size={16} aria-hidden="true" />{tr("Clear filters")}</button>
-          </div>
+          </FormActions>
           <div className="collection-footer-copy">
             <p id={`${searchID}-help`} className="field-help filter-help collection-help">{tr("Press Enter or Search to apply all filters.")}</p>
-            {searchError && <p id={`${searchID}-error`} role="alert"><Text value="Use at most 200 characters for supplier search." /></p>}
           </div>
         </div>
       </form>

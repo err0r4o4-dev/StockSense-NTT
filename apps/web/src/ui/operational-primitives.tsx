@@ -33,8 +33,8 @@ export function SectionHeader({ title, description, actions, level = 2, headingI
   </div>;
 }
 
-export function FormActions({ children }: { children: ReactNode }) {
-  return <div className="form-actions">{children}</div>;
+export function FormActions({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={className ? `form-actions ${className}` : "form-actions"}>{children}</div>;
 }
 
 export function PaginationBar({ label, page, previousDisabled, nextDisabled, onPrevious, onNext, previousLabel = "Previous page", nextLabel = "Next page", pageLabel = "Page" }: {

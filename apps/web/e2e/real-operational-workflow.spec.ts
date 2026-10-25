@@ -187,17 +187,6 @@ test.describe("real authenticated operational workflow", () => {
     const risksResponse = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/risks");
     await filter.getByRole("button", { name: "Load intelligence" }).click();
     expect((await checked(await risksResponse)).items).toHaveLength(1);
-    await openTask(page, "/intelligence/simulations");
-    const simulationForm = formFor("Run simulation");
-    await simulationForm.getByRole("combobox", { name: "Branch", exact: true }).selectOption(branch.id);
-    await simulationForm.getByRole("combobox", { name: "Product", exact: true }).selectOption(product.id);
-    await simulationForm.getByLabel("Hypothetical transfer (thousandths)").fill("0");
-    await simulationForm.getByLabel("Hypothetical purchase (thousandths)").fill("1000");
-    await simulationForm.getByLabel("Arrival day").fill("3");
-    const simulation = await clickMutation(simulationForm.getByRole("button", { name: "Run simulation" }), "/simulations");
-    expect(simulation.result.hypothetical).toBe(true);
-    expect(simulation.result.constraints_validated).toBe(false);
-    await expect(page.getByRole("heading", { name: "Scenario comparison" })).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: testInfo.outputPath("e2e-intelligence.png"), fullPage: true });
 

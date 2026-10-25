@@ -10,6 +10,7 @@ from lightgbm import LGBMRegressor
 from ai_worker.schema import ForecastPoint, ForecastRequest, ForecastResponse, Metrics
 
 HOLDOUT_DAYS = 7
+ROLLING_EVALUATION_FOLDS = 3
 MIN_TRAINING_DAYS = 28
 SEASONAL_PERIOD_DAYS = 7
 MAX_LAG_DAYS = 14
@@ -93,6 +94,32 @@ def chronological_evaluate(series: list[dict[str, object]], holdout_days: int = 
     return Evaluation(baseline, boosted, values[-holdout_days:], len(training_values))
 
 
+def rolling_chronological_evaluate(
+    series: list[dict[str, object]],
+    holdout_days: int = HOLDOUT_DAYS,
+    folds: int = ROLLING_EVALUATION_FOLDS,
+) -> list[Evaluation]:
+    """Evaluate recent chronological origins without using later observations.
+
+    The oldest origin keeps at least the normal minimum history when possible.
+    Short histories still receive one measured holdout, matching the existing
+    worker boundary, while longer histories use up to three recent origins.
+    """
+    if holdout_days < 1 or folds < 1:
+        raise ValueError("holdout_days and folds must be positive")
+    if len(series) <= holdout_days + MAX_LAG_DAYS:
+        raise ValueError("not enough observations for chronological evaluation")
+    max_folds_with_minimum_history = max(0, (len(series) - MIN_TRAINING_DAYS) // holdout_days)
+    fold_count = min(folds, max_folds_with_minimum_history) if max_folds_with_minimum_history else 1
+    return [
+        chronological_evaluate(
+            series[: len(series) - holdout_days * (fold_count - index - 1)],
+            holdout_days,
+        )
+        for index in range(fold_count)
+    ]
+
+
 def _metrics(predictions: list[int], actuals: list[int]) -> Metrics:
     errors = [abs(prediction - actual) for prediction, actual in zip(predictions, actuals)]
     total_actual = sum(actuals)
@@ -132,9 +159,15 @@ def forecast(request: ForecastRequest, generated_at: str | None = None) -> Forec
         )
 
     raw_series = [point.model_dump() for point in request.series]
-    evaluation = chronological_evaluate(raw_series)
-    baseline_metrics = _metrics(evaluation.baseline_predictions, evaluation.actuals)
-    lightgbm_metrics = _metrics(evaluation.lightgbm_predictions, evaluation.actuals)
+    evaluations = rolling_chronological_evaluate(raw_series)
+    baseline_metrics = _metrics(
+        [prediction for evaluation in evaluations for prediction in evaluation.baseline_predictions],
+        [actual for evaluation in evaluations for actual in evaluation.actuals],
+    )
+    lightgbm_metrics = _metrics(
+        [prediction for evaluation in evaluations for prediction in evaluation.lightgbm_predictions],
+        [actual for evaluation in evaluations for actual in evaluation.actuals],
+    )
     choose_lightgbm = lightgbm_metrics.mae is not None and lightgbm_metrics.mae < baseline_metrics.mae
     if choose_lightgbm:
         model = _fit_lightgbm(values, dates)
@@ -159,6 +192,6 @@ def forecast(request: ForecastRequest, generated_at: str | None = None) -> Forec
         generated_at=_generated_at(generated_at),
         limitations=[
             "Forecasts are demand estimates from one product-location daily series; promotions, stockouts, and lead times are not modeled.",
-            "Metrics are a seven-day chronological holdout and are not a guarantee of future accuracy.",
+            f"Metrics use up to {ROLLING_EVALUATION_FOLDS} recent seven-day chronological holdouts and are not a guarantee of future accuracy.",
         ],
     )

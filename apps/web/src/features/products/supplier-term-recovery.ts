@@ -7,6 +7,7 @@ import { persistedSupplierTerms } from "./supplier-terms-contract";
 export type SupplierTermsDraft = { product_id: string; unit_cost_minor: string; moq_milli: string; pack_milli: string };
 type TermSnapshot = { id: string; supplier_id: string; product_id: string; product_name: string; sku: string; unit_cost_minor: number; moq_milli: number; pack_milli: number };
 type TermsBody = { supplier_id: string; product_id: string; unit_cost_minor: number; moq_milli: number; pack_milli: number };
+type TermAmounts = Pick<TermsBody, "unit_cost_minor" | "moq_milli" | "pack_milli">;
 type Attempt = { input: SupplierTermsDraft; body: TermsBody; term: TermSnapshot | null; key: string; uncertain: boolean };
 export const supplierTermAttemptKey = (organizationId: string, supplierID: string) => ["supplier-term-attempt", organizationId, supplierID];
 const membershipsSchema = z.object({ items: z.array(z.object({ id: z.string().uuid(), role: z.string().optional() })).max(500) });
@@ -77,8 +78,8 @@ export function useSupplierTermsRecovery({ organizationId, supplierID, canWrite,
     uncertain: Boolean(recovery.data) && !working, error: mutation.error,
     allowed: canWrite && !denial.data && memberships.isSuccess && memberships.fetchStatus === "idle" && hasAuthority(memberships.data, organizationId),
     checking: memberships.fetchStatus !== "idle", denied: denial.data,
-    submit: (input: SupplierTermsDraft) => {
-      if (!client.getQueryData(attemptKey) && canStart(input.product_id)) send({ input: { ...input }, body: { supplier_id: supplierID, product_id: input.product_id, unit_cost_minor: Number(input.unit_cost_minor), moq_milli: Number(input.moq_milli), pack_milli: Number(input.pack_milli) }, term: term ? { ...term } : null, key: crypto.randomUUID(), uncertain: false });
+    submit: (input: SupplierTermsDraft, amounts: TermAmounts) => {
+      if (!client.getQueryData(attemptKey) && canStart(input.product_id)) send({ input: { ...input }, body: { supplier_id: supplierID, product_id: input.product_id, ...amounts }, term: term ? { ...term } : null, key: crypto.randomUUID(), uncertain: false });
     },
     retry: () => { const attempt = client.getQueryData<Attempt | null>(attemptKey); if (attempt) send({ ...attempt, uncertain: true }); },
     refreshAccess: async () => {

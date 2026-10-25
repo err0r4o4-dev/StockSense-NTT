@@ -25,14 +25,16 @@ function mount({ write = async () => failure(503), role = "purchasing_manager" }
   });
   vi.stubGlobal("fetch", fetcher);
   render(<QueryClientProvider client={client}><MemoryRouter><OrganizationContext><TenantSwitch /><PurchaseOrders /></OrganizationContext></MemoryRouter></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Release order" }));
   return { client, fetcher };
 }
 const posts = (fetcher: ReturnType<typeof vi.fn<typeof fetch>>) => fetcher.mock.calls.filter(([, options]) => options?.method === "POST");
 async function release() {
   await screen.findByRole("button", { name: "Release order" });
-  const form = screen.getByRole("heading", { name: "Release order" }).closest("form")!;
+  const dialog = Array.from(document.querySelectorAll<HTMLDialogElement>("dialog[open]")).find((element) => element.querySelector("h2")?.textContent === "Release order")!;
+  const form = dialog.querySelector("form") as HTMLFormElement;
   await userEvent.type(within(form).getByLabelText("Purchase order ID"), orderId);
-  await userEvent.click(within(form).getByRole("button", { name: "Release order" }));
+  await userEvent.click(within(dialog).getByRole("button", { name: "Release order" }));
   return form;
 }
 
@@ -74,7 +76,7 @@ it.each([409, 422])("permits correction after a definitive first %s rejection", 
   const form = await release();
   await waitFor(() => expect(within(form).getByLabelText("Purchase order ID")).not.toBeDisabled());
   expect(await within(form).findByText(/server rejected this release/)).toBeVisible();
-  await userEvent.click(within(form).getByRole("button", { name: "Release order" }));
+  await userEvent.click(within(form.closest("dialog")!).getByRole("button", { name: "Release order" }));
   await waitFor(() => expect(posts(fetcher)).toHaveLength(2));
   expect(new Headers(posts(fetcher)[0][1]?.headers).get("Idempotency-Key")).not.toBe(new Headers(posts(fetcher)[1][1]?.headers).get("Idempotency-Key"));
 });
@@ -96,8 +98,8 @@ it.each([
 it("clears only a validated release response and resets identity", async () => {
   mount({ role: "organization_admin", write: async () => new Response(JSON.stringify(released)) });
   await release();
-  expect(await screen.findByText(/Release confirmed by the server/)).toBeVisible();
-  const form = screen.getByRole("heading", { name: "Release order" }).closest("form")!;
+  expect(await screen.findByRole("status")).toHaveTextContent("Release confirmed by the server");
+  const form = Array.from(document.querySelectorAll("dialog")).find((element) => element.querySelector("h2")?.textContent === "Release order")!.querySelector("form")!;
   expect(within(form).getByLabelText("Purchase order ID")).toHaveValue("");
 });
 
@@ -109,6 +111,7 @@ it("recovers only the origin organization attempt on return", async () => {
   await screen.findByRole("button", { name: "Release order" });
   expect(screen.queryByRole("button", { name: "Retry same release" })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Original release organization" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Release order" }));
   await userEvent.click(await screen.findByRole("button", { name: "Retry same release" }));
   await waitFor(() => expect(posts(fetcher)).toHaveLength(2));
   expect(new Headers(posts(fetcher)[1][1]?.headers).get("Idempotency-Key")).toBe(new Headers(posts(fetcher)[0][1]?.headers).get("Idempotency-Key"));
@@ -116,9 +119,10 @@ it("recovers only the origin organization attempt on return", async () => {
 
 it("rechecks live purchase authority before a stale control can send", async () => {
   const { client, fetcher } = mount();
-  const form = screen.getByRole("heading", { name: "Release order" }).closest("form");
+  const dialog = Array.from(document.querySelectorAll("dialog[open]")).find((element) => element.querySelector("h2")?.textContent === "Release order")!;
+  const form = dialog.querySelector("form");
   await screen.findByRole("button", { name: "Release order" });
-  const current = form ?? screen.getByRole("heading", { name: "Release order" }).closest("form")!;
+  const current = form ?? dialog.querySelector("form")!;
   await userEvent.type(within(current).getByLabelText("Purchase order ID"), orderId);
   act(() => {
     client.setQueryData(["organizations"], { items: [{ id: organization, role: "viewer" }] });

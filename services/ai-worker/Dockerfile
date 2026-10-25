@@ -1,9 +1,11 @@
-FROM python:3.12-slim
+# AWS-maintained Python 3.12 / Amazon Linux 2023 userspace. Deploy only a tested,
+# scanned ECR digest; updating this tag alone does not satisfy the release gate.
+FROM public.ecr.aws/lambda/python:3.12
 
-# LightGBM's native library requires the OpenMP runtime on Debian slim.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends libgomp1 \
-    && rm -rf /var/lib/apt/lists/*
+# LightGBM's native library requires the OpenMP runtime.
+RUN microdnf upgrade -y --releasever=latest \
+    && microdnf install -y --releasever=latest libgomp \
+    && microdnf clean all
 
 WORKDIR /app
 COPY pyproject.toml ./
@@ -15,4 +17,6 @@ RUN pip install --no-cache-dir 'boto3>=1.35,<2'
 
 ENV PYTHONUNBUFFERED=1 HOST=0.0.0.0 PORT=8090
 EXPOSE 8090
+# This image runs a private HTTP server on ECS, rather than a Lambda handler.
+ENTRYPOINT []
 CMD ["python", "-m", "ai_worker.server"]

@@ -27,7 +27,7 @@ afterEach(() => { cleanup(); onlineManager.setOnline(true); vi.unstubAllGlobals(
 function mount(productRead: (url: URL) => unknown = () => ({ items: [productRow] }), write: (init: RequestInit) => Promise<Response> = async () => json({}, 503)) {
   sessionStorage.setItem("stocksense.organizationId", org);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } });
-  client.setQueryData(["organizations"], { items: [{ id: org, role: "organization_admin" }] });
+  client.setQueryData(["organizations"], { items: [{ id: org, role: "organization_admin", currency: "THB" }] });
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), "http://localhost");
     if (url.pathname.endsWith("/suppliers")) return json({ items: [supplierRow] });
@@ -46,6 +46,7 @@ async function openTerms() {
   await screen.findByRole("option", { name: "Farm" });
   fireEvent.change(screen.getByLabelText("Catalog supplier"), { target: { value: supplier } });
   await screen.findByText("No saved terms for this supplier");
+  if (!screen.queryByRole("dialog", { name: "Save product terms" })?.hasAttribute("open")) fireEvent.click(screen.getByRole("button", { name: "Add supplier terms" }));
 }
 
 it.each([{ items: null }, { items: [{ ...productRow, organization_id: "00000000-0000-4000-8000-000000000002" }] }, { items: [{ ...productRow, id: "not-a-uuid" }] }, { items: [productRow, productRow] }])("rejects unsafe product choices in supplier terms before exposing labels %j", async (invalid) => {
@@ -89,7 +90,7 @@ it("conceals products during an actually paused refresh and restores the form se
   await openTerms();
   await screen.findByRole("option", { name: "Apples (APPLE)" });
   fireEvent.change(screen.getByLabelText("Catalog product"), { target: { value: product } });
-  fireEvent.change(screen.getByLabelText("Unit cost (minor units)"), { target: { value: "000175" } });
+  fireEvent.change(screen.getByLabelText("Unit cost (THB per product unit)"), { target: { value: "0001.75" } });
   onlineManager.setOnline(false);
   let refresh!: Promise<void>;
   act(() => { refresh = client.invalidateQueries({ queryKey: choiceKey, exact: true }); });
@@ -100,7 +101,7 @@ it("conceals products during an actually paused refresh and restores the form se
   await act(async () => { await refresh; });
   await screen.findByRole("option", { name: "Apples (APPLE)" });
   expect(screen.getByLabelText("Catalog product")).toHaveValue(product);
-  expect(screen.getByLabelText("Unit cost (minor units)")).toHaveValue("000175");
+  expect(screen.getByLabelText("Unit cost (THB per product unit)")).toHaveValue("0001.75");
 });
 
 it("preserves the immutable terms attempt and key through malformed product choices and explicit recovery", async () => {
@@ -109,7 +110,7 @@ it("preserves the immutable terms attempt and key through malformed product choi
   await openTerms();
   await screen.findByRole("option", { name: "Apples (APPLE)" });
   fireEvent.change(screen.getByLabelText("Catalog product"), { target: { value: product } });
-  for (const [label, value] of [["Unit cost (minor units)", "000175"], ["Minimum order (thousandths)", "0002000"], ["Pack multiple (thousandths)", "0001000"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  for (const [label, value] of [["Unit cost (THB per product unit)", "0001.75"], ["Minimum order (product units)", "0002"], ["Pack multiple (product units)", "0001"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
   await waitFor(() => expect(screen.getByRole("button", { name: "Save supplier terms" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Save supplier terms" }));
   await screen.findByRole("button", { name: "Retry same supplier terms" });
@@ -118,7 +119,7 @@ it("preserves the immutable terms attempt and key through malformed product choi
   expect(readRetry).toBeEnabled();
   await userEvent.click(readRetry);
   await screen.findByRole("option", { name: "Apples (APPLE)" });
-  expect(screen.getByLabelText("Unit cost (minor units)")).toHaveValue("000175");
+  expect(screen.getByLabelText("Unit cost (THB per product unit)")).toHaveValue("0001.75");
   fireEvent.click(screen.getByRole("button", { name: "Retry same supplier terms" }));
   await screen.findByText("Supplier terms saved.");
   const posts = fetcher.mock.calls.filter(([, init]) => init?.method === "POST");
@@ -145,7 +146,7 @@ it.each([
   await openTerms();
   await screen.findByRole("option", { name: "Apples (APPLE)" });
   fireEvent.change(screen.getByLabelText("Catalog product"), { target: { value: product } });
-  fireEvent.change(screen.getByLabelText("Unit cost (minor units)"), { target: { value: "000175" } });
+  fireEvent.change(screen.getByLabelText("Unit cost (THB per product unit)"), { target: { value: "0001.75" } });
   await act(async () => { client.setQueryData(choiceKey, invalid); });
   await screen.findByRole("button", { name: "Retry loading products" });
   expect(screen.queryByText("Product choices crashed")).not.toBeInTheDocument();
@@ -154,7 +155,7 @@ it.each([
   fireEvent.click(screen.getByRole("button", { name: "Retry loading products" }));
   await screen.findByRole("option", { name: "Apples (APPLE)" });
   expect(screen.getByLabelText("Catalog product")).toHaveValue(product);
-  expect(screen.getByLabelText("Unit cost (minor units)")).toHaveValue("000175");
+  expect(screen.getByLabelText("Unit cost (THB per product unit)")).toHaveValue("0001.75");
 });
 
 it("rejects a product selection batched with a foreign cache replacement", async () => {
@@ -168,7 +169,7 @@ it("rejects a product selection batched with a foreign cache replacement", async
   });
   fireEvent.click(await screen.findByRole("button", { name: "Retry loading products" }));
   await screen.findByRole("option", { name: "Apples (APPLE)" });
-  for (const [label, value] of [["Unit cost (minor units)", "175"], ["Minimum order (thousandths)", "2000"], ["Pack multiple (thousandths)", "1000"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  for (const [label, value] of [["Unit cost (THB per product unit)", "1.75"], ["Minimum order (product units)", "2"], ["Pack multiple (product units)", "1"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
   fireEvent.click(screen.getByRole("button", { name: "Save supplier terms" }));
   await screen.findByText("Choose a saved product.");
   expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);

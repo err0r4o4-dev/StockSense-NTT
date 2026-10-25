@@ -142,7 +142,7 @@ HTTPServer(('127.0.0.1', int(sys.argv[1])), Handler).serve_forever()
         command = verify_local.live_worker_check_command()
 
         self.assertEqual(command[0:3], ["go", "test", "./internal/application"])
-        self.assertIn("-run=^TestLiveWorkerForecastRiskAndSimulation$", command)
+        self.assertIn("-run=^TestLiveWorkerForecastRiskAndRecommendations$", command)
         self.assertIn("-timeout=90s", command)
 
     def test_playwright_command_uses_the_unique_run_output_directory(self) -> None:

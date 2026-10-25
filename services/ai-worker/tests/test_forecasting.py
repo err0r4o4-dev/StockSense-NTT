@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from ai_worker.forecasting import chronological_evaluate, forecast
+from ai_worker.forecasting import chronological_evaluate, forecast, rolling_chronological_evaluate
 from ai_worker.forecasting import _features
 from ai_worker.schema import ForecastRequest
 
@@ -110,6 +110,25 @@ def test_chronological_evaluation_never_uses_holdout_values_to_fit_predictions()
     assert original_result.lightgbm_predictions == revised_result.lightgbm_predictions
     assert original_result.training_rows == 35
     assert original_result.actuals != revised_result.actuals
+
+
+def test_rolling_evaluation_uses_recent_origins_without_future_leakage() -> None:
+    original = make_series(70)
+    revised = make_series(70)
+    for point in revised[-7:]:
+        point["quantity_milli"] += 900_000
+
+    first = rolling_chronological_evaluate(original, holdout_days=7, folds=3)
+    second = rolling_chronological_evaluate(revised, holdout_days=7, folds=3)
+
+    assert [evaluation.training_rows for evaluation in first] == [49, 56, 63]
+    assert [evaluation.baseline_predictions for evaluation in first] == [
+        evaluation.baseline_predictions for evaluation in second
+    ]
+    assert [evaluation.lightgbm_predictions for evaluation in first] == [
+        evaluation.lightgbm_predictions for evaluation in second
+    ]
+    assert first[-1].actuals != second[-1].actuals
 
 
 def test_forecast_is_reproducible_and_uses_contract_fields() -> None:

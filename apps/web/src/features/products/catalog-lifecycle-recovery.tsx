@@ -1,8 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { Text } from "../../i18n/text";
 import { ApiError, apiRequest } from "../../lib/api";
+import { ActionDialog, DialogLifecycle, DialogSubmit } from "../../ui/action-dialog";
 
 type Resource = "products" | "suppliers";
 type Action = "archive" | "restore";
@@ -54,6 +55,8 @@ export function CatalogLifecycleAction({ organizationId, resource, id, archived,
 }
 
 function LifecycleAction({ organizationId, resource, id, archived, version, readReady }: { organizationId: string; resource: Resource; id: string; archived: boolean; version: number; readReady: () => boolean }) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
   const client = useQueryClient();
   const access = useLifecycleAccess(organizationId, resource, id);
   const attemptKey = ["catalog-lifecycle-attempt", organizationId, resource, id];
@@ -75,7 +78,7 @@ function LifecycleAction({ organizationId, resource, id, archived, version, read
     },
     onSuccess: (_value, current) => {
       inFlight.current = false;
-      if (mounted.current && readReady() && access.canSubmit(current.subject)) clear(current); else retain(current);
+      if (mounted.current && readReady() && access.canSubmit(current.subject)) { clear(current); setConfirmed(true); } else { retain(current); setConfirmed(false); }
       for (const key of [resource, resource === "products" ? "product" : "supplier", "recommendations", "supplier-products"]) void client.invalidateQueries({ queryKey: [key, organizationId] });
     },
     onError: (error, current) => {
@@ -96,14 +99,27 @@ function LifecycleAction({ organizationId, resource, id, archived, version, read
     const cached = client.getQueryData<Attempt | null>(attemptKey);
     if (cached && cached.key !== current.key) return;
     const next = { ...current, uncertain: current.uncertain || Boolean(cached?.uncertain) };
+    setConfirmed(false);
     inFlight.current = true;
     client.setQueryData(attemptKey, next);
     mutation.mutate(next);
   };
   return <td>
-    {access.allowed && !attempt && <button type="button" className="secondary-button" disabled={working || !readReady()} onClick={() => { const subject = access.current(); if (subject) submit({ action, subject, expectedVersion: expected, key: crypto.randomUUID(), uncertain: false }); }}>{action === "archive" ? <Text value="Archive" /> : <Text value="Restore" />}</button>}
+    {access.allowed && !attempt && <button type="button" className="secondary-button" disabled={working || !readReady()} onClick={() => setConfirmOpen(true)}>{action === "archive" ? <Text value="Archive" /> : <Text value="Restore" />}</button>}
+    <ActionDialog title={action === "archive" ? "Archive catalog record" : "Restore catalog record"} size="small" open={confirmOpen} onOpenChange={setConfirmOpen}>
+      <LifecycleConfirmation action={action} working={working} confirmed={confirmed} uncertain={Boolean(attempt) && !working} allowed={attempt ? access.canSubmit(attempt.subject) : access.allowed} readReady={readReady()} onConfirm={() => { if (attempt) submit({ ...attempt, uncertain: true }); else { const subject = access.current(); if (subject) submit({ action, subject, expectedVersion: expected, key: crypto.randomUUID(), uncertain: false }); } }} />
+    </ActionDialog>
     {!access.allowed && access.denied && <div><p role="alert"><Text value="Current catalog permission is required to change lifecycle state." /></p><button type="button" disabled={access.checking} onClick={() => void access.refresh()}><Text value="Refresh lifecycle access" /></button></div>}
-    {attempt && <><p role="alert"><Text value="The lifecycle outcome is unconfirmed. Retry the same request before changing catalog state." /></p><button type="button" className="secondary-button" disabled={working || !readReady() || !access.canSubmit(attempt.subject)} onClick={() => submit({ ...attempt, uncertain: true })}><Text value="Retry lifecycle request" /></button></>}
+    {attempt && !confirmOpen && <button type="button" className="secondary-button" disabled={working || !readReady() || !access.canSubmit(attempt.subject)} onClick={() => setConfirmOpen(true)}><Text value="Retry lifecycle request" /></button>}
     {mutation.isError && !attempt && <p role="alert"><Text value="The server rejected this lifecycle change. Refresh the catalog record before trying again." /></p>}
   </td>;
+}
+
+function LifecycleConfirmation({ action, working, confirmed, uncertain, allowed, readReady, onConfirm }: { action: Action; working: boolean; confirmed: boolean; uncertain: boolean; allowed: boolean; readReady: boolean; onConfirm: () => void }) {
+  return <section>
+    <DialogLifecycle dirty={false} busy={working} uncertain={uncertain} success={confirmed} successMessage="Catalog lifecycle change confirmed." />
+    <p><Text value={action === "archive" ? "Archiving hides this record from active catalog workflows while retaining its history." : "Restoring makes this record available in active catalog workflows again."} /></p>
+    {uncertain && <p role="alert"><Text value="The lifecycle outcome is unconfirmed. Retry the same request before changing catalog state." /></p>}
+    <DialogSubmit type="button" className={action === "archive" ? "button button-danger" : "button"} disabled={working || !allowed || !readReady} onClick={onConfirm}><Text value={uncertain ? "Retry lifecycle request" : action === "archive" ? "Confirm archive" : "Confirm restore"} /></DialogSubmit>
+  </section>;
 }

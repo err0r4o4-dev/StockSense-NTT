@@ -1,4 +1,4 @@
-import { formatNumber } from "../../i18n/core";
+import { formatQuantity } from "../../i18n/core";
 import { ErrorText } from "../../i18n/error-text";
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
@@ -9,14 +9,17 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Field, fieldClass } from "../../app";
 import { apiRequest } from "../../lib/api";
+import { quantityText, scaledToInput } from "../../lib/decimal-input";
 import { CatalogEditAccessNotice, CatalogEditRetry, editAttemptKey, useCatalogEditAccess, useCatalogEditRecovery, type EditAttempt } from "./catalog-edit-recovery";
 import { currentCatalogDetailReady, productDetailSchema, readCatalogDetail } from "./catalog-detail-contract";
 import type { ProductReadContext } from "./product-metadata-selection";
+import { ActionDialog, DialogSubmit, useActionDialog, useDialogForm } from "../../ui/action-dialog";
 
 export type MaintainedProduct = { id: string; sku: string; name: string; unit: string; safety_stock_milli: number; category_id?: string | null; archived_at?: string | null; lifecycle_version?: number };
 const text = (maximum: number) => z.string().trim().min(1, "Enter a value.").refine((value) => [...value].length <= maximum, `Use at most ${maximum} characters.`);
-const schema = z.object({ sku: text(80), name: text(200), safety: z.string().max(32, "Use at most 32 digits.").regex(/^\d+$/, "Enter an exact whole integer.").refine((value) => Number(value) <= 1_000_000_000_000, "Use 0 through 1000000000000 thousandths.") });
-type Input = z.infer<typeof schema>;
+const schema = z.object({ sku: text(80), name: text(200), safety: quantityText() });
+type Input = z.output<typeof schema>;
+type FormInput = z.input<typeof schema>;
 
 export function ProductMaintenance({ organizationId, productID, canWrite, onSaved, readContext }: { organizationId: string; productID: string; canWrite: boolean; onSaved: (product: MaintainedProduct) => void; readContext?: ProductReadContext }) {
   return <ProductWorkspace key={`${organizationId}:${productID}`} organizationId={organizationId} productID={productID} canWrite={canWrite} onSaved={onSaved} readContext={readContext} />;
@@ -44,15 +47,16 @@ function ProductWorkspace({ organizationId, productID, canWrite, onSaved, readCo
     {!readContext && (busy ? <p role="status"><Text value="Loading product details…" /></p> : product.isError && <div role="alert"><p>{<ErrorText error={product.error} />}</p><button type="button" onClick={() => void product.refetch()}><Text value="Retry product details" /></button></div>)}
     {readable && product.data && <>
       <p>{product.data.sku} · {product.data.name}</p>
-      <p><Text value="Base unit:" />{" "}{product.data.unit}<Text value=". Safety stock:" />{" "}{formatNumber(product.data.safety_stock_milli, locale)} {" "}<Text value="thousandths." /></p>
+      <p><Text value="Base unit:" />{" "}{product.data.unit}. <Text value="Safety stock" />: {formatQuantity(product.data.safety_stock_milli, locale)}{" "}{product.data.unit}</p>
       <p><Text value="Editing keeps the product identity, base unit, balances and history. Safety stock affects current planning; changing a SKU changes future catalog lookup, not historical records." /></p>
       {product.data.archived_at ? <p role="status"><Text value="This catalog record is archived. Restore it before editing." /></p> : access.allowed ? (!editorRecord && <button type="button" onClick={() => { if (writeAccess.canStart()) setEditorRecord(product.data); }}><Text value="Edit product details" /></button>) : <CatalogEditAccessNotice access={access} />}
     </>}
-    {editorRecord && access.allowed && <ProductEditor organizationId={organizationId} product={editorRecord} access={writeAccess} concealed={!readable} onClose={() => setEditorRecord(null)} onSaved={(updated) => { setEditorRecord(null); onSaved(updated); }} onReload={async () => { setEditorRecord(null); if (readContext) await readContext.retry(); else await product.refetch(); }} />}
+    {editorRecord && access.allowed && <ActionDialog title="Edit product details" triggerLabel="Edit product details" triggerIcon={false} initialOpen><ProductEditor organizationId={organizationId} product={editorRecord} access={writeAccess} concealed={!readable} onSaved={(updated) => { setEditorRecord(null); onSaved(updated); }} onReload={async () => { setEditorRecord(null); if (readContext) await readContext.retry(); else await product.refetch(); }} /></ActionDialog>}
   </section>;
 }
 
-function ProductEditor({ organizationId, product, access, concealed, onClose, onSaved, onReload }: { organizationId: string; product: MaintainedProduct; access: ReturnType<typeof useCatalogEditAccess> & { canStart: () => boolean }; concealed: boolean; onClose: () => void; onSaved: (product: MaintainedProduct) => void; onReload: () => Promise<void> }) {
+function ProductEditor({ organizationId, product, access, concealed, onSaved, onReload }: { organizationId: string; product: MaintainedProduct; access: ReturnType<typeof useCatalogEditAccess> & { canStart: () => boolean }; concealed: boolean; onSaved: (product: MaintainedProduct) => void; onReload: () => Promise<void> }) {
+  const { formId, close } = useActionDialog();
   const { t: tr } = useI18n();
   const save = useCatalogEditRecovery<Input, MaintainedProduct>({
     organizationId, resource: "products", id: product.id, record: product, canSubmit: access.canSubmit, canStart: access.canStart, onDenied: access.onDenied,
@@ -63,11 +67,13 @@ function ProductEditor({ organizationId, product, access, concealed, onClose, on
     },
     onConfirmed: onSaved, invalidate: ["products", "supplier-products", "inventory", "movements", "forecasts", "risks", "recommendations"],
   });
-  const form = useForm<Input>({ resolver: zodResolver(schema), defaultValues: save.attempt?.input ?? { sku: save.original.sku, name: save.original.name, safety: String(save.original.safety_stock_milli) } });
+  const defaults = (record: MaintainedProduct): FormInput => ({ sku: record.sku, name: record.name, safety: scaledToInput(record.safety_stock_milli) });
+  const form = useForm<FormInput, unknown, Input>({ resolver: zodResolver(schema), defaultValues: save.attempt ? { ...save.attempt.input, safety: scaledToInput(save.attempt.input.safety) } : defaults(save.original) });
+  useDialogForm({ dirty: form.formState.isDirty, busy: save.working || form.formState.isSubmitting, uncertain: save.uncertain, onDiscard: () => form.reset(defaults(save.original)) });
   // Keep the form controller and immutable attempt mounted while concealing its
   // fields. A recovering read must not replace an unsaved draft or expectations.
   if (concealed) return null;
-  return <form className="metadata-inline-form" aria-label={tr("Edit product details")} noValidate onSubmit={(event) => {
+  return <form id={formId} className="metadata-inline-form" aria-label={tr("Edit product details")} noValidate onSubmit={(event) => {
     if (!access.canStart()) { event.preventDefault(); return; }
     void form.handleSubmit(save.submit)(event);
   }}>
@@ -75,10 +81,10 @@ function ProductEditor({ organizationId, product, access, concealed, onClose, on
       <legend><Text value="Product identity and safety policy" /></legend>
       <Field label={tr("Product SKU")} error={form.formState.errors.sku?.message}><input className={fieldClass} {...form.register("sku")} /></Field>
       <Field label={tr("Product display name")} error={form.formState.errors.name?.message}><input className={fieldClass} {...form.register("name")} /></Field>
-      <Field label={tr("Product safety stock (thousandths)")} error={form.formState.errors.safety?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("safety")} /></Field>
-      <button className="button" disabled={save.locked}>{save.working ? tr("Saving product details…") : tr("Save product details")}</button>
+      <Field label={tr("Product safety stock (product units)")} error={form.formState.errors.safety?.message}><input className={fieldClass} type="text" inputMode="decimal" {...form.register("safety")} /></Field>
+      <DialogSubmit className="button" disabled={save.locked || !access.canStart()}>{save.working ? tr("Saving product details…") : tr("Save product details")}</DialogSubmit>
     </fieldset>
-    <button type="button" disabled={save.locked} onClick={onClose}><Text value="Discard product detail edits" /></button>
+    <button type="button" disabled={save.locked} onClick={close}><Text value="Discard product detail edits" /></button>
     <CatalogEditRetry uncertain={save.uncertain} retry={save.retry} />
     {save.error && !save.attempt && <div role="alert"><p><ErrorText error={save.error} /></p>{save.canReload && <button type="button" onClick={() => void onReload()}><Text value="Reload latest product details" /></button>}</div>}
   </form>;

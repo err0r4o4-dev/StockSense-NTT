@@ -4,22 +4,40 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import { navigation, navigationContext } from "./navigation";
 import { useI18n } from "./i18n/provider";
 
+const expandedStorageKey = "stocksense.navigation.expanded.v1";
+
+function readExpandedGroups(): Record<string, boolean> {
+  const groups = Object.fromEntries(navigation.filter(({ tasks }) => tasks.length > 0).map(({ path }) => [path, true]));
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(expandedStorageKey) ?? "null");
+    if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+      for (const path of Object.keys(groups)) {
+        const value = (saved as Record<string, unknown>)[path];
+        if (typeof value === "boolean") groups[path] = value;
+      }
+    }
+  } catch { /* Missing or unavailable preferences leave every group open. */ }
+  return groups;
+}
+
 export function TaskNavigation({ onNavigate }: { onNavigate: () => void }) {
   const { t } = useI18n();
   const { pathname } = useLocation();
   const { area: active } = navigationContext(pathname);
-  const [expanded, setExpanded] = useState<Record<string, { open: boolean; pathname: string }>>({});
-  // Reopen the active group on navigation; an explicit click may still collapse it.
+  const [expanded, setExpanded] = useState(readExpandedGroups);
+  useEffect(() => {
+    try { localStorage.setItem(expandedStorageKey, JSON.stringify(expanded)); }
+    catch { /* Navigation remains usable when browser storage is blocked or full. */ }
+  }, [expanded]);
   return <nav aria-label={t("Primary navigation")} className="task-navigation">{navigation.filter(({ path }) => path !== "/settings").map(({ path, label, icon: Icon, tasks }) => {
     if (!tasks.length) return <NavLink key={path} to={path} onClick={onNavigate}><Icon aria-hidden="true" size={19} />{t(label)}</NavLink>;
-    const choice = expanded[path];
-    const open = active?.path === path && choice?.pathname !== pathname ? true : choice?.open ?? active?.path === path;
+    const open = expanded[path] ?? true;
     const id = `navigation-${path.slice(1)}`;
     return <div className="navigation-group" key={path}>
-      <button type="button" className={active?.path === path ? "navigation-toggle current" : "navigation-toggle"} aria-expanded={open} aria-controls={id} onClick={() => setExpanded((previous) => ({ ...previous, [path]: { open: !open, pathname } }))}>
+      <button type="button" className={active?.path === path ? "navigation-toggle current" : "navigation-toggle"} aria-expanded={open} aria-controls={id} onClick={() => setExpanded((previous) => ({ ...previous, [path]: !(previous[path] ?? true) }))}>
         <Icon aria-hidden="true" size={19} /><span>{t(label)}</span><ChevronDown aria-hidden="true" size={16} className={open ? "expanded" : ""} />
       </button>
-      <div id={id} className="navigation-children" hidden={!open}>{tasks.map((entry) => <NavLink key={entry.path} to={entry.path} onClick={onNavigate}>{t(entry.label)}</NavLink>)}</div>
+      <div id={id} className="navigation-children" hidden={!open}>{tasks.filter((entry) => !entry.hidden).map((entry) => <NavLink key={entry.path} to={entry.path} onClick={onNavigate}>{t(entry.label)}</NavLink>)}</div>
     </div>;
   })}</nav>;
 }

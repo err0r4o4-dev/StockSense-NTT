@@ -44,6 +44,20 @@ GRANT SELECT, INSERT, UPDATE ON branches, locations, products, suppliers, suppli
 GRANT DELETE ON purchase_order_items TO stocksense_runtime;
 -- The inventory ledger is append-only even if an application query is compromised.
 GRANT SELECT, INSERT ON inventory_movements, approval_decisions, audit_events, outbox_events TO stocksense_runtime;
+-- These tables are introduced by later migrations. Keep bootstrap idempotent
+-- for an older schema while granting them on a fully migrated installation.
+DO $$
+BEGIN
+ IF to_regclass('public.realtime_audience_revisions') IS NOT NULL THEN
+  EXECUTE 'GRANT SELECT, INSERT, UPDATE ON realtime_audience_revisions TO stocksense_runtime';
+ END IF;
+ IF to_regclass('public.stock_alerts') IS NOT NULL THEN
+  EXECUTE 'GRANT SELECT, INSERT, UPDATE ON stock_alerts TO stocksense_runtime';
+ END IF;
+ IF to_regclass('public.stock_alert_acknowledgments') IS NOT NULL THEN
+  EXECUTE 'GRANT SELECT, INSERT ON stock_alert_acknowledgments TO stocksense_runtime';
+ END IF;
+END $$;
 -- Receipt history and receiving require reads/inserts, never mutable receipt lines.
 GRANT SELECT, INSERT ON goods_receipt_items TO stocksense_runtime;
 REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON goods_receipt_items FROM stocksense_runtime;

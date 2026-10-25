@@ -7,7 +7,7 @@ import { OrganizationContext, Shell, useOrganization } from "./app";
 import { OperationalRoutes } from "./routes";
 import { I18nProvider } from "./i18n/provider";
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); localStorage.clear(); });
 
 function SwitchOrganization() { const { setOrganizationId } = useOrganization(); return <button onClick={() => setOrganizationId("00000000-0000-4000-8000-000000000002")}>Switch organization fixture</button>; }
 
@@ -17,6 +17,18 @@ function mount(path: string, locale: "en" | "th" = "en") {
   client.setQueryData(["organizations"], { items: [] });
   return render(<I18nProvider initialLocale={locale}><QueryClientProvider client={client}><OrganizationContext><MemoryRouter initialEntries={[path]}><Shell><SwitchOrganization /><OperationalRoutes /></Shell></MemoryRouter></OrganizationContext></QueryClientProvider></I18nProvider>);
 }
+
+it.each(["en", "th"] as const)("keeps forecasts available without offering plan simulations in %s", async (locale) => {
+  mount("/intelligence/forecasts", locale);
+  expect(await screen.findByRole("heading", { level: 1, name: locale === "th" ? "พยากรณ์ความต้องการ" : "Demand forecasts" })).toBeVisible();
+  expect(screen.queryByRole("link", { name: /Simulate a plan|จำลองแผน/ })).not.toBeInTheDocument();
+});
+
+it("returns a retired simulation bookmark to the dashboard", async () => {
+  mount("/intelligence/simulations");
+  expect(await screen.findByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Run simulation" })).not.toBeInTheDocument();
+});
 
 it("opens purchase receiving directly, expands its parent and excludes creation/history workspaces", async () => {
   mount("/purchase-orders/receive");
@@ -32,10 +44,25 @@ it("opens submenu tasks with keyboard and retains active selection after switchi
   const parent = screen.getByRole("button", { name: "Purchase orders" });
   parent.focus();
   await userEvent.keyboard("{Enter}");
-  await userEvent.click(screen.getByRole("link", { name: "Create purchase order" }));
-  expect(await screen.findByRole("heading", { level: 1, name: "Create purchase order" })).toBeVisible();
+  expect(parent).toHaveAttribute("aria-expanded", "false");
+  await userEvent.keyboard("{Enter}");
+  await userEvent.click(screen.getByRole("link", { name: "Purchase order list" }));
+  expect(await screen.findByRole("heading", { level: 1, name: "Purchase order list" })).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Inventory" }));
-  expect(screen.getByRole("link", { name: "Create purchase order" })).toHaveAttribute("aria-current", "page");
+  expect(screen.getByRole("link", { name: "Purchase order list" })).toHaveAttribute("aria-current", "page");
+});
+
+it("does not expose create shortcuts that are already available as list page actions", async () => {
+  mount("/dashboard");
+
+  for (const createLabel of ["Create purchase order", "Create transfer", "Create replenishment", "Import sales data"] as const) {
+    expect(screen.queryByRole("link", { name: createLabel })).not.toBeInTheDocument();
+  }
+});
+
+it("opens sales import history from the sales area entry after hiding the import shortcut", async () => {
+  mount("/sales");
+  expect(await screen.findByRole("heading", { level: 1, name: "Sales import history" })).toBeVisible();
 });
 
 it.each([
@@ -46,7 +73,7 @@ it.each([
   ["/inventory/adjustments", "Adjust stock"], ["/inventory/counts", "Count stock"],
   ["/inventory/count-history", "Count history"], ["/sales/new", "Import sales data"],
   ["/sales/history", "Sales import history"], ["/intelligence/forecasts", "Demand forecasts"],
-  ["/intelligence/risks", "Risks and recommendations"], ["/intelligence/simulations", "Simulate a plan"],
+  ["/intelligence/risks", "Risks and recommendations"],
   ["/purchase-orders/list", "Purchase order list"], ["/purchase-orders/receipts", "Purchase receipt history"],
   ["/approvals/inbox", "Pending approvals"], ["/approvals/history", "Approval history"],
   ["/approvals/policies", "Approval policies"], ["/transfers/list", "Transfer list"],
@@ -67,9 +94,8 @@ it("preserves old purchase links and translates the new navigation into Thai", a
 
 
 it.each([
-  ["/transfers/new", "Quantity (thousandths)"],
-  ["/replenishments/new", "Quantity (thousandths)"],
-  ["/intelligence/simulations", "Hypothetical purchase (thousandths)"],
+  ["/transfers/new", "Quantity (product units)"],
+  ["/replenishments/new", "Quantity (product units)"],
 ])("conceals the previous organization's draft on %s", async (path, field) => {
   sessionStorage.setItem("stocksense.organizationId", "00000000-0000-4000-8000-000000000001");
   mount(path);

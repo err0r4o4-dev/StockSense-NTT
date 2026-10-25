@@ -30,16 +30,16 @@ for (const flow of [{ Component: PurchaseOrders, noun: "purchase-orders", headin
     });
     vi.stubGlobal("fetch", fetcher);
     render(<QueryClientProvider client={client}><MemoryRouter><OrganizationContext><TenantSwitch /><flow.Component /></OrganizationContext></MemoryRouter></QueryClientProvider>);
+    fireEvent.click(screen.getByRole("button", { name: flow.heading }));
     return { client, fetcher, revoke: () => { role = "viewer"; } };
   }
-  function form() { return within(screen.getByRole("heading", { name: flow.heading }).closest("form")!); }
+  function form() { const dialog = Array.from(document.querySelectorAll("dialog")).find((element) => element.querySelector("h2")?.textContent === flow.heading)!; return within(dialog); }
   async function submit() {
-    await waitFor(() => expect(screen.getByRole("heading", { name: flow.heading }).closest("form")).not.toBeNull());
     const scope = form();
     await waitFor(() => expect(scope.getByLabelText("Received product")).not.toBeDisabled());
     fireEvent.change(scope.getByLabelText(flow.idLabel), { target: { value: documentId } });
     fireEvent.change(scope.getByLabelText("Received product"), { target: { value: productId } });
-    fireEvent.change(scope.getByLabelText("Accepted quantity (thousandths)"), { target: { value: "0001250" } });
+    fireEvent.change(scope.getByLabelText("Accepted quantity (product units)"), { target: { value: "0001.250" } });
     await userEvent.click(scope.getByRole("button", { name: flow.heading }));
     return scope;
   }
@@ -51,7 +51,7 @@ for (const flow of [{ Component: PurchaseOrders, noun: "purchase-orders", headin
     const scope = await submit();
     expect(await scope.findByRole("alert")).toHaveTextContent("outcome is unconfirmed");
     expect(scope.getByLabelText(flow.idLabel)).toBeDisabled();
-    expect(scope.getByLabelText("Accepted quantity (thousandths)")).toHaveValue("0001250");
+    expect(scope.getByLabelText("Accepted quantity (product units)")).toHaveValue("0001.250");
     await userEvent.click(scope.getByRole("button", { name: "Retry same receipt" }));
     await waitFor(() => expect(posts(fetcher)).toHaveLength(2));
     expect(await scope.findByRole("alert")).toHaveTextContent("outcome is unconfirmed");
@@ -68,8 +68,8 @@ for (const flow of [{ Component: PurchaseOrders, noun: "purchase-orders", headin
     const { fetcher } = mount(async () => rejection(status, status === 422 ? "validation_error" : "conflict"));
     const scope = await submit();
     expect(await scope.findByRole("alert")).toHaveTextContent("server rejected this receipt");
-    expect(scope.getByLabelText("Accepted quantity (thousandths)")).not.toBeDisabled();
-    fireEvent.change(scope.getByLabelText("Accepted quantity (thousandths)"), { target: { value: "1500" } });
+    expect(scope.getByLabelText("Accepted quantity (product units)")).not.toBeDisabled();
+    fireEvent.change(scope.getByLabelText("Accepted quantity (product units)"), { target: { value: "1.5" } });
     await userEvent.click(scope.getByRole("button", { name: flow.heading }));
     await waitFor(() => expect(posts(fetcher)).toHaveLength(2));
     const attempts = posts(fetcher);
@@ -93,6 +93,7 @@ for (const flow of [{ Component: PurchaseOrders, noun: "purchase-orders", headin
     expect(form().getByLabelText(flow.idLabel)).toHaveValue("");
     expect(form().queryByRole("button", { name: "Retry same receipt" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Original receipt organization" }));
+    await userEvent.click(await screen.findByRole("button", { name: flow.heading }));
     const scope = form();
     await userEvent.click(await scope.findByRole("button", { name: "Retry same receipt" }));
     await waitFor(() => expect(posts(fetcher)).toHaveLength(2));
@@ -130,6 +131,7 @@ for (const flow of [{ Component: PurchaseOrders, noun: "purchase-orders", headin
     fireEvent.submit(scope.getByLabelText(flow.idLabel).closest("form")!);
     await userEvent.click(screen.getByRole("button", { name: "Other receipt organization" }));
     await userEvent.click(screen.getByRole("button", { name: "Original receipt organization" }));
+    await userEvent.click(await screen.findByRole("button", { name: flow.heading }));
     expect(form().getByLabelText(flow.idLabel)).toBeDisabled();
     expect(form().getByRole("button", { name: "Processing…" })).toBeDisabled();
     expect(posts(fetcher)).toHaveLength(1);
@@ -184,6 +186,7 @@ for (const flow of [{ Component: PurchaseOrders, noun: "purchase-orders", headin
     expect(form().getByLabelText(flow.idLabel)).toHaveValue("");
     expect(form().queryByText(/Receipt accepted by the server/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Original receipt organization" }));
+    await userEvent.click(await screen.findByRole("button", { name: flow.heading }));
     expect(await form().findByRole("alert")).toHaveTextContent("outcome is unconfirmed");
     expect(form().getByLabelText(flow.idLabel)).toHaveValue(documentId);
     expect(posts(fetcher)).toHaveLength(1);
@@ -196,10 +199,11 @@ for (const flow of [{ Component: PurchaseOrders, noun: "purchase-orders", headin
     await form().findByRole("status");
     await userEvent.click(screen.getByRole("button", { name: "Other receipt organization" }));
     await act(async () => finish(rejection(status, "forbidden")));
-    await waitFor(() => expect(screen.getByRole("heading", { name: flow.heading }).closest("form")).not.toBeNull());
+    await waitFor(() => expect(screen.getByRole("button", { name: flow.heading })).toBeVisible());
     expect(form().getByLabelText(flow.idLabel)).toHaveValue("");
     expect(screen.queryByText(/The server denied receiving/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Original receipt organization" }));
+    await userEvent.click(await screen.findByRole("button", { name: flow.heading }));
     expect(await screen.findByText(/The server denied receiving/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Retry same receipt" })).not.toBeInTheDocument();
   });

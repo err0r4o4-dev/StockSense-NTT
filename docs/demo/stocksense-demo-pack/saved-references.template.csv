@@ -1,0 +1,13 @@
+kind,code,saved_uuid
+organization,StockSense Video Demo THB,
+branch,BKK-01,
+branch,CM-01,
+location,BKK-01-BACK,
+location,BKK-01-SHELF,
+location,CM-01-BACK,
+product,DEMO-RICE-5KG,
+product,DEMO-NOODLES-6,
+product,DEMO-WATER-12,
+supplier,SUP-RICE,
+supplier,SUP-NOODLES,
+supplier,SUP-WATER,

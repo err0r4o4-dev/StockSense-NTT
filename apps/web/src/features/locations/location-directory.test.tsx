@@ -43,9 +43,29 @@ function mount(reply: (resource: Resource, offset: number, init?: RequestInit) =
 const directory = (resource: Resource) => within(screen.getByRole("region", { name: resource === "branches" ? "Branches directory" : "Locations directory" }));
 const key = (resource: Resource) => [resource, organization, "directory", 0];
 
+it("automatically searches locations and commits kind with the current text without clearing a creation draft", async () => {
+  const { fetcher } = mount();
+  const view = directory("locations");
+  await view.findByText("locations saved 1");
+  fireEvent.change(screen.getByLabelText("Location name"), { target: { value: "Unsaved shelf" } });
+  const input = view.getByRole("searchbox");
+  input.focus();
+  fireEvent.change(input, { target: { value: " ไทย_% " } });
+  await waitFor(() => expect(fetcher.mock.calls.some(([url]) => new URL(String(url), "http://localhost").searchParams.get("search") === "ไทย_%")).toBe(true));
+  expect(input).toHaveFocus();
+  fireEvent.change(input, { target: { value: "current" } });
+  fireEvent.change(view.getByLabelText("Location kind"), { target: { value: "backroom" } });
+  await waitFor(() => expect(fetcher.mock.calls.some(([url]) => {
+    const params = new URL(String(url), "http://localhost").searchParams;
+    return params.get("kind") === "backroom" && params.get("search") === "current" && params.get("offset") === "0";
+  })).toBe(true));
+  expect(screen.getByLabelText("Location name")).toHaveValue("Unsaved shelf");
+  expect(view.queryByRole("button", { name: "Apply filters" })).not.toBeInTheDocument();
+});
+
 it.each(["branches", "locations"] as const)("navigates %s with a 21-row lookahead, independently of the other directory and creation drafts", async (resource) => {
   const { fetcher } = mount();
-  const next = await screen.findByRole("button", { name: `Next ${resource} page` });
+  const next = await directory(resource).findByRole("button", { name: "Next page" });
   const view = directory(resource);
   await view.findByRole("cell", { name: `${resource} saved 1` });
   expect(view.getAllByRole("row")).toHaveLength(21);
@@ -56,7 +76,7 @@ it.each(["branches", "locations"] as const)("navigates %s with a 21-row lookahea
   const before = fetcher.mock.calls.filter(([url]) => String(url).includes(`/${other}?limit=21`)).length;
   fireEvent.click(next);
   await view.findByRole("cell", { name: `${resource} saved 21` });
-  expect(view.getByRole("button", { name: `Next ${resource} page` })).toBeDisabled();
+  expect(view.getByRole("button", { name: "Next page" })).toBeDisabled();
   expect(view.queryByRole("cell", { name: `${resource} saved 1` })).not.toBeInTheDocument();
   expect(fetcher.mock.calls.filter(([url]) => String(url).includes(`/${other}?limit=21`))).toHaveLength(before);
   expect(screen.getByLabelText("Branch name")).toHaveValue("Unsubmitted branch");
@@ -64,13 +84,13 @@ it.each(["branches", "locations"] as const)("navigates %s with a 21-row lookahea
   const call = fetcher.mock.calls.find(([url]) => String(url) === `/api/v1/${resource}?limit=21&offset=20`);
   expect(new Headers(call?.[1]?.headers).get("X-Organization-ID")).toBe(organization);
   expect(call?.[1]?.signal).toBeInstanceOf(AbortSignal);
-  fireEvent.click(view.getByRole("button", { name: `Previous ${resource} page` }));
+  fireEvent.click(view.getByRole("button", { name: "Previous page" }));
   await view.findByRole("cell", { name: `${resource} saved 1` });
-  fireEvent.click(view.getByRole("button", { name: `Next ${resource} page` }));
+  fireEvent.click(view.getByRole("button", { name: "Next page" }));
   await view.findByRole("cell", { name: `${resource} saved 21` });
   fireEvent.click(view.getByRole("button", { name: `Refresh ${resource} directory` }));
   await view.findByRole("cell", { name: `${resource} saved 1` });
-  expect(view.getByRole("button", { name: `Previous ${resource} page` })).toBeDisabled();
+  expect(view.getByRole("button", { name: "Previous page" })).toBeDisabled();
 });
 
 for (const resource of ["branches", "locations"] as const) {
@@ -82,23 +102,23 @@ for (const resource of ["branches", "locations"] as const) {
     mount(async (requested, offset) => json({ ...(requested === resource && broken ? invalid : { items: [row(requested, offset + 1)] }) }));
     const retry = await screen.findByRole("button", { name: `Retry ${resource} directory` });
     expect(directory(resource).queryByRole("table")).not.toBeInTheDocument();
-    expect(directory(resource).getByRole("button", { name: `Next ${resource} page` })).toBeDisabled();
+    expect(directory(resource).getByRole("button", { name: "Next page" })).toBeDisabled();
     broken = false; fireEvent.click(retry);
     await directory(resource).findByRole("cell", { name: `${resource} saved 1` });
   });
 
   it(`revalidates raw ${resource} cache and preserves first-page recovery on an empty later page`, async () => {
     const { client } = mount(async (requested, offset) => json({ items: offset ? [] : rows(requested) }));
-    await screen.findByRole("button", { name: `Next ${resource} page` });
+    await directory(resource).findByRole("button", { name: "Next page" });
     await directory(resource).findByRole("cell", { name: `${resource} saved 1` });
     await act(async () => { client.setQueryData(key(resource), { items: null }); });
     expect(await screen.findByRole("button", { name: `Retry ${resource} directory` })).toBeEnabled();
     expect(directory(resource).queryByRole("table")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: `Retry ${resource} directory` }));
     await directory(resource).findByRole("cell", { name: `${resource} saved 1` });
-    fireEvent.click(directory(resource).getByRole("button", { name: `Next ${resource} page` }));
+    fireEvent.click(directory(resource).getByRole("button", { name: "Next page" }));
     await directory(resource).findByText("No records on this page.");
-    expect(directory(resource).getByRole("button", { name: `Previous ${resource} page` })).toBeEnabled();
+    expect(directory(resource).getByRole("button", { name: "Previous page" })).toBeEnabled();
     fireEvent.click(directory(resource).getByRole("button", { name: `Refresh ${resource} directory` }));
     await directory(resource).findByRole("cell", { name: `${resource} saved 1` });
   });
@@ -156,7 +176,7 @@ it("cancels an old-organization directory request and cannot show its late reply
   expect(signal?.aborted).toBe(true);
   await act(async () => { finish(json({ items: [{ ...row("locations"), name: "Leaked old record" }] })); });
   expect(screen.queryByText("Leaked old record")).not.toBeInTheDocument();
-  expect(directory("locations").getByRole("button", { name: "Previous locations page" })).toBeDisabled();
+  expect(directory("locations").getByRole("button", { name: "Previous page" })).toBeDisabled();
 });
 
 it("does not request directories without an organization and translates navigation without changing drafts", async () => {
@@ -164,10 +184,9 @@ it("does not request directories without an organization and translates navigati
   await screen.findByText("Select an organization to browse branches and locations.");
   expect(fetcher.mock.calls.some(([url]) => /\/(?:branches|locations)\?limit=21/.test(String(url)))).toBe(false);
   fireEvent.click(screen.getByRole("button", { name: "Switch directory organization" }));
-  await screen.findByRole("button", { name: "Next branches page" });
+  await directory("branches").findByRole("button", { name: "Next page" });
   fireEvent.change(screen.getByLabelText("Branch name"), { target: { value: "Draft unchanged" } });
   fireEvent.click(screen.getByRole("button", { name: "TH" }));
-  expect(screen.getByRole("button", { name: "สาขาหน้าถัดไป" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "ตำแหน่งจัดเก็บหน้าถัดไป" })).toBeVisible();
+  expect(screen.getAllByRole("button", { name: "ถัดไป" })).toHaveLength(2);
   expect(screen.getByLabelText("ชื่อสาขา")).toHaveValue("Draft unchanged");
 });

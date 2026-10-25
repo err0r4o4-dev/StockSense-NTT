@@ -1,3 +1,4 @@
+import { Select } from "../../ui/select";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { UseFormRegister } from "react-hook-form";
@@ -106,7 +107,7 @@ export function SupplierChoiceSelect({ organizationId, search, register }: { org
   const help = denied ? "Permission required" : busy ? "Loading choices…" : unavailable ? "Choices could not be loaded. Retry the page." : undefined;
   return <div className="reference-select-group" style={{ display: "grid", gap: "0.5rem" }}>
     <Field label={tr("Catalog supplier")} error={help}>
-      <select className={fieldClass} disabled={!visible || (!choices.length && !savedMissing)} {...registration} ref={(element) => { registration.ref(element); selectRef.current = element; }} onChange={(event) => {
+      <Select className={fieldClass} disabled={!visible || (!choices.length && !savedMissing)} {...registration} ref={(element) => { registration.ref(element); selectRef.current = element; }} onChange={(event) => {
         const state = client.getQueryState(queryKey);
         const current = safePages(state?.data, organizationId);
         if (!current || state?.fetchStatus !== "idle" || (state.status !== "success" && !moreError) || (client.getQueryData<number>(denialKey) ?? 0) > 0) return;
@@ -118,7 +119,7 @@ export function SupplierChoiceSelect({ organizationId, search, register }: { org
         <option value="">{choices.length ? tr("Choose {p0}", { p0: tr("catalog supplier") }) : tr("No {p0} available", { p0: tr("suppliers") })}</option>
         {savedMissing && <option value={selected.id}>{selected.name} <Text value="(saved)" /></option>}
         {choices.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-      </select>
+      </Select>
     </Field>
     {(unavailable || denied) && <button type="button" className="button" disabled={query.isFetching} onClick={() => void retry()}><Text value="Retry loading" />{" "}<Text value="suppliers" /></button>}
     {hasMore && <div className="reference-select-actions" style={{ display: "grid", gap: "0.35rem" }}>

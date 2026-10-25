@@ -3,7 +3,8 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
-import { Catalog, OrganizationContext } from "./app";
+import { OrganizationContext } from "./app";
+import { Catalog } from "./features/products/catalog-page";
 import { Locations } from "./features/operations";
 import { I18nProvider } from "./i18n/provider";
 
@@ -27,23 +28,24 @@ it.each([
   ["suppliers", "Add supplier", "Create supplier", "Supplier name"],
   ["branches", "Add branch", "Create branch", "Branch name"],
   ["storage", "Add location", "Create location", "Location name"],
-] as const)("opens %s creation by keyboard and retains the draft when hidden", async (kind, label, formName, field) => {
+] as const)("opens %s creation by keyboard and discards its draft on close", async (kind, label, formName, field) => {
   mount(kind);
   const trigger = screen.getByRole("button", { name: label, expanded: false });
   expect(screen.queryByRole("form", { name: formName })).not.toBeInTheDocument();
   trigger.focus();
   await userEvent.keyboard("{Enter}");
   const form = await screen.findByRole("form", { name: formName });
+  expect(screen.getByRole("dialog", { name: label })).toBeVisible();
   expect(trigger).toHaveAttribute("aria-expanded", "true");
   expect(document.getElementById(trigger.getAttribute("aria-controls")!)).toContainElement(form);
   await userEvent.type(within(form).getByLabelText(field), "Unsaved draft");
-  await userEvent.click(screen.getByRole("button", { name: "Hide form" }));
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(trigger).toHaveFocus();
   expect(trigger).toHaveAttribute("aria-expanded", "false");
   expect(form).not.toBeVisible();
   await userEvent.keyboard(" ");
   expect(form).toBeVisible();
-  expect(within(form).getByLabelText(field)).toHaveValue("Unsaved draft");
+  expect(within(form).getByLabelText(field)).toHaveValue("");
 });
 
 it("provides Thai action labels and an accessible expanded state", async () => {
@@ -51,6 +53,6 @@ it("provides Thai action labels and an accessible expanded state", async () => {
   const trigger = screen.getByRole("button", { name: "เพิ่มสินค้า", expanded: false });
   await userEvent.click(trigger);
   expect(await screen.findByRole("form", { name: "สร้างสินค้า" })).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "ซ่อนแบบฟอร์ม" }));
+  await userEvent.click(screen.getByRole("button", { name: "ยกเลิก" }));
   expect(trigger).toHaveAttribute("aria-expanded", "false");
 });

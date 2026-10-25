@@ -339,7 +339,7 @@ def verification_environment(base_env: Mapping[str, str]) -> dict[str, str]:
 
 
 def live_worker_check_command() -> list[str]:
-    return ["go", "test", "./internal/application", "-run=^TestLiveWorkerForecastRiskAndSimulation$", "-count=1", "-timeout=90s"]
+    return ["go", "test", "./internal/application", "-run=^TestLiveWorkerForecastRiskAndRecommendations$", "-count=1", "-timeout=90s"]
 
 
 def playwright_command(run_dir: Path, global_timeout_ms: int) -> list[str]:
@@ -377,8 +377,8 @@ def web_ui(args: argparse.Namespace) -> int:
         if any(not math.isfinite(timeout) or timeout <= 0 or timeout > 3600 for timeout in (args.timeout, args.build_timeout, args.ready_timeout)):
             raise VerificationError("Web UI timeouts must be finite values greater than zero and at most 3600 seconds")
         for spec in args.spec:
-            if spec not in {"login.spec.ts", "sales-import.spec.ts", "dashboard-bundle.spec.ts", "account-settings.spec.ts", "audit-trail.spec.ts", "inventory-ledger.spec.ts", "workflow-quantities.spec.ts", "catalog-create.spec.ts", "catalog-edit.spec.ts", "catalog-directory.spec.ts"} or not (repo_root / "apps" / "web" / "e2e" / spec).is_file():
-                raise VerificationError("--spec must name a reviewed presentation spec: login.spec.ts, sales-import.spec.ts, dashboard-bundle.spec.ts, account-settings.spec.ts, audit-trail.spec.ts, inventory-ledger.spec.ts, workflow-quantities.spec.ts, catalog-create.spec.ts, catalog-edit.spec.ts or catalog-directory.spec.ts")
+            if spec not in {"login.spec.ts", "sales-import.spec.ts", "dashboard-bundle.spec.ts", "account-settings.spec.ts", "audit-trail.spec.ts", "inventory-ledger.spec.ts", "workflow-quantities.spec.ts", "catalog-create.spec.ts", "catalog-edit.spec.ts", "catalog-directory.spec.ts", "stock-alerts.spec.ts"} or not (repo_root / "apps" / "web" / "e2e" / spec).is_file():
+                raise VerificationError("--spec must name a reviewed presentation spec: login.spec.ts, sales-import.spec.ts, dashboard-bundle.spec.ts, account-settings.spec.ts, audit-trail.spec.ts, inventory-ledger.spec.ts, workflow-quantities.spec.ts, catalog-create.spec.ts, catalog-edit.spec.ts, catalog-directory.spec.ts or stock-alerts.spec.ts")
         require_ports_available([port])
     except VerificationError as error:
         write_evidence(run_dir, mode="web-ui", scope="presentation_only_no_backend_acceptance", status="configuration_failed", exit_code=EXIT_CONFIGURATION, error=str(error), finished_at=utc_now())

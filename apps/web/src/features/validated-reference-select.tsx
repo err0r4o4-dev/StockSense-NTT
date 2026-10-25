@@ -1,3 +1,4 @@
+import { Select } from "../ui/select";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { FieldValues, UseFormRegisterReturn } from "react-hook-form";
@@ -117,8 +118,8 @@ export function ValidatedReferenceSelect<T extends FieldValues>({ resource, labe
   const unavailable = !busy && !visible;
   const help = quarantined ? "Permission required" : busy ? "Loading choices…" : unavailable ? "Choices could not be loaded. Retry the page." : undefined;
   return <div className="reference-select-group" style={{ display: "grid", gap: "0.5rem" }}>
-    <Field label={label} error={error ?? help}>
-      <select className={fieldClass} disabled={disabled || !visible || query.fetchStatus !== "idle" || (!choices.length && !savedMissing)} {...registration} ref={(element) => { registration.ref(element); selectRef.current = element; }} onChange={(event) => {
+    <Field label={label} error={error ?? (busy ? undefined : help)}>
+      <Select className={fieldClass} disabled={disabled || !visible || query.fetchStatus !== "idle" || (!choices.length && !savedMissing)} {...registration} ref={(element) => { registration.ref(element); selectRef.current = element; }} onChange={(event) => {
         if (disabled) return;
         const state = client.getQueryState(queryKey);
         const live = safePages(state?.data, organizationId, validatePage);
@@ -131,8 +132,9 @@ export function ValidatedReferenceSelect<T extends FieldValues>({ resource, labe
         <option value="">{choices.length ? tr("Choose {p0}", { p0: tr(label.toLowerCase()) }) : tr("No {p0} available", { p0: tr(resource) })}</option>
         {savedMissing && <option value={saved.id}>{labelFor(saved)} <Text value="(saved)" /></option>}
         {choices.map((choice) => <option key={choice.id} value={choice.id}>{labelFor(choice)}</option>)}
-      </select>
+      </Select>
     </Field>
+    {busy && <p className="field-help" role="status"><Text value="Loading choices…" /></p>}
     {(unavailable || quarantined) && <button type="button" className="button" disabled={query.isFetching} onClick={() => void retry()}><Text value="Retry loading" />{" "}{resource}</button>}
     {moreAvailable && <div className="reference-select-actions" style={{ display: "grid", gap: "0.35rem" }}>
       <button type="button" className="button" disabled={query.fetchStatus !== "idle"} onClick={() => void loadMore()}>{tr(loadingMore ? "Loading more {p0}…" : moreError ? "Retry loading more {p0}" : "Load more {p0}", { p0: tr(resource) })}</button>

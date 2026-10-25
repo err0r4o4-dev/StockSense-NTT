@@ -55,7 +55,7 @@ it.each([
   expect(screen.queryByText("Terms rendering crashed")).not.toBeInTheDocument();
   await waitFor(() => expect(view().queryByRole("table")).not.toBeInTheDocument());
   expect(view().getByRole("alert")).toHaveTextContent("Unable to load this data");
-  expect(screen.getByRole("button", { name: "Next terms page" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
   broken = false;
   fireEvent.click(retry);
   await view().findByRole("cell", { name: "SKU-1" });
@@ -64,13 +64,13 @@ it.each([
 it("uses validated server paging, refreshes the first page and keeps read-only presentation", async () => {
   const { fetcher } = await mount(async (offset) => json({ items: offset ? [row(21)] : pageRows, next_offset: offset ? null : 20 }));
   await view().findByRole("cell", { name: "SKU-1" });
-  fireEvent.click(screen.getByRole("button", { name: "Next terms page" }));
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
   await view().findByRole("cell", { name: "SKU-21" });
   expect(view().queryByRole("cell", { name: "SKU-1" })).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Next terms page" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Refresh saved supplier terms" }));
   await view().findByRole("cell", { name: "SKU-1" });
-  expect(screen.getByRole("button", { name: "Previous terms page" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
   expect(fetcher.mock.calls.some(([url]) => String(url).includes("limit=20&offset=20"))).toBe(true);
   expect(view().queryByRole("button", { name: /Edit terms/ })).not.toBeInTheDocument();
 });

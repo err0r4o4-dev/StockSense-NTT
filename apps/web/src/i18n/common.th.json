@@ -1,4 +1,7 @@
 {
+  "total on hand milli": "สินค้าคงเหลือทั้งหมด (หน่วยย่อย 1/1000)",
+  "open purchase orders": "ใบสั่งซื้อที่ยังเปิดอยู่",
+  "movement count": "จำนวนรายการเคลื่อนไหวสินค้า",
   "Add product": "เพิ่มสินค้า",
   "Add supplier": "เพิ่มผู้จำหน่าย",
   "Add branch": "เพิ่มสาขา",
@@ -46,6 +49,8 @@
   "Currency": "สกุลเงิน",
   "Current membership": "สมาชิกภาพปัจจุบัน",
   "Dashboard": "แดชบอร์ด",
+  "A server-backed overview of sales, inventory and branch operations.": "ภาพรวมยอดขาย สินค้าคงคลัง และการดำเนินงานสาขาจากเซิร์ฟเวอร์",
+  "Product units sold": "หน่วยสินค้าที่ขาย",
   "Define products and suppliers before stocking or purchasing.": "กำหนดสินค้าและผู้จำหน่ายก่อนจัดเก็บหรือสั่งซื้อ",
   "Enter a whole number from 0 to {p0}.": "กรอกจำนวนเต็มตั้งแต่ 0 ถึง {p0}",
   "Enter an organization name.": "กรอกชื่อองค์กร",
@@ -254,6 +259,7 @@
   "Search supplier names": "ค้นหาชื่อผู้จำหน่าย",
   "Search suppliers": "ค้นหาผู้จำหน่าย",
   "Clear supplier search": "ล้างคำค้นหาผู้จำหน่าย",
+  "Search automatically as you type. Clear the field to show all records.": "ค้นหาอัตโนมัติขณะพิมพ์ ลบข้อความในช่องเพื่อแสดงรายการทั้งหมด",
   "Search saved supplier names, ignoring letter case. Symbols are literal. Use at most 200 characters.": "ค้นหาชื่อผู้จำหน่ายที่บันทึกไว้โดยไม่สนตัวพิมพ์ สัญลักษณ์ใช้เป็นตัวอักษรปกติ ค้นหาได้ไม่เกิน 200 ตัวอักษร",
   "Use at most 200 characters for supplier search.": "ใช้คำค้นหาผู้จำหน่ายไม่เกิน 200 ตัวอักษร",
   "Search results for “{p0}”": "ผลการค้นหา “{p0}”",
@@ -329,5 +335,12 @@
   "Clear workspace search": "ล้างการค้นหาในพื้นที่ทำงาน",
   "Search results": "ผลการค้นหา",
   "Quick access": "เข้าถึงด่วน",
-  "No workspace items match that search.": "ไม่พบเมนูหรือรายการงานที่ตรงกับการค้นหา"
+  "No workspace items match that search.": "ไม่พบเมนูหรือรายการงานที่ตรงกับการค้นหา",
+  "Search loaded choices": "ค้นหาในตัวเลือกที่โหลดแล้ว",
+  "Searches loaded choices only. Load more from the field when available.": "ค้นหาเฉพาะตัวเลือกที่โหลดแล้ว หากมีปุ่มโหลดเพิ่ม ให้โหลดจากช่องเลือกนี้",
+  "No loaded choices match.": "ไม่พบตัวเลือกที่โหลดแล้วตรงกับคำค้น",
+  "No choices available.": "ไม่มีตัวเลือก",
+  "Choices": "ตัวเลือก",
+  "No organizations available.": "ไม่มีองค์กรให้เลือก",
+  "Retry loading choices": "ลองโหลดตัวเลือกอีกครั้ง"
 }

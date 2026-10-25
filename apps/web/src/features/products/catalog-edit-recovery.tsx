@@ -3,6 +3,7 @@ import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/
 import { z } from "zod";
 import { ApiError, apiRequest, list } from "../../lib/api";
 import { Text } from "../../i18n/text";
+import { DialogSubmit } from "../../ui/action-dialog";
 
 type Resource = "products" | "suppliers" | "product-metadata";
 export type EditAttempt<Input, RecordType> = { input: Input; original: RecordType; body: Record<string, unknown>; key: string; uncertain: boolean };
@@ -127,6 +128,6 @@ export function useCatalogEditRecovery<Input, RecordType>({ organizationId, reso
 export function CatalogEditRetry({ uncertain, retry }: { uncertain: boolean; retry: () => void }) {
   return uncertain ? <div>
     <p role="alert"><Text value="The detail update is unconfirmed. Retry the same update before discarding or reloading. Recovery remains in this session only; after a reload, inspect saved details before editing again." /></p>
-    <button className="button" type="button" onClick={retry}><Text value="Retry same detail update" /></button>
+    <DialogSubmit className="button" type="button" onClick={retry}><Text value="Retry same detail update" /></DialogSubmit>
   </div> : null;
 }

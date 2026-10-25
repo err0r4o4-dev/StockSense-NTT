@@ -16,6 +16,73 @@
     }
   ],
   "paths": {
+    "/api/v1/realtime": {
+      "get": {
+        "operationId": "getRealtimeRevision",
+        "description": "Authenticated read-only invalidation signal. JSON is intended for periodic checks (web fallback every 5 seconds). Accept: text/event-stream requests a bounded 20-second stream with revision frames every 2 seconds; each frame revalidates the existing Cognito/BFF identity and current membership. event: revision has JSON RealtimeRevision data. event: access-denied has only {status:401|403} and terminates the stream. The caller must continue to use branch-authorized business APIs. No event payload, branch identifier, resource identifier, activity count, access token, cursor or business value is returned. Buffered adapters (including the current Lambda adapter) return 501 for SSE; clients may fall back to JSON. Reconnect/resume must revalidate data, not replay business mutations.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Organization"
+          },
+          {
+            "name": "Accept",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "application/json",
+                "text/event-stream"
+              ],
+              "default": "application/json"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized revision sample or bounded event stream.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RealtimeRevision"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "event: revision\ndata: {\"revision\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"scope\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}\n\n"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "501": {
+            "description": "SSE unavailable on this adapter. Retry as application/json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/me": {
       "get": {
         "operationId": "getMe",
@@ -438,11 +505,6 @@
         "$ref": "#/components/x-get/Recommendations"
       }
     },
-    "/api/v1/simulations": {
-      "post": {
-        "$ref": "#/components/x-mutation/CreateSimulation"
-      }
-    },
     "/api/v1/purchase-orders": {
       "get": {
         "$ref": "#/components/x-list/PurchaseOrders"
@@ -522,6 +584,203 @@
     "/api/v1/transfers/{id}/cancel": {
       "post": {
         "$ref": "#/components/x-mutation/TransferCancel"
+      }
+    },
+    "/api/v1/stock-health": {
+      "get": {
+        "operationId": "listStockHealth",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Organization"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "name": "branch_id",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          },
+          {
+            "name": "product_id",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockHealthPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/stock-alerts": {
+      "get": {
+        "operationId": "listStockAlerts",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Organization"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "name": "history",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockAlertPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/stock-alerts/evaluate": {
+      "post": {
+        "operationId": "evaluateStockAlerts",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Organization"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockAlertPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "$ref": "#/components/requestBodies/EmptyInput"
+        }
+      }
+    },
+    "/api/v1/stock-alerts/{id}/acknowledge": {
+      "post": {
+        "operationId": "acknowledgeStockAlert",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Organization"
+          },
+          {
+            "$ref": "#/components/parameters/ID"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockAlertAcknowledgment"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "$ref": "#/components/requestBodies/EmptyInput"
+        }
       }
     },
     "/api/v1/product-categories": {
@@ -872,28 +1131,6 @@
           }
         }
       },
-      "SimulationInput": {
-        "required": true,
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/SimulationInput"
-            },
-            "example": {
-              "branch_id": "00000000-0000-0000-0000-000000000001",
-              "product_id": "00000000-0000-0000-0000-000000000002",
-              "transfer_milli": 1000,
-              "purchase_milli": 2000,
-              "arrival_day": 2,
-              "transfer_arrival_day": 1,
-              "purchase_arrival_day": 2,
-              "safety_stock_milli": 1000,
-              "supplier_id": "00000000-0000-0000-0000-000000000003",
-              "source_location_id": "00000000-0000-0000-0000-000000000004"
-            }
-          }
-        }
-      },
       "PurchaseOrderInput": {
         "required": true,
         "content": {
@@ -1222,6 +1459,26 @@
       }
     },
     "schemas": {
+      "RealtimeRevision": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "scope"
+        ],
+        "properties": {
+          "revision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Opaque token of changes visible to the current organization/branch scope; not an event cursor."
+          },
+          "scope": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Opaque subject/role/branch scope token. A change requires concealing previous server-data caches before fresh authorized reads."
+          }
+        }
+      },
       "UUID": {
         "type": "string",
         "format": "uuid"
@@ -2633,145 +2890,6 @@
           }
         }
       },
-      "SimulationInput": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "branch_id",
-          "product_id",
-          "transfer_milli",
-          "purchase_milli",
-          "arrival_day"
-        ],
-        "properties": {
-          "branch_id": {
-            "$ref": "#/components/schemas/UUID"
-          },
-          "product_id": {
-            "$ref": "#/components/schemas/UUID"
-          },
-          "transfer_milli": {
-            "$ref": "#/components/schemas/Milli"
-          },
-          "purchase_milli": {
-            "$ref": "#/components/schemas/Milli"
-          },
-          "arrival_day": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 89,
-            "description": "Legacy shared arrival day used when a more specific arrival day is absent."
-          },
-          "transfer_arrival_day": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 89
-          },
-          "purchase_arrival_day": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 89
-          },
-          "safety_stock_milli": {
-            "$ref": "#/components/schemas/Milli"
-          },
-          "supplier_id": {
-            "$ref": "#/components/schemas/UUID"
-          },
-          "source_location_id": {
-            "$ref": "#/components/schemas/UUID"
-          }
-        }
-      },
-      "Simulation": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "id",
-          "organization_id",
-          "branch_id",
-          "product_id",
-          "input",
-          "result",
-          "created_at"
-        ],
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/UUID"
-          },
-          "organization_id": {
-            "$ref": "#/components/schemas/UUID"
-          },
-          "branch_id": {
-            "$ref": "#/components/schemas/UUID"
-          },
-          "product_id": {
-            "$ref": "#/components/schemas/UUID"
-          },
-          "input": {
-            "$ref": "#/components/schemas/SimulationInput"
-          },
-          "result": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "projection",
-              "baseline_projection",
-              "hypothetical",
-              "constraints_validated",
-              "timing_policy_validated",
-              "timing_feasible",
-              "source_projection",
-              "cost_minor",
-              "limitations"
-            ],
-            "properties": {
-              "projection": {
-                "$ref": "#/components/schemas/Projection"
-              },
-              "baseline_projection": {
-                "$ref": "#/components/schemas/Projection"
-              },
-              "hypothetical": {
-                "type": "boolean",
-                "enum": [
-                  true
-                ]
-              },
-              "constraints_validated": {
-                "type": "boolean"
-              },
-              "timing_policy_validated": {
-                "type": "boolean"
-              },
-              "timing_feasible": {
-                "type": "boolean",
-                "nullable": true
-              },
-              "source_projection": {
-                "$ref": "#/components/schemas/Projection",
-                "nullable": true
-              },
-              "cost_minor": {
-                "type": "integer",
-                "format": "int64",
-                "minimum": 0,
-                "maximum": 9000000000000000,
-                "nullable": true
-              },
-              "limitations": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "created_at": {
-            "$ref": "#/components/schemas/Timestamp"
-          }
-        }
-      },
       "PurchaseOrderInput": {
         "type": "object",
         "additionalProperties": false,
@@ -3154,6 +3272,27 @@
           },
           "branch_id": {
             "$ref": "#/components/schemas/UUID"
+          },
+          "unit": {
+            "type": "string",
+            "description": "Persisted product unit, for display of thousandths as product units."
+          },
+          "branch_name": {
+            "type": "string",
+            "description": "Persisted tenant-owned branch name."
+          },
+          "branch_stock_severity": {
+            "type": "string",
+            "enum": [
+              "critical",
+              "warning",
+              "healthy",
+              "unknown"
+            ]
+          },
+          "branch_stock_reason": {
+            "type": "string",
+            "description": "Branch-wide risk reason; quantities in this row remain location-specific."
           }
         }
       },
@@ -3274,6 +3413,269 @@
             "type": "string"
           },
           "created_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        }
+      },
+      "StockHealth": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branch_id",
+          "branch_name",
+          "product_id",
+          "sku",
+          "product_name",
+          "on_hand_milli",
+          "reserved_milli",
+          "available_milli",
+          "safety_stock_milli",
+          "severity",
+          "reason",
+          "assessment_basis",
+          "evaluated_at"
+        ],
+        "properties": {
+          "branch_id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "branch_name": {
+            "type": "string"
+          },
+          "product_id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "forecast_id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "on_hand_milli": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "reserved_milli": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "available_milli": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "safety_stock_milli": {
+            "$ref": "#/components/schemas/Milli"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "critical",
+              "warning",
+              "healthy",
+              "unknown"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "assessment_basis": {
+            "type": "string",
+            "enum": [
+              "current_stock",
+              "forecast"
+            ]
+          },
+          "stockout_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "projection": {
+            "$ref": "#/components/schemas/Projection"
+          },
+          "evaluated_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        },
+        "description": "Server-owned severity for one active product and authorized branch, aggregated across locations. Unknown means current seven-day daily evidence is unavailable. Confirmed arrivals affect projection only."
+      },
+      "StockHealthSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "healthy_stock_count",
+          "warning_stock_count",
+          "critical_stock_count",
+          "unknown_stock_count",
+          "low_stock_count",
+          "stock_pair_count"
+        ],
+        "properties": {
+          "healthy_stock_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "warning_stock_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "critical_stock_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unknown_stock_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "low_stock_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stock_pair_count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "StockHealthPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "summary",
+          "next_offset"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockHealth"
+            }
+          },
+          "summary": {
+            "$ref": "#/components/schemas/StockHealthSummary"
+          },
+          "next_offset": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          }
+        }
+      },
+      "StockAlert": {
+        "type": "object",
+        "required": [
+          "id",
+          "organization_id",
+          "branch_id",
+          "product_id",
+          "severity",
+          "snapshot",
+          "created_at",
+          "updated_at",
+          "resolved_at",
+          "resolution",
+          "acknowledged_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "organization_id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "branch_id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "product_id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "warning",
+              "critical"
+            ]
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/StockHealth"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "resolved_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "acknowledged_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "resolution": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "risk_cleared",
+              "unassessed",
+              "severity_changed",
+              "no_longer_assessed"
+            ]
+          }
+        }
+      },
+      "StockAlertPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "unread_count",
+          "next_offset"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockAlert"
+            }
+          },
+          "unread_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "next_offset": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          }
+        }
+      },
+      "StockAlertAcknowledgment": {
+        "type": "object",
+        "required": [
+          "alert_id",
+          "branch_id",
+          "acknowledged_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "alert_id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "branch_id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "acknowledged_at": {
             "$ref": "#/components/schemas/Timestamp"
           }
         }
@@ -3851,6 +4253,12 @@
           "location_name": {
             "type": "string"
           },
+          "branch_id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "branch_name": {
+            "type": "string"
+          },
           "items": {
             "type": "array",
             "items": {
@@ -3909,6 +4317,12 @@
             "type": "string"
           },
           "location_name": {
+            "type": "string"
+          },
+          "branch_id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "branch_name": {
             "type": "string"
           }
         }
@@ -4153,6 +4567,36 @@
           },
           {
             "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "name": "branch_id",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            },
+            "description": "Optional authorized branch UUID; applied before pagination."
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "description": "Optional case-insensitive location name or ID substring."
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "shelf",
+                "backroom",
+                "warehouse"
+              ]
+            },
+            "description": "Optional location kind."
           }
         ],
         "responses": {
@@ -4532,6 +4976,31 @@
           },
           {
             "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "name": "branch_id",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            },
+            "description": "Optional authorized branch UUID; applied before pagination."
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "description": "Optional case-insensitive location name or ID substring."
+          },
+          {
+            "name": "product_id",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            },
+            "description": "Optional product UUID."
           }
         ],
         "responses": {
@@ -4739,6 +5208,49 @@
           },
           {
             "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Literal case-insensitive SKU or product-name substring. Applied before pagination; % and _ are literal characters.",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "branch_id",
+            "in": "query",
+            "description": "An authorized branch in the current organization.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "location_id",
+            "in": "query",
+            "description": "An authorized location in the current organization.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Stable server ordering with product/location identity tie-breakers.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sku",
+                "name",
+                "available_asc",
+                "available_desc",
+                "updated_desc"
+              ],
+              "default": "sku"
+            }
           }
         ],
         "responses": {
@@ -4780,6 +5292,12 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/Organization"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Offset"
           }
         ],
         "responses": {
@@ -4791,7 +5309,8 @@
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
-                    "items"
+                    "items",
+                    "next_offset"
                   ],
                   "properties": {
                     "items": {
@@ -4799,6 +5318,12 @@
                       "items": {
                         "$ref": "#/components/schemas/ForecastRun"
                       }
+                    },
+                    "next_offset": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true,
+                      "description": "Offset to request for the next page; null when no further forecasts remain."
                     }
                   }
                 }
@@ -5191,6 +5716,23 @@
           },
           {
             "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "name": "branch_id",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            },
+            "description": "Optional authorized branch UUID; applied before pagination."
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "description": "Optional case-insensitive location name or ID substring."
           }
         ],
         "responses": {
@@ -5250,7 +5792,15 @@
                     "total_on_hand_milli",
                     "open_purchase_orders",
                     "movement_count",
-                    "evaluated_at"
+                    "sales_total_milli",
+                    "sales_series",
+                    "evaluated_at",
+                    "healthy_stock_count",
+                    "warning_stock_count",
+                    "critical_stock_count",
+                    "unknown_stock_count",
+                    "low_stock_count",
+                    "stock_pair_count"
                   ],
                   "properties": {
                     "product_count": {
@@ -5268,8 +5818,55 @@
                     "movement_count": {
                       "type": "integer"
                     },
+                    "sales_total_milli": {
+                      "$ref": "#/components/schemas/Milli"
+                    },
+                    "sales_series": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "date",
+                          "quantity_milli"
+                        ],
+                        "properties": {
+                          "date": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "quantity_milli": {
+                            "$ref": "#/components/schemas/Milli"
+                          }
+                        }
+                      }
+                    },
                     "evaluated_at": {
                       "$ref": "#/components/schemas/Timestamp"
+                    },
+                    "healthy_stock_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "warning_stock_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "critical_stock_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "unknown_stock_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "low_stock_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "stock_pair_count": {
+                      "type": "integer",
+                      "minimum": 0
                     }
                   }
                 }
@@ -6194,44 +6791,6 @@
             "$ref": "#/components/responses/Error"
           },
           "503": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      },
-      "CreateSimulation": {
-        "operationId": "createSimulation",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/Organization"
-          },
-          {
-            "$ref": "#/components/parameters/Idempotency"
-          }
-        ],
-        "requestBody": {
-          "$ref": "#/components/requestBodies/SimulationInput"
-        },
-        "responses": {
-          "200": {
-            "description": "Successful response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Simulation"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          },
-          "422": {
             "$ref": "#/components/responses/Error"
           }
         }

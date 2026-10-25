@@ -41,7 +41,7 @@ def test_cli_records_real_measured_forecast_and_reproducible_input_provenance(tm
     assert report["data_provenance"] == "caller_declared_not_verified"
     assert report["history"] == {"start_date": "2026-09-07", "end_date": "2026-10-18", "observations": 42}
     assert report["evaluation"] == {
-        "method": "chronological_recursive_holdout", "holdout_days": 7,
+        "method": "rolling_origin_recursive_holdout", "holdout_days": 7, "folds": 2,
         "training_observations": 35, "holdout_start": "2026-10-12", "holdout_end": "2026-10-18",
     }
     assert report["forecast"]["model"] == "seasonal_naive"

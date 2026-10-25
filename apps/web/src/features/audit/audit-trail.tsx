@@ -1,11 +1,15 @@
-import { formatDate, formatNumber } from "../../i18n/core";
+import { LiveRefresh } from "../realtime/live-data";
+import { formatNumber } from "../../i18n/core";
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
+import { CopyValue, DetailFields, RecordDetails, ShortReference, TableDate } from "../../ui/table-content";
+import { InfoDetails } from "../../ui/info-details";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { Page, useOrganization } from "../../app";
 import { ApiError, apiRequest } from "../../lib/api";
+import { PaginationBar } from "../../ui/operational-primitives";
 
 const eventsSchema = z.object({ items: z.array(z.object({
   id: z.string().uuid(), organization_id: z.string().uuid(), actor: z.string().min(1),
@@ -44,19 +48,17 @@ export function AuditTrail({ organizationId }: { organizationId: string }) {
   if (!organizationId) return <section className="panel"><p><Text value="Select an organization to inspect saved audit events." /></p></section>;
   return <section className="panel" aria-label={tr("Saved audit trail")}>
     <h2><Text value="Saved events" /></h2>
-    <p className="field-help"><Text value="Administrator access is enforced by the API. This is not a complete export or a stable snapshot: new events can shift offset pages. Resource references are saved request paths, not inferred record details." /></p>
-    <button className="secondary-button" disabled={query.isFetching} onClick={refresh}><Text value="Refresh latest audit events" /></button>
+    <p className="field-help"><Text value="Review saved audit events." /></p>
+    <InfoDetails summary="About audit events"><ul><li><Text value="This page shows recent events, not a complete export." /></li><li><Text value="Resource references are saved request paths." /></li></ul></InfoDetails>
+    <LiveRefresh className="secondary-button" disabled={query.isFetching} onClick={refresh}><Text value="Refresh latest audit events" /></LiveRefresh>
     {query.isFetching || query.isPending ? <p role="status"><Text value="Loading saved audit events…" /></p>
       : query.isError ? <div className="form-error" role="alert"><p>{denied ? tr("Audit history is not permitted for your current membership.") : tr("Unable to load saved audit events. Try again or contact your administrator.")}</p><button className="secondary-button" onClick={() => void query.refetch()}><Text value="Retry audit events" /></button></div>
         : <>
           {!items.length ? <p><Text value="No saved audit events on this page. Refresh latest events or return to a newer page." /></p> : <>
             <p aria-live="polite"><Text value="Events" />{" "}{formatNumber(offset + 1, locale)}–{formatNumber(offset + items.length, locale)} {" "}<Text value="in the current server order. No total count is provided." /></p>
-            <div className="table-wrap" role="region" tabIndex={0} aria-label={tr("Scroll saved audit events")}><table aria-label={tr("Saved audit events")}><thead><tr>{["Saved at (server timestamp)", "Actor", "Action", "Resource reference", "Event ID"].map((label) => <th scope="col" key={label}>{tr(label)}</th>)}</tr></thead><tbody>{items.map((item) => <tr key={item.id}><td><time dateTime={item.created_at}>{formatDate(item.created_at, locale)}</time></td><td>{item.actor}</td><td>{item.action}</td><td>{item.resource_id}</td><td>{item.id}</td></tr>)}</tbody></table></div>
+            <div className="table-wrap" role="region" tabIndex={0} aria-label={tr("Scroll saved audit events")}><table aria-label={tr("Saved audit events")}><thead><tr>{["Saved at (server timestamp)", "Actor", "Action", "Resource", "Details"].map((label) => <th scope="col" key={label}>{tr(label)}</th>)}</tr></thead><tbody>{items.map((item) => <tr key={item.id}><td><TableDate value={item.created_at} /></td><td><ShortReference value={item.actor} /></td><td><span className="table-summary">{item.action}</span></td><td><span className="table-summary">{item.resource_id}</span></td><td><RecordDetails title="Audit event details"><DetailFields fields={[["Saved at (server timestamp)", <TableDate value={item.created_at} />], ["Actor", <CopyValue value={item.actor} label="Actor" />], ["Action", item.action], ["Resource reference", <CopyValue value={item.resource_id} label="Resource reference" />], ["Event ID", <CopyValue value={item.id} label="Event ID" />]]} /></RecordDetails></td></tr>)}</tbody></table></div>
           </>}
-          <nav className="count-actions" aria-label={tr("Audit event pages")}>
-            <button className="secondary-button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 20))}><Text value="Newer audit events" /></button>
-            <button className="secondary-button" disabled={(query.data?.length ?? 0) <= 20 || offset >= 100_000} onClick={() => setOffset(Math.min(100_000, offset + 20))}><Text value="Older audit events" /></button>
-          </nav>
+          <PaginationBar label={tr("Audit event pages")} page={Math.floor(offset / 20) + 1} previousDisabled={offset === 0} nextDisabled={(query.data?.length ?? 0) <= 20 || offset >= 100_000} onPrevious={() => setOffset(Math.max(0, offset - 20))} onNext={() => setOffset(Math.min(100_000, offset + 20))} />
           {offset >= 100_000 && <p><Text value="The server offset limit is reached. This view cannot browse further history; no complete export is available here." /></p>}
         </>}
   </section>;

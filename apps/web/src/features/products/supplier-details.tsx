@@ -10,6 +10,7 @@ import { Field, fieldClass } from "../../app";
 import { apiRequest } from "../../lib/api";
 import { CatalogEditAccessNotice, CatalogEditRetry, editAttemptKey, useCatalogEditAccess, useCatalogEditRecovery, type EditAttempt } from "./catalog-edit-recovery";
 import { currentCatalogDetailReady, readCatalogDetail, supplierDetailSchema } from "./catalog-detail-contract";
+import { ActionDialog, DialogSubmit, useActionDialog, useDialogForm } from "../../ui/action-dialog";
 
 type Supplier = { id: string; name: string; lead_time_days: number; archived_at?: string | null; lifecycle_version?: number };
 const schema = z.object({
@@ -46,12 +47,13 @@ function SupplierWorkspace({ organizationId, supplierID, canWrite }: { organizat
       <p><Text value="Changes apply to future planning and new purchase drafts. Existing order snapshots remain unchanged." /></p>
       {supplier.data.archived_at ? <p role="status"><Text value="This catalog record is archived. Restore it before editing." /></p> : access.allowed ? (!editorRecord && <button type="button" onClick={() => { if (writeAccess.canStart()) { setEditorRecord(supplier.data); setNotice(""); } }}><Text value="Edit supplier details" /></button>) : <CatalogEditAccessNotice access={access} />}
     </>}
-    {editorRecord && access.allowed && <SupplierDetailsEditor organizationId={organizationId} supplier={editorRecord} access={writeAccess} concealed={!readable} onClose={() => setEditorRecord(null)} onSaved={() => { setEditorRecord(null); setNotice("Supplier details saved."); }} onReload={async () => { setEditorRecord(null); setNotice(""); await supplier.refetch(); }} />}
+    {editorRecord && access.allowed && <ActionDialog title="Edit supplier details" triggerLabel="Edit supplier details" triggerIcon={false} initialOpen><SupplierDetailsEditor organizationId={organizationId} supplier={editorRecord} access={writeAccess} concealed={!readable} onSaved={() => { setEditorRecord(null); setNotice("Supplier details saved."); }} onReload={async () => { setEditorRecord(null); setNotice(""); await supplier.refetch(); }} /></ActionDialog>}
     {readable && notice && <p role="status">{tr(notice)}</p>}
   </section>;
 }
 
-function SupplierDetailsEditor({ organizationId, supplier, access, concealed, onClose, onSaved, onReload }: { organizationId: string; supplier: Supplier; access: ReturnType<typeof useCatalogEditAccess> & { canStart: () => boolean }; concealed: boolean; onClose: () => void; onSaved: () => void; onReload: () => Promise<void> }) {
+function SupplierDetailsEditor({ organizationId, supplier, access, concealed, onSaved, onReload }: { organizationId: string; supplier: Supplier; access: ReturnType<typeof useCatalogEditAccess> & { canStart: () => boolean }; concealed: boolean; onSaved: () => void; onReload: () => Promise<void> }) {
+  const { formId, close } = useActionDialog();
   const { t: tr } = useI18n();
   const save = useCatalogEditRecovery<Input, Supplier>({
     organizationId, resource: "suppliers", id: supplier.id, record: supplier, canSubmit: access.canSubmit, canStart: access.canStart, onDenied: access.onDenied,
@@ -63,8 +65,9 @@ function SupplierDetailsEditor({ organizationId, supplier, access, concealed, on
     onConfirmed: onSaved, invalidate: ["suppliers", "supplier-products", "recommendations"],
   });
   const form = useForm<Input>({ resolver: zodResolver(schema), defaultValues: save.attempt?.input ?? { name: save.original.name, lead: String(save.original.lead_time_days) } });
+  useDialogForm({ dirty: form.formState.isDirty, busy: save.working || form.formState.isSubmitting, uncertain: save.uncertain, onDiscard: () => form.reset({ name: save.original.name, lead: String(save.original.lead_time_days) }) });
   if (concealed) return null;
-  return <form className="metadata-inline-form" aria-label={tr("Edit supplier details")} noValidate onSubmit={(event) => {
+  return <form id={formId} className="metadata-inline-form" aria-label={tr("Edit supplier details")} noValidate onSubmit={(event) => {
     if (!access.canStart()) { event.preventDefault(); return; }
     void form.handleSubmit(save.submit)(event);
   }}>
@@ -72,9 +75,9 @@ function SupplierDetailsEditor({ organizationId, supplier, access, concealed, on
       <legend><Text value="Supplier identity and lead time" /></legend>
       <Field label={tr("Supplier display name")} error={form.formState.errors.name?.message}><input className={fieldClass} {...form.register("name")} /></Field>
       <Field label={tr("Supplier lead time (days)")} error={form.formState.errors.lead?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("lead")} /></Field>
-      <button className="button" disabled={save.locked}>{save.working ? tr("Saving supplier details…") : tr("Save supplier details")}</button>
+      <DialogSubmit className="button" disabled={save.locked || !access.canStart()}>{save.working ? tr("Saving supplier details…") : tr("Save supplier details")}</DialogSubmit>
     </fieldset>
-    <button type="button" disabled={save.locked} onClick={onClose}><Text value="Discard supplier detail edits" /></button>
+    <button type="button" disabled={save.locked} onClick={close}><Text value="Discard supplier detail edits" /></button>
     <CatalogEditRetry uncertain={save.uncertain} retry={save.retry} />
     {save.error && !save.attempt && <div role="alert"><p><ErrorText error={save.error} /></p>{save.canReload && <button type="button" onClick={() => void onReload()}><Text value="Reload latest supplier details" /></button>}</div>}
   </form>;

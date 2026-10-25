@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { OrganizationContext, useOrganization } from "../../app";
@@ -37,6 +37,8 @@ function mount(role = "inventory_operator", failure?: number, pending?: Promise<
   });
   vi.stubGlobal("fetch", fetch);
   render(<QueryClientProvider client={client}><OrganizationContext><SwitchTenant target={nextOrganization} /><SalesImport /></OrganizationContext></QueryClientProvider>);
+  const launcher = screen.queryByRole("button", { name: "Import sales data" });
+  if (launcher) fireEvent.click(launcher);
   return { client, fetch, setHistory: (items: unknown[]) => { history = items; } };
 }
 
@@ -66,6 +68,13 @@ it("rejects malformed UTF-8 before mapping instead of replacing an exact source 
   expect(screen.getByRole("table", { name: "Reviewed sales rows" })).toHaveTextContent("00001");
 });
 
+it("shows a clear file-picker state before and after selecting a sales file", async () => {
+  mount();
+  expect(screen.getByText("No file selected")).toBeVisible();
+  await upload();
+  expect(await screen.findByText(/CSV · 1 row ready for review/)).toBeVisible();
+});
+
 async function review(text = csv) {
   await screen.findByRole("option", { name: "Central" });
   await userEvent.selectOptions(await screen.findByLabelText("Import branch"), branch);
@@ -73,6 +82,81 @@ async function review(text = csv) {
   await upload(text);
   await userEvent.click(await screen.findByRole("button", { name: "Review sales rows" }));
 }
+
+it.each([
+  { header: "quantity", amount: "1.001", unit: "product", expected: 1001, display: "1.001" },
+  { header: "quantity_milli", amount: "1250", unit: "milli", expected: 1250, display: "1.25" },
+])("reviews $header as product units and posts the exact quantity once", async ({ header, amount, unit, expected, display }) => {
+  const { fetch } = mount();
+  await review(`source_id,product_id,date,${header}\n00001,${product},2026-01-01,${amount}`);
+  expect(screen.getByLabelText("Quantity values in file")).toHaveValue(unit);
+  const table = screen.getByRole("table", { name: "Reviewed sales rows" });
+  expect(within(table).getByRole("columnheader", { name: "Quantity (product units)" })).toBeVisible();
+  expect(within(table).getByRole("cell", { name: display })).toBeVisible();
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+  await userEvent.click(screen.getByRole("button", { name: "Import reviewed rows" }));
+  await screen.findByText(/duplicates. Inventory balances were not changed/);
+  const request = fetch.mock.calls.find(([, init]) => init?.method === "POST")!;
+  expect(JSON.parse(String(request[1]?.body)).rows[0].quantity_milli).toBe(expected);
+});
+
+it("invalidates a review when the file quantity unit changes and requires another review", async () => {
+  const { fetch } = mount();
+  await review(`source_id,product_id,date,quantity\n00001,${product},2026-01-01,1`);
+  await userEvent.selectOptions(screen.getByLabelText("Quantity values in file"), "milli");
+  expect(screen.queryByRole("button", { name: "Import reviewed rows" })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Review sales rows" }));
+  expect(within(screen.getByRole("table", { name: "Reviewed sales rows" })).getByRole("cell", { name: "0.001" })).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Import reviewed rows" }));
+  await screen.findByText(/duplicates. Inventory balances were not changed/);
+  expect(JSON.parse(String(fetch.mock.calls.find(([, init]) => init?.method === "POST")?.[1]?.body)).rows[0].quantity_milli).toBe(1);
+});
+
+it("updates the quantity interpretation for the selected column and a replacement file", async () => {
+  mount();
+  await review(`source_id,product_id,date,quantity,quantity_milli\n00001,${product},2026-01-01,1.25,1250`);
+  expect(screen.getByLabelText("Quantity values in file")).toHaveValue("product");
+  await userEvent.selectOptions(screen.getByLabelText("Quantity column"), "4");
+  expect(screen.getByLabelText("Quantity values in file")).toHaveValue("milli");
+  expect(screen.queryByRole("button", { name: "Import reviewed rows" })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Review sales rows" }));
+  expect(within(screen.getByRole("table", { name: "Reviewed sales rows" })).getByRole("cell", { name: "1.25" })).toBeVisible();
+  await upload(`source_id,product_id,date,quantity\n00001,${product},2026-01-01,1.001`);
+  expect(screen.getByLabelText("Quantity values in file")).toHaveValue("product");
+  expect(screen.queryByRole("button", { name: "Import reviewed rows" })).not.toBeInTheDocument();
+});
+
+it("moves focus to the review result for a 4000-row SKU file without submitting it", async () => {
+  const { fetch } = mount("inventory_operator", undefined, undefined, async () => new Response(JSON.stringify({ items: [
+    { id: product, organization_id: organization, sku: "105574" },
+    { id: "00000000-0000-4000-8000-000000000007", organization_id: organization, sku: "105575" },
+    { id: "00000000-0000-4000-8000-000000000008", organization_id: organization, sku: "105857" },
+  ] })));
+  await userEvent.selectOptions(screen.getByLabelText("Product reference type"), "sku");
+  await screen.findByText(/3 saved product references loaded/);
+  const skus = ["105574", "105575", "105857"];
+  const rows = Array.from({ length: 4000 }, (_, index) => `sale-${index},${skus[index % 3]},2013-01-02,8000`);
+  await review(`source_id,sku,date,quantity_milli\n${rows.join("\n")}`);
+  const heading = screen.getByRole("heading", { name: "Confirm 4000 reviewed rows" });
+  expect(heading).toHaveFocus();
+  expect(screen.getByRole("table", { name: "Reviewed sales rows" })).toHaveTextContent("105574");
+  expect(screen.getByRole("button", { name: "Import reviewed rows" })).toBeEnabled();
+  expect(fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+});
+
+it("moves focus to validation feedback when the import source label is missing", async () => {
+  const { fetch } = mount();
+  await screen.findByRole("option", { name: "Central" });
+  await userEvent.selectOptions(screen.getByLabelText("Import branch"), branch);
+  await upload();
+  await userEvent.click(screen.getByRole("button", { name: "Review sales rows" }));
+  expect(screen.getByText("Enter an import source label of 1–200 characters.", { selector: "li" })).toBeVisible();
+  expect(screen.getByLabelText("Import source label")).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByLabelText("Import source label")).toHaveAttribute("aria-describedby");
+  expect(screen.getByRole("heading", { name: "Resolve data quality issues before importing" })).toHaveFocus();
+  expect(screen.queryByRole("button", { name: "Import reviewed rows" })).not.toBeInTheDocument();
+  expect(fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+});
 
 it("requires review before posting exact rows and shows the server reconciliation result", async () => {
   const { fetch, setHistory } = mount();
@@ -128,7 +212,7 @@ it("shows retryable reference-loading errors without allowing partial review", a
   expect(screen.queryByRole("button", { name: "Import reviewed rows" })).not.toBeInTheDocument();
   references.mockImplementation(async () => new Response(JSON.stringify({ items: [] })));
   await userEvent.click(screen.getByRole("button", { name: "Retry product references" }));
-  expect(await screen.findByText(/0 exact saved references/)).toBeVisible();
+  expect(await screen.findByText(/0 saved product references loaded/)).toBeVisible();
 });
 
 it("uses the current reference mode when a pending file read completes", async () => {
@@ -155,9 +239,11 @@ it("discards the old catalog and review when tenant changes during reference loa
   await upload("source_id,sku,date,quantity_milli\n00001,SKU,2026-01-01,0");
   expect(screen.getByRole("button", { name: "Review sales rows" })).toBeDisabled();
   await userEvent.click(screen.getByRole("button", { name: "Switch tenant" }));
+  const reopen = screen.queryByRole("button", { name: "Import sales data" });
+  if (reopen) await userEvent.click(reopen);
   await act(async () => { complete(new Response(JSON.stringify({ items: [{ id: product, sku: "SKU", organization_id: organization }] }))); });
   expect(screen.getByLabelText("Product reference type")).toHaveValue("uuid");
-  expect(screen.queryByText(/exact saved references loaded/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/saved product references loaded/)).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Import reviewed rows" })).not.toBeInTheDocument();
 });
 
@@ -171,7 +257,7 @@ it("requires a new review after refreshing saved reference identities", async ()
   current = replacement;
   await userEvent.click(screen.getByRole("button", { name: "Refresh product references" }));
   expect(screen.queryByRole("button", { name: "Import reviewed rows" })).not.toBeInTheDocument();
-  await screen.findByText(/1 exact saved references loaded/);
+  await screen.findByText(/1 saved product references loaded/);
   await userEvent.click(screen.getByRole("button", { name: "Review sales rows" }));
   expect(screen.getByRole("table", { name: "Reviewed sales rows" })).toHaveTextContent(replacement);
   expect(screen.getByRole("table", { name: "Reviewed sales rows" })).not.toHaveTextContent(product);
@@ -187,10 +273,12 @@ it("does not publish a late first-tenant lookup into a second valid tenant looku
   mount("inventory_operator", undefined, undefined, (tenant) => tenant === organization ? first : second, secondTenant);
   await userEvent.selectOptions(screen.getByLabelText("Product reference type"), "sku");
   await userEvent.click(screen.getByRole("button", { name: "Switch tenant" }));
+  const reopen = screen.queryByRole("button", { name: "Import sales data" });
+  if (reopen) await userEvent.click(reopen);
   await userEvent.selectOptions(screen.getByLabelText("Product reference type"), "sku");
   await act(async () => { completeFirst(new Response(JSON.stringify({ items: [{ id: product, sku: "SKU", organization_id: organization }] }))); });
   expect(screen.getByRole("status")).toHaveTextContent("Loading saved product references");
-  expect(screen.queryByText(/exact saved references loaded/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/saved product references loaded/)).not.toBeInTheDocument();
   await act(async () => { completeSecond(new Response(JSON.stringify({ items: [{ id: secondProduct, sku: "SKU", organization_id: secondTenant }] }))); });
   await review("source_id,sku,date,quantity_milli\n00001,SKU,2026-01-01,0");
   expect(screen.getByRole("table", { name: "Reviewed sales rows" })).toHaveTextContent(secondProduct);
@@ -201,7 +289,7 @@ it("supports explicit column mapping and invalidates review when inputs change",
   mount();
   await review(`receipt,item,day,sold\n001,${product},2026-01-01,1000`);
   expect(await screen.findByRole("alert")).toHaveTextContent("Map each required field");
-  for (const [label, value] of [["Source row ID column", "0"], ["Product UUID column", "1"], ["Sale date column", "2"], ["Quantity (thousandths) column", "3"]]) await userEvent.selectOptions(screen.getByLabelText(label), value);
+  for (const [label, value] of [["Source row ID column", "0"], ["Product UUID column", "1"], ["Sale date column", "2"], ["Quantity column", "3"]]) await userEvent.selectOptions(screen.getByLabelText(label), value);
   await userEvent.click(screen.getByRole("button", { name: "Review sales rows" }));
   expect(screen.getByRole("button", { name: "Import reviewed rows" })).toBeEnabled();
   await userEvent.type(screen.getByLabelText("Import source label"), " changed");
@@ -238,6 +326,8 @@ it("clears private file content and pending file reads when the tenant changes",
   const reading = new Promise<string>((resolve) => { finish = resolve; });
   await upload(csv, "private.csv", reading);
   await userEvent.click(screen.getByRole("button", { name: "Switch tenant" }));
+  const reopen = screen.queryByRole("button", { name: "Import sales data" });
+  if (reopen) await userEvent.click(reopen);
   await act(async () => finish(csv));
   expect(screen.queryByText("private.csv")).not.toBeInTheDocument();
   expect(screen.queryByLabelText("Source row ID column")).not.toBeInTheDocument();
@@ -282,10 +372,10 @@ it("allows inspecting mapped rows beyond the first preview page before importing
   const rows = Array.from({ length: 21 }, (_, index) => `source-${index + 1},${product},2026-01-01,${index}`);
   await review(`source_id,product_id,date,quantity_milli\n${rows.join("\n")}`);
   expect(screen.getByRole("table", { name: "Reviewed sales rows" })).not.toHaveTextContent("source-21");
-  await userEvent.click(screen.getByRole("button", { name: "Next review rows" }));
+  await userEvent.click(screen.getByRole("button", { name: "Next page" }));
   expect(screen.getByRole("table", { name: "Reviewed sales rows" })).toHaveTextContent("source-21");
-  expect(screen.getByRole("button", { name: "Next review rows" })).toBeDisabled();
-  await userEvent.click(screen.getByRole("button", { name: "Previous review rows" }));
+  expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+  await userEvent.click(screen.getByRole("button", { name: "Previous page" }));
   expect(screen.getByRole("table", { name: "Reviewed sales rows" })).toHaveTextContent("source-1");
 });
 

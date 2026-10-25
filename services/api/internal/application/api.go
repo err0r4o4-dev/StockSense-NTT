@@ -28,6 +28,7 @@ type API struct {
 	pool                   *pgxpool.Pool
 	workerURL, workerToken string
 	subject                func(context.Context) string
+	reauthenticate         func(*http.Request, string) int
 	client                 *http.Client
 }
 type session struct {
@@ -52,12 +53,13 @@ var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]
 
 func validID(value string) bool { return uuidPattern.MatchString(value) }
 func New(pool *pgxpool.Pool, workerURL, workerToken string, subject func(context.Context) string) *API {
-	return &API{pool, workerURL, workerToken, subject, &http.Client{Timeout: 90 * time.Second}}
+	return &API{pool: pool, workerURL: workerURL, workerToken: workerToken, subject: subject, client: &http.Client{Timeout: 90 * time.Second}}
 }
 
 func (api *API) Handler() http.Handler {
 	router := chi.NewRouter()
 	router.Get("/api/v1/me", api.me)
+	api.realtimeRoute(router)
 	router.Get("/api/v1/organizations", api.organizations)
 	router.Post("/api/v1/organizations", api.createOrganization)
 	api.catalogRoutes(router)
@@ -70,8 +72,15 @@ func (api *API) Handler() http.Handler {
 	api.replenishmentRoutes(router)
 	api.receiptRoutes(router)
 	api.intelligenceRoutes(router)
+	api.stockHealthRoutes(router)
+	api.stockAlertRoutes(router)
 	api.planningRoutes(router)
 	return router
+}
+
+// SetStreamReauthenticator installs the existing authentication service's request revalidation hook.
+func (api *API) SetStreamReauthenticator(check func(*http.Request, string) int) {
+	api.reauthenticate = check
 }
 
 func send(writer http.ResponseWriter, status int, value any) {
@@ -205,6 +214,12 @@ func (api *API) route(router chi.Router, method, path, permission string, operat
 			return
 		}
 		if method != "GET" {
+			if affectsStockHealth(request.URL.Path) {
+				if err := session.reconcileStockAlerts(); err != nil {
+					fail(writer, err)
+					return
+				}
+			}
 			encoded, marshalErr := json.Marshal(value)
 			if marshalErr != nil {
 				fail(writer, marshalErr)
@@ -215,7 +230,17 @@ func (api *API) route(router chi.Router, method, path, permission string, operat
 				_, err = tx.Exec(ctx, "INSERT INTO audit_events(organization_id,actor,action,resource_id) VALUES($1,$2,$3,$4)", org, actor, action, request.URL.Path)
 			}
 			if err == nil {
-				_, err = tx.Exec(ctx, "INSERT INTO outbox_events(organization_id,event_type,payload) VALUES($1,$2,$3)", org, action, json.RawMessage(`{"resource_path":`+strconv.Quote(request.URL.Path)+`}`))
+				audiences, audienceErr := session.resourceAudiences(request, data, value)
+				if audienceErr != nil {
+					err = audienceErr
+				} else {
+					payload, marshalErr := json.Marshal(map[string]any{"resource_path": request.URL.Path, "resource_audiences": audiences})
+					if marshalErr != nil {
+						err = marshalErr
+					} else {
+						_, err = tx.Exec(ctx, "INSERT INTO outbox_events(organization_id,event_type,payload) VALUES($1,$2,$3)", org, action, payload)
+					}
+				}
 			}
 			if err != nil {
 				fail(writer, err)

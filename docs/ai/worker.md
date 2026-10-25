@@ -1,4 +1,4 @@
-# AI worker and synthetic data
+# AI worker
 
 `services/ai-worker` is a stateless internal HTTP service. It has no database client, queue consumer, or stock mutation capability.
 
@@ -59,7 +59,7 @@ Successful responses always have this shape:
 }
 ```
 
-With at least 28 daily observations, the worker holds out the final seven days, fits a seven-day seasonal-naive baseline and a deterministic single-threaded LightGBM model using only earlier observations, then selects the lower measured MAE. It refits the selected candidate over all supplied observations before emitting future points. `mae` and `wape` are therefore holdout metrics, not claims about future performance. A zero holdout total has `wape: null`.
+With at least 28 daily observations, the worker evaluates a seven-day seasonal-naive baseline and a deterministic single-threaded LightGBM model at up to three recent rolling chronological origins. Each origin is fitted only on observations before its holdout; the candidate with the lower aggregate MAE is selected, then refit over all supplied observations before emitting future points. `mae` and `wape` are therefore retrospective rolling-holdout metrics, not claims about future performance. A zero holdout total has `wape: null`.
 
 LightGBM uses lag 1/7/14, rolling means over the previous 7/28 observations, and target-date calendar features (weekday, month, day-of-year, weekend). Supervised rows start after 14 past observations; the 28-observation mean uses only available past values when fewer than 28 exist. Feature construction excludes the target observation. Multi-day holdout and future forecasts recursively append predictions, never held-out actual values. Ties select the seasonal baseline. The LightGBM version label includes `features-v2` to distinguish this feature definition.
 
@@ -75,42 +75,16 @@ uv run --frozen python -m ai_worker.evaluate --input request.json --output repor
 
 Use `--data-kind synthetic` for generated/test observations. This required label is a caller declaration, never independent provenance verification. Input is a local UTF-8 JSON file (optional BOM), at most 1,000,000 bytes, with the same strict `ForecastRequest` dates, contiguous daily observations, integer quantities and horizon bounds as HTTP. It is one series, not a multi-product CSV import. Export only authorized series locally; the command does not query databases, fetch data, contact the worker server or upload files.
 
-The report includes the SHA-256 of the exact original input bytes, history dates/count, caller-declared data kind and limitations, evaluation holdout/training dates/counts, and the real `forecast()` result (model/version, measured metrics, dated predictions, generated timestamp and limitations). Insufficient history is explicitly unmeasured with null metrics and no holdout dates; all-zero actuals leave WAPE null. The final forecast refits on all observations; evaluation training counts describe only the earlier holdout fit, not the final refit. Reports are not byte-identical across runs because the generated timestamp changes; the input digest identifies unchanged source bytes.
+The report includes the SHA-256 of the exact original input bytes, history dates/count, caller-declared data kind and limitations, evaluation holdout/training dates/counts and rolling-fold count, and the real `forecast()` result (model/version, measured metrics, dated predictions, generated timestamp and limitations). Insufficient history is explicitly unmeasured with null metrics and no holdout dates; all-zero actuals leave WAPE null. The final forecast refits on all observations; evaluation training counts describe only the earlier holdout fit, not the final refit. Reports are not byte-identical across runs because the generated timestamp changes; the input digest identifies unchanged source bytes.
 
 Output must name a new file in an existing writable directory on a filesystem supporting hard links. A complete temporary file in that directory is flushed, then published with an exclusive hard link; an existing destination (including a competing writer) is never overwritten. There is no destructive overwrite flag or fallback to partial in-place writes. Temporary output is removed after publication/error during ordinary execution. Power loss/process termination can leave a temporary file; clean up only an identified owned leftover. File/directory durability after a crash is not certified. Reports contain forecasts and metrics derived from potentially private data: keep their destination private and do not publish them automatically.
 
 Exit codes: `0` report created; `2` invalid arguments/input or output creation refused; `1` model evaluation failed. Errors omit raw input/model exception details and stdout does not print the report. Malformed excessively nested JSON is rejected safely at both CLI and HTTP boundaries. Run through the bounded local verification runner when evaluating untrusted inputs; the CLI itself is not an execution sandbox or hard model-runtime limiter. It adds no schedule, model registry, business savings or multi-cohort real-data effectiveness claim. Evidence: `docs/deployment/offline-evaluation-2026-10-20.md`.
 
-## Synthetic CSV data
-
-Generation is explicit and opt-in. From `data/synthetic`:
-
-```powershell
-$env:UV_CACHE_DIR = "$PWD\.uv-cache"
-uv run --python 3.12 python -m synthetic_data.generate --output .\out --seed 20261019 --end-date 2026-10-18
-```
-
-The generator writes deterministic UTF-8 CSV files for exactly three branches (`BKK-01`, `CNX-01`, `KKN-01`), 100 products, and 365 days ending on the inclusive `--end-date`: `sales.csv`, `products.csv`, `opening_stock.csv`, and `suppliers.csv`. If omitted, the end date defaults to yesterday according to the machine's local date. For the October 19, 2026 run above, coverage is October 19, 2025 through October 18, 2026. Use a recent explicit end date when feeding demo sales to the Go API's stale-sales checks.
-
-Reproducibility requires both a pinned seed and end date (and the same locked runtime/dependencies). The seed alone does not freeze a default date that changes each day. `provenance.json` records the resolved start/end dates, seed, generator version, scenario parameters, and an explicit synthetic-data warning; no wall-clock generation timestamp is included. All quantities are integer thousandths. Generator version `1.2` supports explicit `--scenario` selection:
-
-| Scenario | Exact transformation |
-| --- | --- |
-| `baseline_weekly_seasonality` (default) | Existing weekly variation, small seeded noise and mild product trends. Sales/reference CSV values remain unchanged for the same seed and end date. |
-| `intermittent_weekly` | Keep baseline demand only when `(day_index + product_index + branch_index) % 7 == 0`; other daily rows contain explicit zero, not missing observations. Indices start at zero from the dataset start. |
-| `promotion_last_28_days` | Double integer baseline quantities for the final 28 inclusive sales dates; preceding dates remain unchanged. |
-
-Append `--scenario intermittent_weekly` or `--scenario promotion_last_28_days` to the generation command. Each selected scenario covers all generated series, is recorded per sales row, and leaves product/supplier/opening-stock CSVs unchanged. Unknown names are rejected before files are written. These fixtures do not simulate receipts, inventory conservation, stockout-censored demand, supplier disruptions or measured business effects. Generation writes only the explicitly selected local output directory; it neither imports sales nor seeds a database.
-
-Generator tests verify exact transforms, full coverage, deterministic bytes, provenance and invalid-name safety. Worker tests read each scenario's generated CSV into the real request/model pipeline and verify dated nonnegative forecasts, measured metrics and holdout isolation. The generator source path is added only to pytest configuration, not worker runtime imports or dependencies. Evidence: `docs/deployment/forecast-fixtures-2026-10-20.md`.
-
-Never treat this output as observed inventory, sales, model evidence, or an integration test fixture for production behavior.
-
 ## Verification and operational limits
 
 ```powershell
 Set-Location services/ai-worker; uv run --python 3.12 pytest
-Set-Location ../../data/synthetic; uv run --python 3.12 pytest
 ```
 
 This service is HTTP-only. It is not SQS-ready: no queue polling, message acknowledgement, retry/dead-letter policy, tenant routing, or asynchronous worker behavior has been implemented. No production deployment, external model registry, database access, or monitoring integration is included.
@@ -123,4 +97,4 @@ HTTP integration tests exercise real local sockets for authenticated measured su
 
 The adapter uses the Bedrock Runtime Converse API with an explicit `maxTokens` limit, short timeout, standard retries and a local rate limit. The worker image installs the bounded `boto3>=1.35,<2` range; a native local live-inference environment must install that range privately before enabling the provider. It uses the normal boto3 credential chain (AWS SSO/profile locally or an IAM task role in AWS); no access keys are stored in source. Responses include model/prompt provenance, input digest, latency, token usage and an estimated cost. Numerical forecasts, purchase/transfer quantities, approval and stock mutations remain deterministic Go behavior. Provider failure is reported as an error; the worker does not silently fall back to mock inference.
 
-One approved local live request succeeded on 2026-10-23 after verifying the current model/profile, IAM permission and published Singapore rates. Evidence, observed tokens/cost/response, retry count and environment cleanup are recorded in [bedrock-live-inference-2026-10-23.md](../deployment/bedrock-live-inference-2026-10-23.md). The competition's permitted destination-region set is not included in the supplied material, so that policy gate remains open and no additional request should be sent until it is confirmed. This verifies one local worker call only; it does not establish ECS/Fargate, AWS Application, Cognito/browser, or full Track B acceptance. Local forecasting tests do not call AWS.
+One approved local live request succeeded on 2026-10-23 with Nova Micro after verifying the then-current model/profile, IAM permission and published Singapore rates. The example environment is now prepared for the metadata-verified `global.amazon.nova-2-lite-v1:0`; this is configuration only and has not been invoked. Evidence, observed tokens/cost/response, retry count and environment cleanup are recorded in [bedrock-live-inference-2026-10-23.md](../deployment/bedrock-live-inference-2026-10-23.md). The competition's permitted destination-region set is not included in the supplied material, so that policy gate remains open and no additional request should be sent until it is confirmed. This verifies one local worker call only; it does not establish ECS/Fargate, AWS Application, Cognito/browser, or full Track B acceptance. Local forecasting tests do not call AWS.

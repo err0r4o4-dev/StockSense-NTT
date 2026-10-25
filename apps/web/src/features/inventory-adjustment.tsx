@@ -1,5 +1,8 @@
+import { SlidersHorizontal } from "lucide-react";
+import { ActionDialog, DialogSubmit, useActionDialog, useDialogForm } from "../ui/action-dialog";
 import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
+import { InfoDetails } from "../ui/info-details";
 import { useEffect, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,12 +12,13 @@ import { Field, fieldClass, useOrganization } from "../app";
 import { ApiError, apiRequest, list } from "../lib/api";
 import { ReferenceSelect } from "./reference-selects";
 import { stockAccess } from "./inventory-access";
+import { decimalText, scaledToInput } from "../lib/decimal-input";
 import "./inventory-adjustment.css";
 
 const schema = z.object({
   location_id: z.string().uuid("Choose a saved location."),
   product_id: z.string().uuid("Choose a saved product."),
-  quantity_milli: z.string().max(32, "Enter a nonzero whole number between -1000000000000 and 1000000000000.").regex(/^[+-]?\d+$/, "Enter a nonzero whole number between -1000000000000 and 1000000000000.").transform(Number).refine((quantity) => Number.isSafeInteger(quantity) && quantity !== 0 && Math.abs(quantity) <= 1_000_000_000_000, "Enter a nonzero whole number between -1000000000000 and 1000000000000."),
+  quantity_milli: decimalText({ decimals: 3, minimum: -1_000_000_000_000, maximum: 1_000_000_000_000, signed: true }).refine((quantity) => quantity !== 0, "Enter an exact amount within the supported range."),
   reason: z.string().trim().min(3, "Enter a reason of 3 to 500 characters.").max(500, "Enter a reason of 3 to 500 characters."),
 });
 const balanceSchema = z.object({
@@ -27,7 +31,7 @@ type Attempt = { input: Input; key: string; uncertain?: boolean };
 
 export function InventoryAdjustment() {
   const { organizationId } = useOrganization();
-  return <AdjustmentWorkspace key={organizationId} organizationId={organizationId} />;
+  return <ActionDialog placement="page" icon={SlidersHorizontal} variant="primary" key={organizationId} title={"Record inventory adjustment"} triggerLabel={"Record inventory adjustment"}><AdjustmentWorkspace organizationId={organizationId} /></ActionDialog>;
 }
 
 function AdjustmentWorkspace({ organizationId }: { organizationId: string }) {
@@ -44,7 +48,8 @@ function AdjustmentWorkspace({ organizationId }: { organizationId: string }) {
   const canManage = Boolean(organizationId && !denied && organizations.isSuccess && organizations.fetchStatus === "idle" && stockAccess(organizations.data, organizationId));
   return <section className="panel" aria-label={tr("Inventory adjustment")}>
     <h2><Text value="Record inventory adjustment" /></h2>
-    <p className="field-help"><Text value="A signed delta changes stock once; it is not an absolute count. Go rechecks membership, branch access and stock constraints when saving." /></p>
+    <p className="field-help"><Text value="Add or subtract stock with a reason." /></p>
+    <InfoDetails summary="About adjustments"><ul><li><Text value="The signed quantity is applied once." /></li><li><Text value="Access and stock limits are checked when saving." /></li></ul></InfoDetails>
     {canManage ? <AdjustmentForm organizationId={organizationId} canSubmit={canSubmit} onDenied={() => { client.setQueryData(denialKey, true); void client.invalidateQueries({ queryKey: ["organizations"] }); }} /> : <>
       <p role={organizations.isFetching ? "status" : undefined}>{organizations.isFetching ? tr("Checking current adjustment access…") : tr("Current stock permission is required to record adjustments. Saved balances and movement history remain read-only.")}</p>
       {denied && <p className="form-error" role="alert"><Text value="The server denied this adjustment. Refresh your access and check the selected branch before trying again." /></p>}
@@ -62,7 +67,7 @@ function AdjustmentForm({ organizationId, canSubmit, onDenied }: { organizationI
     return recovered ? { ...recovered, uncertain: true } : null;
   });
   const pendingWrites = useIsMutating({ mutationKey: ["inventory-adjustment", organizationId], exact: true });
-  const form = useForm<z.input<typeof schema>, unknown, Input>({ resolver: zodResolver(schema), defaultValues: attempt ? { ...attempt.input, quantity_milli: String(attempt.input.quantity_milli) } : { location_id: "", product_id: "", quantity_milli: "", reason: "" } });
+  const form = useForm<z.input<typeof schema>, unknown, Input>({ resolver: zodResolver(schema), defaultValues: attempt ? { ...attempt.input, quantity_milli: scaledToInput(attempt.input.quantity_milli) } : { location_id: "", product_id: "", quantity_milli: "", reason: "" } });
   const inFlight = useRef(false);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -119,16 +124,18 @@ function AdjustmentForm({ organizationId, canSubmit, onDenied }: { organizationI
   };
   const working = mutation.isPending || pendingWrites > 0;
   const uncertain = Boolean(attempt) && !working;
-  return <form className="form-panel" noValidate onSubmit={form.handleSubmit((input) => { if (!attempt) send({ input, key: crypto.randomUUID() }); })}>
+  const dialog = useActionDialog();
+  useDialogForm({ dirty: form.formState.isDirty, busy: working || form.formState.isSubmitting, uncertain, onDiscard: () => form.reset(), success: mutation.isSuccess, successMessage: "Adjustment accepted by the server. Saved balances and movements are refreshing." });
+  return <form id={dialog.formId} className="form-panel" noValidate onSubmit={form.handleSubmit((input) => { if (!attempt) send({ input, key: crypto.randomUUID() }); })}>
     <fieldset className="inventory-adjustment-inputs" aria-label={tr("Adjustment inputs")} disabled={Boolean(attempt)}>
       <ReferenceSelect resource="locations" label={tr("Location")} name="location_id" register={form.register} error={form.formState.errors.location_id?.message} />
       <ReferenceSelect resource="products" label={tr("Product")} name="product_id" register={form.register} error={form.formState.errors.product_id?.message} />
-      <Field label={tr("Signed quantity (thousandths)")} error={form.formState.errors.quantity_milli?.message}><input className={fieldClass} type="text" inputMode="decimal" autoComplete="off" {...form.register("quantity_milli")} /></Field>
+      <Field label={tr("Signed quantity (product units)")} error={form.formState.errors.quantity_milli?.message}><input className={fieldClass} type="text" inputMode="decimal" autoComplete="off" {...form.register("quantity_milli")} /></Field>
       <Field label={tr("Reason")} error={form.formState.errors.reason?.message}><input className={fieldClass} maxLength={500} {...form.register("reason")} /></Field>
     </fieldset>
     {working && <p role="status"><Text value="Saving the adjustment. Do not submit a replacement or navigate away until its outcome is known." /></p>}
     {(mutation.isError || uncertain) && <p className="form-error" role="alert">{uncertain ? tr("The adjustment outcome is unconfirmed. Retry the same adjustment to reconcile it; do not create a replacement. Retry details remain in this session only; after a reload, inspect saved movements before submitting again.") : tr("The server rejected this adjustment. Check saved balances, quantities and references before trying again.")}</p>}
-    {uncertain ? <button className="button" type="button" onClick={() => attempt && send(attempt)}><Text value="Retry same adjustment" /></button> : <button className="button" disabled={working}><Text value="Record inventory adjustment" /></button>}
+    {uncertain ? <DialogSubmit className="button" type="button" onClick={() => attempt && send(attempt)}><Text value="Retry same adjustment" /></DialogSubmit> : <DialogSubmit className="button" disabled={working}><Text value="Record inventory adjustment" /></DialogSubmit>}
     {mutation.isSuccess && <p role="status"><Text value="Adjustment accepted by the server. Saved balances and movements are refreshing." /></p>}
   </form>;
 }

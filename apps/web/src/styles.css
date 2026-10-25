@@ -1,6 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap');
 * { box-sizing: border-box; }
-html { background: var(--ss-canvas); color: var(--ss-ink); font-family: Inter, "Noto Sans Thai", sans-serif; }
+html { background: var(--ss-canvas); color: var(--ss-ink); font-family: "StockSense Thai", "Segoe UI", sans-serif; }
 body { margin: 0; min-width: 320px; }
 button, input, select, textarea { font: inherit; }
 button, .button { min-height: 42px; border-radius: 9px; border: 0; cursor: pointer; font-weight: 700; }
@@ -64,11 +63,7 @@ a { color: inherit; }
 .organization { align-items: center; flex-wrap: wrap; max-width: min(100%, 680px); }
 .organization select { max-width: 360px; min-width: 0; width: min(100%, 360px); }
 .organization-toggle { background: var(--ss-surface); color: var(--ss-primary-deep); padding: .5rem .75rem; }
-#organization-create { position: absolute; right: 0; top: 100%; width: min(360px, calc(100vw - 2rem)); z-index: 6; }
 .organization .form-panel { background: var(--ss-surface); display: grid; margin-top: .5rem; }
-.scenario-result { border-top: 1px solid var(--ss-line); margin-top: 1rem; padding-top: 1rem; }
-.scenario-result h3 { margin: 0 0 .75rem; }
-.scenario-result p, .scenario-result li { color: var(--ss-muted); line-height: 1.55; }
 .icon-button.menu, .icon-button.close { display: none; }
 .approval-sections, .approval-pagination { align-items: center; display: flex; flex-wrap: wrap; gap: .75rem; }
 .approval-sections button, .secondary-button, .approval-pagination button { background: var(--ss-surface); border: 1px solid var(--ss-line); color: var(--ss-primary-deep); padding: .55rem .9rem; }
@@ -165,6 +160,18 @@ a { color: inherit; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
+
+@keyframes ss-session-loading-spin {
+  to { transform: rotate(360deg); }
+}
+
+.session-loading-icon { color: var(--ss-primary); }
+@media (prefers-reduced-motion: no-preference) {
+  .session-loading-icon { animation: ss-session-loading-spin 900ms linear infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .session-loading-icon { animation: none; }
 }
 
 @media (min-width: 901px) {

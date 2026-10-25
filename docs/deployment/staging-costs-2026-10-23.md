@@ -1,6 +1,10 @@
 # StockSense staging cost estimate — 2026-10-23
 
+> **Capacity change 2026-10-25:** the approved full retail import now runs against `db.m7g.large` / 150 GiB, with a retained recovery snapshot and temporary import/reconciliation Fargate tasks. The `db.t4g.micro` / 20 GiB baseline and monthly total below are historical and do not estimate the current footprint. Actual invoice cost has not been measured. See [full import evidence](../data/retail-full-import-2026-10-25.md).
+
 Budget estimate, not an AWS invoice or spending cap. **Foundation/Bootstrap, Application and the frontend now exist in Singapore `ap-southeast-1` and incur charges. After explicit user execution/cost approval, Application deployed on 2026-10-24 with one steady running worker and three alarms.** The complete staging baseline below now describes that resource footprint; the earlier approximately $71/month core estimate excluded the worker/Application alarms during rollback and is historical. Transient deployment/probe-task charges and frontend traffic are additional, not measured actual spend. Prices are USD On-Demand,730 hours/month, one DB/worker/NAT, no committed discounts/credits and no assumed free-tier eligibility. Rates were read from AWS's public price feeds/pages, not from a signed-in billing account. [Machine-readable unit-rate snapshot](staging-price-snapshot-2026-10-23.json). [Current deployment evidence](staging-application-2026-10-24.md).
+
+**AWS Pricing Calculator:** [open the official calculator](https://calculator.aws/). A ready-to-recreate input list and the saved-estimate workflow are in [aws-pricing-calculator.md](aws-pricing-calculator.md).
 
 ## Monthly baseline
 

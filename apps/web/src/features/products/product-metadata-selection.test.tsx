@@ -42,6 +42,9 @@ async function choose() {
   await screen.findByRole("option", { name: "Apple (APPLE)" });
   fireEvent.change(screen.getByLabelText("Product"), { target: { value: id } });
 }
+async function openAction(title: string, trigger: string) {
+  if (!screen.queryByRole("dialog", { name: title })?.hasAttribute("open")) fireEvent.click(await screen.findByRole("button", { name: trigger }));
+}
 const retry = (source: "list" | "detail") => screen.findByRole("button", { name: source === "list" ? "Retry products" : "Retry selected product" });
 
 it.each([
@@ -79,7 +82,7 @@ for (const source of ["list", "detail"] as const) {
     fireEvent.change(screen.getByLabelText("Product display name"), { target: { value: "My identity draft" } });
     fireEvent.change(screen.getByLabelText("Barcode"), { target: { value: "000456" } });
     fireEvent.change(screen.getByLabelText("Unit name"), { target: { value: " crate " } });
-    fireEvent.change(screen.getByLabelText("Conversion (thousandths)"), { target: { value: "00024000" } });
+    fireEvent.change(screen.getByLabelText("Conversion (product units)"), { target: { value: "00024" } });
     fireEvent.change(screen.getByLabelText("Category"), { target: { value: category } });
     await act(async () => { client.setQueryData(key, source === "list" ? { items: null } : { ...row, organization_id: foreign }); });
     await retry(source);
@@ -89,7 +92,7 @@ for (const source of ["list", "detail"] as const) {
     expect(await screen.findByLabelText("Product display name")).toHaveValue("My identity draft");
     expect(screen.getByLabelText("Barcode")).toHaveValue("000456");
     expect(screen.getByLabelText("Unit name")).toHaveValue(" crate ");
-    expect(screen.getByLabelText("Conversion (thousandths)")).toHaveValue("00024000");
+    expect(screen.getByLabelText("Conversion (product units)")).toHaveValue("00024");
     expect(screen.getByLabelText("Category")).toHaveValue(category);
   });
 
@@ -130,6 +133,7 @@ for (const source of ["list", "detail"] as const) {
   it(`checks live ${source} cache before a batched metadata submit`, async () => {
     const { client, fetcher } = await mount();
     await choose();
+    await openAction("Add barcode", "Add barcode");
     fireEvent.change(await screen.findByLabelText("Barcode"), { target: { value: "000456" } });
     const form = screen.getByRole("form", { name: "Add barcode" });
     act(() => { client.setQueryData(key, source === "list" ? { items: null } : { ...row, organization_id: foreign }); fireEvent.submit(form); });
@@ -140,14 +144,14 @@ for (const source of ["list", "detail"] as const) {
   it.each(["category", "unit", "identity"] as const)(`checks live ${source} cache before a batched %s submit`, async (kind) => {
     const { client, fetcher } = await mount();
     await choose();
-    await screen.findByLabelText("Barcode");
-    if (kind === "category") fireEvent.change(screen.getByLabelText("Category"), { target: { value: category } });
+    if (kind === "category") { await openAction("Category assignment", "Assign category"); fireEvent.change(screen.getByLabelText("Category"), { target: { value: category } }); }
     if (kind === "unit") {
+      await openAction("Add unit", "Add unit");
       fireEvent.change(screen.getByLabelText("Unit name"), { target: { value: "crate" } });
-      fireEvent.change(screen.getByLabelText("Conversion (thousandths)"), { target: { value: "24000" } });
+      fireEvent.change(screen.getByLabelText("Conversion (product units)"), { target: { value: "24000" } });
     }
     if (kind === "identity") {
-      fireEvent.click(screen.getByRole("button", { name: "Edit product details" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Edit product details" }));
       fireEvent.change(screen.getByLabelText("Product display name"), { target: { value: "Revised name" } });
     }
     const form = screen.getByRole("form", { name: kind === "category" ? "Category assignment" : kind === "unit" ? "Add unit" : "Edit product details" });
@@ -162,6 +166,7 @@ for (const source of ["list", "detail"] as const) {
     const read = async () => held ? json({ error: { code: "forbidden" } }, 403) : json(source === "list" ? { items: [row] } : row);
     const { client, fetcher } = await mount(source === "list" ? read : undefined, source === "detail" ? read : undefined, async () => ++writes === 1 ? new Promise<Response>((resolve) => { finish = resolve; }) : json(saved));
     await choose();
+    await openAction("Add barcode", "Add barcode");
     fireEvent.change(await screen.findByLabelText("Barcode"), { target: { value: "000456" } });
     fireEvent.click(screen.getByRole("button", { name: "Add barcode" }));
     await waitFor(() => expect(finish).toBeDefined()); held = true;
@@ -172,7 +177,7 @@ for (const source of ["list", "detail"] as const) {
     held = false; fireEvent.click(await retry(source));
     expect(await screen.findByLabelText("Barcode")).toHaveValue("000456");
     fireEvent.click(await screen.findByRole("button", { name: "Retry same barcode creation" }));
-    await screen.findByText("Saved. The server returned the persisted metadata.");
+    expect(await screen.findAllByText("Saved. The server returned the persisted metadata.")).not.toHaveLength(0);
     const posts = fetcher.mock.calls.filter(([, init]) => init?.method === "POST");
     expect(posts).toHaveLength(2);
     expect(posts[1][1]?.body).toBe(posts[0][1]?.body);

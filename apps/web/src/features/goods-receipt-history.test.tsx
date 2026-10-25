@@ -27,17 +27,21 @@ function mount(receipts: (url: string, options?: RequestInit) => Promise<Respons
 
 it("requests a bounded tenant page and presents full saved identities and exact line values", async () => {
   const { fetcher } = mount(async () => response([saved]));
-  const summary = await screen.findByText(`Receipt ${saved.id}`);
+  const summary = await screen.findByText(/Receipt · Purchase/, { selector: "summary" });
+  expect(summary).not.toHaveTextContent(saved.id);
   await userEvent.click(summary);
-  const table = screen.getByRole("table", { name: `Saved lines for receipt ${saved.id}` });
-  expect(table).toHaveTextContent(product);
-  expect(within(table).getByRole("cell", { name: "1,250" })).toBeVisible();
-  expect(table).toHaveTextContent("500");
+  const table = screen.getByRole("table", { name: /Saved receipt lines · Purchase/ });
+  expect(table).not.toHaveTextContent(product);
+  expect(within(table).getByRole("cell", { name: "1.25 product units" })).toBeVisible();
+  expect(within(table).getByRole("cell", { name: "0.5 product units" })).toBeVisible();
   expect(table).toHaveTextContent("Saved damaged packaging");
+  await userEvent.click(within(table).getByRole("button", { name: "View details" }));
+  expect(screen.getByRole("dialog", { name: "Receipt line details" })).toHaveTextContent(product);
   expect(screen.getByText(saved.document_id)).toBeVisible();
   expect(screen.getByText(saved.actor)).toBeVisible();
-  expect(screen.getByText(/Oct 20, 2026/)).toBeVisible();
-  expect(screen.getByText(/not a complete export or a stable snapshot/)).toBeVisible();
+  expect(screen.getAllByText(/Oct 20, 2026/).length).toBeGreaterThan(0);
+  await userEvent.click(screen.getByText("About receipt history"));
+  expect(screen.getByText(/New receipts can change the page order/)).toBeVisible();
   expect(fetcher.mock.calls[0][0]).toBe("/api/v1/receipts?limit=20&offset=0");
   expect(new Headers(fetcher.mock.calls[0][1]?.headers).get("X-Organization-ID")).toBe(organization);
 });
@@ -45,12 +49,12 @@ it("requests a bounded tenant page and presents full saved identities and exact 
 it("uses server next_offset, returns to newer pages and refreshes the first page", async () => {
   const { fetcher } = mount(async (url) => url.endsWith("offset=20") ? response([{ ...saved, actor: "older-receipt-actor" }]) : response(page(), 20));
   await screen.findByText(/Receipts 1–20/);
-  await userEvent.click(screen.getByRole("button", { name: "Older receipts" }));
+  await userEvent.click(screen.getByRole("button", { name: "Next page" }));
   await screen.findByText(/Receipts 21–21/);
-  expect(screen.getByRole("button", { name: "Older receipts" })).toBeDisabled();
-  await userEvent.click(screen.getByRole("button", { name: "Newer receipts" }));
+  expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+  await userEvent.click(screen.getByRole("button", { name: "Previous page" }));
   await screen.findByText(/Receipts 1–20/);
-  await userEvent.click(screen.getByRole("button", { name: "Older receipts" }));
+  await userEvent.click(screen.getByRole("button", { name: "Next page" }));
   await screen.findByText(/Receipts 21–21/);
   await userEvent.click(screen.getByRole("button", { name: "Refresh latest receipts" }));
   await screen.findByText(/Receipts 1–20/);
@@ -92,23 +96,23 @@ it.each([
 
 it("shows historical empty lines honestly and preserves zero accepted / boundary rejected amounts", async () => {
   mount(async () => response([{ ...saved, items: [] }, { ...saved, id: saved.document_id, items: [{ ...saved.items[0], accepted_milli: 0, rejected_milli: 1_000_000_000_000 }] }]));
-  await userEvent.click(await screen.findByText(`Receipt ${saved.id}`));
+  await userEvent.click((await screen.findAllByText(/Receipt · Purchase/, { selector: "summary" }))[0]);
   expect(screen.getByText("No saved receipt lines were returned.")).toBeVisible();
-  await userEvent.click(screen.getByText(`Receipt ${saved.document_id}`));
-  const table = screen.getByRole("table", { name: `Saved lines for receipt ${saved.document_id}` });
-  expect(within(table).getByRole("cell", { name: "0" })).toBeVisible();
-  expect(table).toHaveTextContent("1,000,000,000,000");
+  await userEvent.click(screen.getAllByText(/Receipt · Purchase/, { selector: "summary" })[1]);
+  const table = screen.getAllByRole("table", { name: /Saved receipt lines · Purchase/ })[0];
+  expect(within(table).getByRole("cell", { name: "0 product units" })).toBeVisible();
+  expect(within(table).getByRole("cell", { name: "1,000,000,000 product units" })).toBeVisible();
 });
 
 it("conceals cached data during refetch and after branch denial; retry recovers", async () => {
   let respond = async () => response([saved]);
   mount(async () => respond());
-  await screen.findByText(`Receipt ${saved.id}`);
+  await screen.findByText(/Receipt · Purchase/, { selector: "summary" });
   let resolve!: (value: Response) => void;
   respond = () => new Promise<Response>((done) => { resolve = done; });
   await userEvent.click(screen.getByRole("button", { name: "Refresh latest receipts" }));
   expect(await screen.findByRole("status")).toHaveTextContent("Loading saved receipts");
-  expect(screen.queryByText(`Receipt ${saved.id}`)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Receipt · Purchase/, { selector: "summary" })).not.toBeInTheDocument();
   await act(async () => resolve(new Response(JSON.stringify({ error: { message: "Private diagnostic" } }), { status: 403 })));
   expect(await screen.findByRole("alert")).toHaveTextContent("not permitted for your current membership");
   expect(screen.getByRole("alert")).not.toHaveTextContent("Private diagnostic");
@@ -125,7 +129,7 @@ it("resets pagination and aborts the previous request when switching tenants", a
     return response(page(), 20);
   });
   await screen.findByText(/Receipts 1–20/);
-  await userEvent.click(screen.getByRole("button", { name: "Older receipts" }));
+  await userEvent.click(screen.getByRole("button", { name: "Next page" }));
   await screen.findByRole("status");
   await userEvent.click(screen.getByRole("button", { name: "Switch receipt tenant" }));
   await screen.findByText("No saved receipts on this page.");
@@ -133,13 +137,13 @@ it("resets pagination and aborts the previous request when switching tenants", a
   const last = fetcher.mock.calls.at(-1)!;
   expect(last[0]).toBe("/api/v1/receipts?limit=20&offset=0");
   expect(new Headers(last[1]?.headers).get("X-Organization-ID")).toBe(otherOrganization);
-  expect(screen.getByRole("button", { name: "Newer receipts" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
 });
 
 
 it("filters purchase receipts on the server and does not reuse transfer cache", async () => {
   const { fetcher } = mount(async () => response([saved]), "purchase");
-  await screen.findByText(`Receipt ${saved.id}`);
+  await screen.findByText(/Receipt · Purchase/, { selector: "summary" });
   expect(fetcher.mock.calls[0][0]).toBe("/api/v1/receipts?limit=20&offset=0&document_type=purchase");
 });
 

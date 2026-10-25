@@ -1,0 +1,68 @@
+{
+  "report_version": "1",
+  "request_sha256": "7ef5ca421405bb9e24cc7a3c00bc367711389ed086c3fda29f025f107d68a598",
+  "data_kind": "synthetic",
+  "data_provenance": "caller_declared_not_verified",
+  "history": {
+    "start_date": "2026-09-01",
+    "end_date": "2026-10-24",
+    "observations": 54
+  },
+  "evaluation": {
+    "method": "rolling_origin_recursive_holdout",
+    "holdout_days": 7,
+    "training_observations": 47,
+    "holdout_start": "2026-10-18",
+    "holdout_end": "2026-10-24",
+    "folds": 3
+  },
+  "forecast": {
+    "model": "lightgbm",
+    "model_version": "lightgbm-4.7.0-features-v2",
+    "metrics": {
+      "mae": 1040.857142857143,
+      "wape": 0.023179215270413573
+    },
+    "points": [
+      {
+        "date": "2026-10-25",
+        "quantity_milli": 52597
+      },
+      {
+        "date": "2026-10-26",
+        "quantity_milli": 42561
+      },
+      {
+        "date": "2026-10-27",
+        "quantity_milli": 42840
+      },
+      {
+        "date": "2026-10-28",
+        "quantity_milli": 43622
+      },
+      {
+        "date": "2026-10-29",
+        "quantity_milli": 42565
+      },
+      {
+        "date": "2026-10-30",
+        "quantity_milli": 42754
+      },
+      {
+        "date": "2026-10-31",
+        "quantity_milli": 51894
+      }
+    ],
+    "training_rows": 54,
+    "generated_at": "2026-10-25T14:19:47Z",
+    "limitations": [
+      "Forecasts are demand estimates from one product-location daily series; promotions, stockouts, and lead times are not modeled.",
+      "Metrics use up to 3 recent seven-day chronological holdouts and are not a guarantee of future accuracy."
+    ]
+  },
+  "limitations": [
+    "Data kind is caller-declared and is not independently verified.",
+    "This local report does not verify operational integration, stock effects, or business savings.",
+    "One retrospective holdout does not establish generalization across products, branches or future periods."
+  ]
+}

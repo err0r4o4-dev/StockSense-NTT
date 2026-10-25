@@ -41,8 +41,7 @@ func (session *session) move(location, product string, delta int64, reason strin
 }
 func (api *API) inventoryRoutes(router chi.Router) {
 	api.route(router, "GET", "/inventory", "read", func(session *session, request *http.Request, _ []byte) (any, error) {
-		limit, offset := bounds(request)
-		return session.list("SELECT b.*,b.on_hand_milli-b.reserved_milli AS available_milli,p.name AS product_name,p.sku,l.name AS location_name,l.kind,l.branch_id FROM inventory_balances b JOIN products p ON p.organization_id=b.organization_id AND p.id=b.product_id JOIN locations l ON l.organization_id=b.organization_id AND l.id=b.location_id WHERE b.organization_id=$1 AND (cardinality($2::uuid[])=0 OR l.branch_id=ANY($2::uuid[])) ORDER BY p.sku,l.name,p.id,l.id LIMIT $3 OFFSET $4", session.org, session.branches, limit, offset)
+		return session.inventoryBalances(request)
 	})
 	api.route(router, "POST", "/inventory/adjustments", "stock", func(session *session, _ *http.Request, data []byte) (any, error) {
 		var input struct {
@@ -63,8 +62,25 @@ func (api *API) inventoryRoutes(router chi.Router) {
 		return session.object("SELECT * FROM inventory_balances WHERE organization_id=$1 AND location_id=$2 AND product_id=$3", session.org, input.Location, input.Product)
 	})
 	api.route(router, "GET", "/inventory/movements", "read", func(session *session, request *http.Request, _ []byte) (any, error) {
+		filters, err := parseLocationHistoryFilters(request)
+		if err != nil {
+			return nil, err
+		}
+		if filters.branch != "" {
+			if err := session.branch(filters.branch); err != nil {
+				return nil, err
+			}
+		}
+		if filters.location != "" {
+			if err := session.location(filters.location); err != nil {
+				return nil, err
+			}
+		}
+		if filters.product != "" && !validID(filters.product) {
+			return nil, invalid("Invalid product filter identifier.")
+		}
 		limit, offset := bounds(request)
-		return session.list("SELECT m.*,p.sku,p.name AS product_name,l.name AS location_name FROM inventory_movements m JOIN locations l ON l.organization_id=m.organization_id AND l.id=m.location_id JOIN products p ON p.organization_id=m.organization_id AND p.id=m.product_id WHERE m.organization_id=$1 AND (cardinality($2::uuid[])=0 OR l.branch_id=ANY($2::uuid[])) ORDER BY m.created_at DESC,m.id LIMIT $3 OFFSET $4", session.org, session.branches, limit, offset)
+		return session.list("SELECT m.*,p.sku,p.name AS product_name,l.name AS location_name,l.branch_id,b.name AS branch_name FROM inventory_movements m JOIN locations l ON l.organization_id=m.organization_id AND l.id=m.location_id JOIN branches b ON b.organization_id=l.organization_id AND b.id=l.branch_id JOIN products p ON p.organization_id=m.organization_id AND p.id=m.product_id WHERE m.organization_id=$1 AND (cardinality($2::uuid[])=0 OR l.branch_id=ANY($2::uuid[])) AND (NULLIF($5,'')::uuid IS NULL OR l.branch_id=NULLIF($5,'')::uuid) AND (NULLIF($6,'')::uuid IS NULL OR l.id=NULLIF($6,'')::uuid) AND (NULLIF($7,'')::uuid IS NULL OR m.product_id=NULLIF($7,'')::uuid) ORDER BY m.created_at DESC,m.id LIMIT $3 OFFSET $4", session.org, session.branches, limit, offset, filters.branch, filters.location, filters.product)
 	})
 	api.route(router, "GET", "/imports", "read", func(session *session, _ *http.Request, _ []byte) (any, error) {
 		if len(session.branches) > 0 {
@@ -134,13 +150,56 @@ WHERE organization_id=$1 AND id=$2`, session.org, id, inserted, duplicates)
 		return map[string]any{"id": id, "inserted": inserted, "duplicates": duplicates}, err
 	})
 	api.route(router, "GET", "/dashboard", "read", func(session *session, _ *http.Request, _ []byte) (any, error) {
-		return session.object(`SELECT
+		riskItems, err := session.stockHealth("", "")
+		if err != nil {
+			return nil, err
+		}
+		value, err := session.object(`SELECT
  (SELECT count(*) FROM products WHERE organization_id=$1) AS product_count,
  (SELECT count(*) FROM branches WHERE organization_id=$1 AND (cardinality($2::uuid[])=0 OR id=ANY($2::uuid[]))) AS branch_count,
  (SELECT coalesce(sum(b.on_hand_milli),0)::bigint FROM inventory_balances b JOIN locations l ON l.organization_id=b.organization_id AND l.id=b.location_id WHERE b.organization_id=$1 AND (cardinality($2::uuid[])=0 OR l.branch_id=ANY($2::uuid[]))) AS total_on_hand_milli,
  (SELECT count(*) FROM purchase_orders p JOIN locations l ON l.organization_id=p.organization_id AND l.id=p.location_id WHERE p.organization_id=$1 AND p.status NOT IN ('completed','cancelled','rejected') AND (cardinality($2::uuid[])=0 OR l.branch_id=ANY($2::uuid[]))) AS open_purchase_orders,
  (SELECT count(*) FROM inventory_movements m JOIN locations l ON l.organization_id=m.organization_id AND l.id=m.location_id WHERE m.organization_id=$1 AND (cardinality($2::uuid[])=0 OR l.branch_id=ANY($2::uuid[]))) AS movement_count,
- now() AS evaluated_at`, session.org, session.branches)
+	 now() AS evaluated_at`, session.org, session.branches)
+		if err != nil {
+			return nil, err
+		}
+		result := map[string]any{}
+		if err := json.Unmarshal(value, &result); err != nil {
+			return nil, err
+		}
+		for key, count := range summarizeStockHealth(riskItems) {
+			result[key] = count
+		}
+		rows, err := session.tx.Query(session.ctx, `SELECT to_char(s.date,'YYYY-MM-DD'),sum(s.quantity_milli)::bigint
+FROM sales_records s
+WHERE s.organization_id=$1 AND (cardinality($2::uuid[])=0 OR s.branch_id=ANY($2::uuid[]))
+GROUP BY s.date ORDER BY s.date`, session.org, session.branches)
+		if err != nil {
+			return nil, err
+		}
+		var sales []dashboardSalesObservation
+		for rows.Next() {
+			var observation dashboardSalesObservation
+			if err := rows.Scan(&observation.Date, &observation.QuantityMilli); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			sales = append(sales, observation)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		rows.Close()
+		sales = aggregateDashboardSales(sales)
+		var totalSalesMilli int64
+		for _, observation := range sales {
+			totalSalesMilli += observation.QuantityMilli
+		}
+		result["sales_series"] = sales
+		result["sales_total_milli"] = totalSalesMilli
+		return result, nil
 	})
 	api.route(router, "GET", "/audit", "admin", func(session *session, request *http.Request, _ []byte) (any, error) {
 		limit, offset := bounds(request)

@@ -154,6 +154,16 @@ func Subject(ctx context.Context) string {
 	return p.Subject
 }
 
+// Reauthenticate verifies the current bearer token or BFF session again and
+// rejects a stream if its authenticated subject changed.
+func (s *Service) Reauthenticate(request *http.Request, expectedSubject string) int {
+	principal, _, err := s.authenticate(request)
+	if err != nil || principal.Subject == "" || principal.Subject != expectedSubject {
+		return http.StatusUnauthorized
+	}
+	return 0
+}
+
 func (s *Service) authenticate(r *http.Request) (Principal, bool, error) {
 	if value := r.Header.Get("Authorization"); value != "" {
 		parts := strings.Fields(value)

@@ -26,6 +26,7 @@ it("archives with an explicit lifecycle version and confirms the persisted trans
   const { fetcher } = mount(async () => json(saved(true, 2)));
   const button = await screen.findByRole("button", { name: "Archive" });
   fireEvent.click(button);
+  fireEvent.click(await screen.findByRole("button", { name: "Confirm archive" }));
   await waitFor(() => expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1));
   const [, init] = fetcher.mock.calls[0];
   expect(JSON.parse(String(init?.body))).toEqual({ expected_version: 1 });
@@ -47,6 +48,7 @@ it("retains the original attempt when the directory becomes unreadable before co
   let finish!: (value: Response) => void;
   const { client } = mount(async () => new Promise<Response>((resolve) => { finish = resolve; }), { readReady: () => ready });
   fireEvent.click(await screen.findByRole("button", { name: "Archive" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Confirm archive" }));
   await waitFor(() => expect(finish).toBeDefined());
   ready = false;
   await act(async () => { finish(json(saved(true, 2))); });
@@ -67,6 +69,7 @@ it("refreshes denied access without stripping the shared session membership snap
   const fresh = { subject: "catalog-owner", memberships: [{ id: org, organization_id: org, name: "Saved organization", role: "organization_admin", branch_ids: [] }] };
   const { client } = mount(async () => json({}, 403), { read: async () => json(fresh) });
   fireEvent.click(await screen.findByRole("button", { name: "Archive" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Confirm archive" }));
   fireEvent.click(await screen.findByRole("button", { name: "Refresh lifecycle access" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "Retry lifecycle request" })).toBeEnabled());
   expect(client.getQueryData(["me"])).toEqual(fresh);
@@ -76,6 +79,7 @@ it("does not restore a previous actor's access when a permission refresh complet
   let finish!: (value: Response) => void;
   const { client } = mount(async () => json({}, 403), { read: async () => new Promise<Response>((resolve) => { finish = resolve; }) });
   fireEvent.click(await screen.findByRole("button", { name: "Archive" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Confirm archive" }));
   fireEvent.click(await screen.findByRole("button", { name: "Refresh lifecycle access" }));
   await waitFor(() => expect(finish).toBeDefined());
   const replacement = { subject: "replacement-actor", memberships: [{ organization_id: org, role: "organization_admin", branch_ids: [] }] };
@@ -91,6 +95,7 @@ it("keeps an uncertain archive request immutable through same-key retry", async 
   let count = 0;
   const { fetcher } = mount(async () => ++count === 1 ? json({}, 503) : json(saved(true, 2)));
   fireEvent.click(await screen.findByRole("button", { name: "Archive" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Confirm archive" }));
   const retry = await screen.findByRole("button", { name: "Retry lifecycle request" });
   fireEvent.click(retry);
   await waitFor(() => expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(2));
@@ -103,6 +108,7 @@ it("retains an unconfirmed lifecycle response when persisted state does not matc
   let finish!: (value: Response) => void;
   const { fetcher } = mount(async () => new Promise<Response>((resolve) => { finish = resolve; }));
   fireEvent.click(await screen.findByRole("button", { name: "Archive" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Confirm archive" }));
   await waitFor(() => expect(finish).toBeDefined());
   await act(async () => { finish(json(saved(false, 2))); });
   expect(await screen.findByRole("button", { name: "Retry lifecycle request" })).toBeEnabled();
@@ -113,6 +119,7 @@ it("reconciles the original archive key after a fresh row already shows archived
   let count = 0;
   const { fetcher, show } = mount(async () => ++count === 1 ? json({}, 503) : json(saved(true, 2)));
   fireEvent.click(await screen.findByRole("button", { name: "Archive" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Confirm archive" }));
   await screen.findByRole("button", { name: "Retry lifecycle request" });
   show(true, 2);
   fireEvent.click(await screen.findByRole("button", { name: "Retry lifecycle request" }));
@@ -127,6 +134,7 @@ it("keeps a late actor's result unconfirmed and disables retry for a different a
   let finish!: (value: Response) => void;
   const { client } = mount(async () => new Promise<Response>((resolve) => { finish = resolve; }));
   fireEvent.click(await screen.findByRole("button", { name: "Archive" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Confirm archive" }));
   await waitFor(() => expect(finish).toBeDefined());
   await act(async () => {
     client.setQueryData(["me"], { subject: "different-owner", memberships: [{ organization_id: org, role: "organization_admin", branch_ids: [] }] });

@@ -7,7 +7,9 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
@@ -165,8 +167,27 @@ func (api *API) catalogRoutes(router chi.Router) {
 		return session.object("INSERT INTO branches(organization_id,name,code) VALUES($1,$2,$3) RETURNING id,name,code", session.org, input.Name, input.Code)
 	})
 	api.route(router, "GET", "/locations", "read", func(session *session, request *http.Request, _ []byte) (any, error) {
+		query, err := url.ParseQuery(request.URL.RawQuery)
+		if err != nil {
+			return nil, invalid("Invalid location filter parameters.")
+		}
+		branch, kind, search := query.Get("branch_id"), query.Get("kind"), strings.TrimSpace(query.Get("search"))
+		if branch != "" && !validID(branch) {
+			return nil, invalid("Invalid branch filter identifier.")
+		}
+		if branch != "" {
+			if err := session.branch(branch); err != nil {
+				return nil, err
+			}
+		}
+		if !utf8.ValidString(search) || utf8.RuneCountInString(search) > 200 {
+			return nil, invalid("Use at most 200 characters for location search.")
+		}
+		if kind != "" && kind != "shelf" && kind != "backroom" && kind != "warehouse" {
+			return nil, invalid("Choose a supported location kind.")
+		}
 		limit, offset := bounds(request)
-		return session.list("SELECT l.*,b.name AS branch_name FROM locations l JOIN branches b ON b.organization_id=l.organization_id AND b.id=l.branch_id WHERE l.organization_id=$1 AND (cardinality($2::uuid[])=0 OR l.branch_id=ANY($2::uuid[])) ORDER BY l.name,l.id LIMIT $3 OFFSET $4", session.org, session.branches, limit, offset)
+		return session.list("SELECT l.*,b.name AS branch_name FROM locations l JOIN branches b ON b.organization_id=l.organization_id AND b.id=l.branch_id WHERE l.organization_id=$1 AND (cardinality($2::uuid[])=0 OR l.branch_id=ANY($2::uuid[])) AND (NULLIF($5,'')::uuid IS NULL OR l.branch_id=NULLIF($5,'')::uuid) AND ($6='' OR strpos(lower(l.name),lower($6))>0 OR strpos(lower(l.id::text),lower($6))>0) AND ($7='' OR l.kind=$7) ORDER BY l.name,l.id LIMIT $3 OFFSET $4", session.org, session.branches, limit, offset, branch, search, kind)
 	})
 	api.route(router, "POST", "/locations", "admin", func(session *session, _ *http.Request, data []byte) (any, error) {
 		var input struct {

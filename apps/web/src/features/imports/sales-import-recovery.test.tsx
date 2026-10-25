@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -41,15 +41,17 @@ function mount(post: () => Promise<Response> = async () => success()) {
   });
   vi.stubGlobal("fetch", fetch);
   render(<QueryClientProvider client={client}><OrganizationContext><Workspace /></OrganizationContext></QueryClientProvider>);
+  const launcher = screen.queryByRole("button", { name: "Import sales data" });
+  if (launcher) fireEvent.click(launcher);
   return { client, posts: () => fetch.mock.calls.filter(([, init]) => init?.method === "POST"), setIdentity: (value: unknown) => { freshIdentity = value; } };
 }
 
-async function review() {
+async function review(text = csv) {
   await screen.findByRole("option", { name: "Central" });
   await userEvent.selectOptions(await screen.findByLabelText("Import branch"), branch);
   await userEvent.type(screen.getByLabelText("Import source label"), "Private January export");
-  const file = new File([csv], "sales.csv", { type: "text/csv" });
-  Object.defineProperty(file, "arrayBuffer", { value: async () => new TextEncoder().encode(csv).buffer });
+  const file = new File([text], "sales.csv", { type: "text/csv" });
+  Object.defineProperty(file, "arrayBuffer", { value: async () => new TextEncoder().encode(text).buffer });
   await userEvent.upload(screen.getByLabelText("Sales CSV file"), file);
   await userEvent.click(await screen.findByRole("button", { name: "Review sales rows" }));
 }
@@ -61,16 +63,18 @@ async function send() {
 async function remount() {
   await userEvent.click(screen.getByRole("button", { name: "Toggle import workspace" }));
   await userEvent.click(screen.getByRole("button", { name: "Toggle import workspace" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Import sales data" }));
 }
 
 it("retries a lost import response with the original exact rows and idempotency key", async () => {
   let calls = 0;
   const fixture = mount(async () => { if (++calls === 1) throw new TypeError("Network interrupted"); return success(); });
-  await review();
+  await review(`source_id,product_id,date,quantity\n00001,${product},2026-01-01,1.001`);
   await send();
   const retry = await screen.findByRole("button", { name: "Retry original import" });
   expect(screen.getByLabelText("Import source label")).toBeDisabled();
   expect(screen.getByLabelText("Sales CSV file")).toBeDisabled();
+  expect(screen.getByLabelText("Quantity values in file")).toBeDisabled();
   await userEvent.click(retry);
   expect(await screen.findByRole("status")).toHaveTextContent("1 inserted, 0 duplicates");
   const requests = fixture.posts();
@@ -79,7 +83,7 @@ it("retries a lost import response with the original exact rows and idempotency 
   const originalKey = (requests[0][1]?.headers as Headers).get("Idempotency-Key");
   expect(originalKey).toMatch(/^[0-9a-f-]{36}$/i);
   expect((requests[1][1]?.headers as Headers).get("Idempotency-Key")).toBe(originalKey);
-  expect(JSON.parse(requests[1][1]?.body as string)).toEqual({ source: "Private January export", rows: [{ source_id: "00001", branch_id: branch, product_id: product, date: "2026-01-01", quantity_milli: 0 }] });
+  expect(JSON.parse(requests[1][1]?.body as string)).toEqual({ source: "Private January export", rows: [{ source_id: "00001", branch_id: branch, product_id: product, date: "2026-01-01", quantity_milli: 1001 }] });
 });
 
 it("recovers the original import after the feature remounts without retaining the CSV in browser storage", async () => {
@@ -203,6 +207,7 @@ it("does not expose or retry a previous account's import in another subject or o
   await act(async () => fixture.client.setQueryData(["me"], identity("inventory_operator", [], "other-account")));
   await waitFor(() => expect(screen.queryByText(/Private January export/)).not.toBeInTheDocument());
   expect(screen.queryByRole("table", { name: "Reviewed sales rows" })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Import sales data" }));
   expect(screen.getByRole("button", { name: "Retry original import" })).toBeDisabled();
   await userEvent.click(screen.getByRole("button", { name: "Switch organization" }));
   expect(screen.queryByText(/Private January export/)).not.toBeInTheDocument();

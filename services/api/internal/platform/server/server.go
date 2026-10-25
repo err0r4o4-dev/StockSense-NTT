@@ -94,6 +94,7 @@ func New(pool *pgxpool.Pool, cfg Config) (http.Handler, error) {
 	} else {
 		authentication.RegisterRoutes(router)
 		api := application.New(pool, cfg.WorkerURL, cfg.WorkerToken, auth.Subject)
+		api.SetStreamReauthenticator(authentication.Reauthenticate)
 		router.Handle("/api/v1/*", authentication.Middleware(api.Handler()))
 	}
 	return router, nil

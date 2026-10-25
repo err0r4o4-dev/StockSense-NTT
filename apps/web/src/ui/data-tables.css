@@ -1,0 +1,34 @@
+.app-shell .table-wrap { max-width: 100%; }
+.app-shell table { width: 100%; }
+.app-shell td { overflow-wrap: normal; min-width: 100px; max-width: 320px; }
+.app-shell td:not(.numeric-cell) { word-break: normal; }
+.app-shell th { white-space: normal; min-width: 110px; max-width: 260px; }
+.app-shell .numeric-cell { min-width: 100px; white-space: nowrap; }
+.table-identity { display: block; min-width: 140px; max-width: 280px; }
+.table-identity .table-primary, .table-identity .table-secondary { overflow-wrap: anywhere; }
+.table-identity .table-primary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.table-identity .table-secondary { display: block; }
+.table-reference { display: inline-block; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table-date { display: block; min-width: 140px; white-space: nowrap; }
+.table-date > span { display: block; }
+.table-date .table-secondary { color: var(--ss-muted); font-size: 12px; margin-top: 4px; }
+.table-zone { font-size: 11px; }
+.table-summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 280px; min-width: 140px; overflow: hidden; overflow-wrap: anywhere; }
+.record-details-control { display: block; }
+.record-details-control > button { min-height: 44px; white-space: nowrap; }
+.data-detail-fields { display: grid; gap: 20px 24px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+.data-detail-fields > div { min-width: 0; }
+.data-detail-fields dt { color: var(--ss-muted); font-size: 13px; margin-bottom: 6px; }
+.data-detail-fields dd { margin: 0; overflow-wrap: anywhere; }
+.data-detail-fields .data-detail-fields { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.copy-value { align-items: start; display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.full-reference { flex: 1; min-width: 120px; overflow-wrap: anywhere; user-select: text; }
+.copy-value .icon-button { border: 1px solid var(--ss-line); border-radius: 8px; color: var(--ss-primary-deep); height: 44px; min-width: 44px; }
+.copy-feedback { color: var(--ss-muted); flex-basis: 100%; font-size: 12px; }
+.quantity-positive { color: var(--ss-primary-deep); }
+.quantity-negative { color: var(--ss-danger); }
+@media (max-width: 560px) {
+  .data-detail-fields { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .app-shell :is(th, td) { padding: 12px; }
+  .table-identity { min-width: 140px; max-width: 220px; }
+}

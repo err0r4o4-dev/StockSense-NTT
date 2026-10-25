@@ -3,8 +3,8 @@ package application
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
-	"fmt"
 	"net/http/httptest"
 	"os"
 	"testing"
@@ -35,7 +35,7 @@ func newOperationalFixture(t *testing.T) operationalFixture {
 	fixture.call = func(method, path string, body any, key string) (int, map[string]any) {
 		t.Helper()
 		if key == "" {
-			key = fmt.Sprintf("count-test-%d", time.Now().UnixNano())
+			key = "count-test-" + rand.Text()
 		}
 		request := httptest.NewRequest(method, "/api/v1"+path, bytes.NewReader(jsonBytes(body)))
 		request.Header.Set("X-Organization-ID", fixture.org)

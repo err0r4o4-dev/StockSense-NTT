@@ -27,14 +27,17 @@ it("keeps an uncertain transfer submission and retries the same request after sw
   client.setQueryData(["organizations"], { items: [{ id: organization, role: "inventory_operator" }] });
   render(<I18nProvider initialLocale="en"><QueryClientProvider client={client}><MemoryRouter><OrganizationContext><LanguageSelect /><WorkflowSubmit noun="transfers" /></OrganizationContext></MemoryRouter></QueryClientProvider></I18nProvider>);
 
-  const input = await screen.findByLabelText("Transfer ID");
+  await userEvent.click(await screen.findByRole("button", { name: "Submit transfer" }));
+  const input = screen.getByLabelText("Transfer ID");
   await userEvent.type(input, id);
   await userEvent.click(screen.getByRole("button", { name: "Submit transfer" }));
   await screen.findByRole("button", { name: "Retry same submission" });
   const first = fetcher.mock.calls.find(([, options]) => options?.method === "POST");
   const firstKey = new Headers(first?.[1]?.headers).get("Idempotency-Key");
 
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
   await userEvent.click(screen.getByRole("button", { name: "TH" }));
+  await userEvent.click(screen.getByRole("button", { name: "ส่งคำขอโอนย้าย" }));
   expect(input).toHaveValue(id);
   expect(input).toBeDisabled();
   expect(screen.getByRole("alert")).toHaveTextContent("ยังยืนยันผลการส่งคำขอไม่ได้");

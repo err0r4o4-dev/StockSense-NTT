@@ -7,6 +7,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as discovery from 'aws-cdk-lib/aws-servicediscovery';
+import * as sns from 'aws-cdk-lib/aws-sns';
 import { Construct } from 'constructs';
 import { StagingFoundationStack } from './staging-foundation-stack.js';
 
@@ -31,6 +32,14 @@ export class StagingApplicationStack extends cdk.Stack {
     const artifactVersion = parameter('ApiArtifactVersion', 'Immutable S3 object version for the reviewed Lambda zip.');
     const imageDigest = (name: string) => parameter(name, 'Reviewed Linux x86_64 image digest in the foundation repository.', { allowedPattern: '^sha256:[a-f0-9]{64}$' });
     const workerDigest = imageDigest('WorkerImageDigest');
+    const bedrockEnabled = parameter('BedrockEnabled', 'Explicit approval for paid Nova Micro APAC inference on the private worker.', {
+      default: 'false', allowedValues: ['false', 'true'],
+    });
+    const bedrockActive = new cdk.CfnCondition(this, 'BedrockActive', {
+      expression: cdk.Fn.conditionEquals(bedrockEnabled, 'true'),
+    });
+    const modelId = 'apac.amazon.nova-micro-v1:0';
+    const profileArn = this.formatArn({ service: 'bedrock', resource: 'inference-profile', resourceName: modelId, arnFormat: cdk.ArnFormat.SLASH_RESOURCE_NAME });
     const origin = cdk.Fn.join('', ['https://', foundation.distribution.attrDomainName]);
     const cluster = foundation.cluster;
     const logGroup = (name: string) => new logs.LogGroup(this, name, {
@@ -41,10 +50,30 @@ export class StagingApplicationStack extends cdk.Stack {
       cpu: 1024, memoryLimitMiB: 2048,
       runtimePlatform: { cpuArchitecture: ecs.CpuArchitecture.X86_64, operatingSystemFamily: ecs.OperatingSystemFamily.LINUX },
     });
+    // Verified profile destinations. Recheck AWS GetInferenceProfile before changing
+    // model, routing or the matching regional price snapshot.
+    const bedrockPolicy = new iam.Policy(this, 'WorkerBedrockPolicy', {
+      statements: [
+        new iam.PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: [profileArn] }),
+        new iam.PolicyStatement({
+          actions: ['bedrock:InvokeModel'],
+          resources: ['ap-southeast-1', 'ap-southeast-2', 'ap-south-1', 'ap-northeast-1', 'ap-northeast-2', 'ap-northeast-3'].map((region) =>
+            this.formatArn({ service: 'bedrock', region, account: '', resource: 'foundation-model', resourceName: 'amazon.nova-micro-v1:0', arnFormat: cdk.ArnFormat.SLASH_RESOURCE_NAME })),
+          conditions: { StringEquals: { 'bedrock:InferenceProfileArn': profileArn } },
+        }),
+      ],
+    });
+    bedrockPolicy.attachToRole(workerTask.taskRole);
+    (bedrockPolicy.node.defaultChild as iam.CfnPolicy).cfnOptions.condition = bedrockActive;
     workerTask.addContainer('forecast', {
       // Digest parameters are unresolved during synth, so preserve @ explicitly.
       containerName: 'forecast', image: ecs.ContainerImage.fromRegistry(`${foundation.workerRepository.repositoryUri}@${workerDigest}`),
-      environment: { HOST: '0.0.0.0', PORT: '8090' },
+      environment: {
+        HOST: '0.0.0.0', PORT: '8090', AWS_REGION: this.region,
+        AI_EXPLANATION_PROVIDER: cdk.Fn.conditionIf(bedrockActive.logicalId, 'bedrock', 'disabled').toString(),
+        BEDROCK_LIVE_INFERENCE_ENABLED: bedrockEnabled, BEDROCK_MODEL_ID: modelId,
+        BEDROCK_INPUT_USD_PER_MILLION_TOKENS: '0.047', BEDROCK_OUTPUT_USD_PER_MILLION_TOKENS: '0.188',
+      },
       secrets: { AI_WORKER_TOKEN: ecs.Secret.fromSecretsManager(foundation.workerToken) },
       portMappings: [{ containerPort: 8090 }],
       logging: ecs.LogDrivers.awsLogs({ streamPrefix: 'forecast', logGroup: workerLogs }),
@@ -109,17 +138,32 @@ export class StagingApplicationStack extends cdk.Stack {
       defaultRouteSettings: { throttlingRateLimit: 5, throttlingBurstLimit: 10 },
       accessLogSettings: { destinationArn: accessLogs.logGroupArn, format: '{"requestId":"$context.requestId","routeKey":"$context.routeKey","status":"$context.status","responseLength":"$context.responseLength"}' },
     });
-    new cloudwatch.Alarm(this, 'ApiErrors', {
+    const apiErrors = new cloudwatch.Alarm(this, 'ApiErrors', {
       metric: new cloudwatch.Metric({ namespace: 'AWS/Lambda', metricName: 'Errors', dimensionsMap: { FunctionName: api.ref }, statistic: 'Sum', period: cdk.Duration.minutes(5) }),
       threshold: 1, evaluationPeriods: 1, treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
     });
-    new cloudwatch.Alarm(this, 'DatabaseStorage', {
+    const databaseStorage = new cloudwatch.Alarm(this, 'DatabaseStorage', {
       metric: foundation.database.metricFreeStorageSpace(), threshold: 2 * 1024 ** 3, evaluationPeriods: 1,
       comparisonOperator: cloudwatch.ComparisonOperator.LESS_THAN_THRESHOLD,
     });
-    new cloudwatch.Alarm(this, 'WorkerMemory', { metric: worker.metricMemoryUtilization(), threshold: 85, evaluationPeriods: 2 });
+    const workerMemory = new cloudwatch.Alarm(this, 'WorkerMemory', { metric: worker.metricMemoryUtilization(), threshold: 85, evaluationPeriods: 2 });
+    const alerts = new sns.Topic(this, 'OperationalAlerts', { enforceSSL: true });
+    const alarms = [apiErrors, databaseStorage, workerMemory];
+    alerts.addToResourcePolicy(new iam.PolicyStatement({
+      principals: [new iam.ServicePrincipal('cloudwatch.amazonaws.com')], actions: ['sns:Publish'], resources: [alerts.topicArn],
+      conditions: {
+        StringEquals: { 'aws:SourceAccount': this.account },
+        ArnLike: { 'aws:SourceArn': [this.stackName, 'StockSenseStagingForecast'].map((name) => this.formatArn({ service: 'cloudwatch', resource: 'alarm', resourceName: `${name}-*`, arnFormat: cdk.ArnFormat.COLON_RESOURCE_NAME })) },
+      },
+    }));
+    for (const alarm of alarms) {
+      const resource = alarm.node.defaultChild as cloudwatch.CfnAlarm;
+      resource.alarmActions = [alerts.topicArn];
+      resource.okActions = [alerts.topicArn];
+    }
     for (const [name, value] of Object.entries({
       FrontendOrigin: origin, ClusterName: cluster.clusterName, WorkerServiceName: worker.serviceName,
+      OperationalAlertsTopicArn: alerts.topicArn,
       ApplicationSubnetIds: foundation.vpc.privateSubnets.map((subnet) => subnet.subnetId).join(','), ApiLogGroupName: apiLogs.logGroupName,
     })) new cdk.CfnOutput(this, name, { value });
   }

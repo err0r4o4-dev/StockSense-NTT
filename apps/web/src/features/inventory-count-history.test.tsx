@@ -39,14 +39,15 @@ const history = () => within(screen.getByRole("region", { name: "Saved count his
 it("shows all saved count lines and exact server provenance without additive calculations", async () => {
   const { fetcher } = mount(async () => response([saved()]));
   await screen.findByText("Saved count location 1", { selector: "strong" });
+  expect(history().queryByText(`Count ID: ${identifier(1)}`)).not.toBeInTheDocument();
   expect(history().getByText("Weekly physical reconciliation")).toBeInTheDocument();
   expect(history().getByText("saved-counter")).toBeInTheDocument();
   fireEvent.click(history().getByText("Inspect 2 counted products"));
-  const table = history().getByRole("table", { name: `Counted products for ${identifier(1)}` });
+  const table = history().getByRole("table", { name: "Counted products · Saved count location 1" });
   expect(within(table).getAllByRole("row")).toHaveLength(3);
   expect(within(table).getByRole("cell", { name: /0002 · Counted product 2/ })).toBeInTheDocument();
-  expect(within(table).getByRole("cell", { name: "-1,500" })).toBeInTheDocument();
-  expect(within(table).getByRole("cell", { name: "1,250" })).toBeInTheDocument();
+  expect(within(table).getByRole("cell", { name: "-1.5 product units" })).toBeInTheDocument();
+  expect(within(table).getByRole("cell", { name: "1.25 product units" })).toBeInTheDocument();
   expect(history().queryByRole("button", { name: "Apply snapshot" })).not.toBeInTheDocument();
   expect(fetcher.mock.calls.every(([, options]) => !options?.method || options.method === "GET")).toBe(true);
 });
@@ -56,7 +57,7 @@ it("uses sentinel pages, retries the current offset and forces latest-page refre
   const { client, fetcher } = mount(async (url) => denied ? new Response(JSON.stringify({ error: { message: "Private count diagnostic" } }), { status: 403 }) : response(url.searchParams.get("offset") === "20" ? [saved(21)] : Array.from({ length: 21 }, (_, index) => saved(index + 1))));
   await screen.findByText("Saved count location 20", { selector: "strong" });
   expect(screen.queryByText("Saved count location 21", { selector: "strong" })).not.toBeInTheDocument();
-  fireEvent.click(history().getByRole("button", { name: "Older counts" }));
+  fireEvent.click(history().getByRole("button", { name: "Next page" }));
   await screen.findByText("Saved count location 21", { selector: "strong" });
   denied = true;
   await act(async () => { await client.invalidateQueries({ queryKey: ["inventory-counts", organization] }); });
@@ -68,7 +69,7 @@ it("uses sentinel pages, retries the current offset and forces latest-page refre
   await screen.findByText("Saved count location 21", { selector: "strong" });
   fireEvent.click(history().getByRole("button", { name: "Refresh latest counts" }));
   await screen.findByText("Saved count location 1", { selector: "strong" });
-  const reads = fetcher.mock.calls.map(([url]) => new URL(String(url), "http://localhost"));
+  const reads = fetcher.mock.calls.map(([url]) => new URL(String(url), "http://localhost")).filter((url) => url.pathname.endsWith("/inventory/counts"));
   expect(reads.every((url) => url.searchParams.get("limit") === "21")).toBe(true);
   expect(reads.map((url) => url.searchParams.get("offset"))).toEqual(["0", "20", "20", "20", "0"]);
 });
@@ -150,6 +151,9 @@ it.each(["apply", "cancel"] as const)("refreshes validated history after an auth
   }, organization, "inventory_operator");
   const button = await history().findByRole("button", { name: operation === "apply" ? "Apply snapshot" : "Cancel draft" });
   fireEvent.click(button);
+  const confirmation = screen.getByRole("dialog", { name: operation === "apply" ? "Apply snapshot" : "Cancel draft" });
+  expect(fetcher.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
+  fireEvent.click(within(confirmation).getByRole("button", { name: operation === "apply" ? "Apply snapshot" : "Cancel draft" }));
   await history().findByText(operation === "apply" ? "applied" : "cancelled", { exact: true });
   expect(history().queryByRole("button", { name: "Apply snapshot" })).not.toBeInTheDocument();
   expect(history().queryByRole("button", { name: "Cancel draft" })).not.toBeInTheDocument();
@@ -159,7 +163,7 @@ it.each(["apply", "cancel"] as const)("refreshes validated history after an auth
 it("resets count pages and conceals old results on organization changes", async () => {
   const { fetcher } = mount(async (url, options) => new Headers(options?.headers).get("X-Organization-ID") === otherOrganization ? response([]) : response(url.searchParams.get("offset") === "20" ? [saved(21)] : Array.from({ length: 21 }, (_, index) => saved(index + 1))));
   await screen.findByText("Saved count location 20", { selector: "strong" });
-  fireEvent.click(history().getByRole("button", { name: "Older counts" }));
+  fireEvent.click(history().getByRole("button", { name: "Next page" }));
   await screen.findByText("Saved count location 21", { selector: "strong" });
   fireEvent.click(screen.getByRole("button", { name: "Switch count organization" }));
   await history().findByText("No saved counts on this page. Create a draft count when authorized, refresh latest counts or return to a newer page.");

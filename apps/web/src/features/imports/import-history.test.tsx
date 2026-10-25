@@ -6,6 +6,18 @@ import { ImportHistory } from "./import-history";
 
 const organization = "00000000-0000-4000-8000-000000000001";
 const other = "00000000-0000-4000-8000-000000000002";
+
+it("opens complete import provenance without widening the summary or starting another job", async () => {
+  const fetcher = vi.fn(async () => new Response(JSON.stringify({ items: [saved()] })));
+  mount(fetcher);
+  const table = await screen.findByRole("table", { name: "Saved sales import history" });
+  expect(within(table).queryByRole("columnheader", { name: "Job ID" })).not.toBeInTheDocument();
+  await userEvent.click(within(table).getByRole("button", { name: "View details" }));
+  const dialog = screen.getByRole("dialog", { name: "Import details" });
+  expect(within(dialog).getByText(saved().id)).toBeVisible();
+  expect(within(dialog).getByText("saved-cognito-subject")).toBeVisible();
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
 const saved = (number = 1) => ({
   id: `00000000-0000-4000-8000-${String(number).padStart(12, "0")}`,
   organization_id: organization, source: `Saved export ${number}`, row_count: number, submitted_count: number + 1,
@@ -36,11 +48,11 @@ it("loads only the active tenant's persisted import records with honest capped l
   expect(table).not.toHaveTextContent("Saved export 21");
   expect(within(table).getByRole("columnheader", { name: "Inserted rows" })).toBeVisible();
   expect(screen.getByText(/latest 100/i)).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "Next history rows" }));
+  await userEvent.click(screen.getByRole("button", { name: "Next page" }));
   expect(table).toHaveTextContent("Saved export 21");
   expect(within(table).getAllByRole("row")).toHaveLength(2);
-  expect(screen.getByRole("button", { name: "Next history rows" })).toBeDisabled();
-  await userEvent.click(screen.getByRole("button", { name: "Previous history rows" }));
+  expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+  await userEvent.click(screen.getByRole("button", { name: "Previous page" }));
   expect(table).toHaveTextContent("Saved export 1");
   expect(fetcher).toHaveBeenCalledTimes(1);
   const [url, init] = fetcher.mock.calls[0];
@@ -70,7 +82,8 @@ it("preserves legacy committed jobs without inventing submitted counts, duplicat
   expect(cells[2]).toHaveTextContent("Not recorded");
   expect(cells[3]).toHaveTextContent("0");
   expect(cells[4]).toHaveTextContent("Not recorded");
-  expect(cells[8]).toHaveTextContent("Not recorded");
+  await userEvent.click(within(table).getByRole("button", { name: "View details" }));
+  expect(screen.getByRole("dialog", { name: "Import details" })).toHaveTextContent("Not recorded");
 });
 
 it.each([403, 503])("shows safe retryable history error %s without presenting cached rows", async (status) => {

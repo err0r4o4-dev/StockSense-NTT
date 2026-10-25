@@ -1,3 +1,4 @@
+import { Select } from "../ui/select";
 import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -8,7 +9,7 @@ import { ApiError, apiRequest } from "../lib/api";
 import { Field, fieldClass, useOrganization } from "../app";
 import { ValidatedReferenceSelect } from "./validated-reference-select";
 
-type Resource = Record<string, unknown> & { id?: string; name?: string; sku?: string; code?: string };
+type Resource = Record<string, unknown> & { id?: string; name?: string; sku?: string; code?: string; branch_name?: string; kind?: string };
 type ResourceName = "branches" | "locations" | "products" | "suppliers" | "product-categories";
 
 const PAGE_SIZE = 20;
@@ -24,7 +25,8 @@ function accessDenied(error: unknown) { return error instanceof ApiError && (err
 function resourceLabel(resource: Resource) {
   const primary = resource.name ?? resource.sku ?? resource.code ?? resource.id;
   const secondary = resource.sku ?? resource.code;
-  return secondary && secondary !== primary ? `${primary} (${secondary})` : String(primary);
+  const base = secondary && secondary !== primary ? `${primary} (${secondary})` : String(primary);
+  return resource.branch_name ? `${resource.branch_name} · ${base}${resource.kind ? ` (${resource.kind})` : ""}` : base;
 }
 
 export interface ReferenceSelectProps<T extends FieldValues> {
@@ -81,8 +83,8 @@ function DefaultReferenceSelect<T extends FieldValues>({
   }, [options, currentMissing]);
 
   return (
-    <><Field label={label} error={error ?? help}>
-      <select
+    <><Field label={label} error={error ?? (query.isPending ? undefined : help)}>
+      <Select
         className={fieldClass}
         disabled={disabled || query.isPending || query.isError || (!options.length && !current)}
         {...registration}
@@ -96,8 +98,9 @@ function DefaultReferenceSelect<T extends FieldValues>({
             {resourceLabel(item)}
           </option>
         ))}
-      </select>
+      </Select>
     </Field>
+    {query.isPending && <p className="field-help" role="status"><Text value="Loading choices…" /></p>}
     {query.isError && <button type="button" className="button" onClick={() => void query.refetch()}><Text value="Retry loading" />{" "}{resource}</button>}
     </>
   );
@@ -155,7 +158,10 @@ function PaginatedReferenceSelect<T extends FieldValues>({
   const [quarantined, setQuarantined] = useState(false);
 
   const query = useInfiniteQuery({
-    queryKey: search === undefined ? [resource, organizationId, "paginated"] : [resource, organizationId, "paginated", search],
+    // InfiniteQuery owns fetching each page; the validated selector owns an
+    // entire page envelope with a normal Query. Their query functions cannot
+    // share an entry, even though both expose pages/pageParams to consumers.
+    queryKey: [resource, organizationId, "paginated", { observer: "infinite" }, ...(search === undefined ? [] : [search])],
     enabled: Boolean(organizationId) && !quarantined,
     // A changed search starts at page zero, including when returning to a prior
     // term. Ordinary reference consumers retain their existing cache lifetime.
@@ -223,7 +229,7 @@ function PaginatedReferenceSelect<T extends FieldValues>({
   return (
     <div className="reference-select-group" style={{ display: "grid", gap: "0.5rem" }}>
       <Field label={label} error={error ?? help}>
-        <select
+        <Select
           className={fieldClass}
           disabled={disabled || denied || query.isPending || (query.isError && !query.data) || (!uniqueOptions.length && !currentMissing)}
           {...registration}
@@ -251,7 +257,7 @@ function PaginatedReferenceSelect<T extends FieldValues>({
               {resourceLabel(item)}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
 
       {(denied || (query.isError && !query.data)) && (

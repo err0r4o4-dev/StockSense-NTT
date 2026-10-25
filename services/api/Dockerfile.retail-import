@@ -1,0 +1,20 @@
+# The production build is based on the reviewed migration runtime already
+# present in the staging ECR repository. The local tag below points at that
+# reviewed image for the operator build; the immutable digest is recorded in
+# .local/retail-bulk/import-image.json after publish.
+FROM golang:1.27-alpine AS build
+WORKDIR /src
+COPY services/api/go.mod services/api/go.sum ./services/api/
+WORKDIR /src/services/api
+RUN go mod download
+WORKDIR /src
+COPY services/api ./services/api
+WORKDIR /src/services/api
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o /out/retail-import ./cmd/retail-import
+
+FROM stocksense-ntt-migrate:staging-migration-20261023-164624
+USER root
+COPY --from=build /out/retail-import /app/retail-import
+RUN chown stocksense:stocksense /app/retail-import
+USER stocksense
+ENTRYPOINT ["/app/retail-import"]

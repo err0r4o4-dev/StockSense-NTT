@@ -1,11 +1,14 @@
 import { ErrorText } from "../../i18n/error-text";
-import { formatDate, formatNumber, type Locale } from "../../i18n/core";
+import { formatDate, formatMoney, type Locale } from "../../i18n/core";
+import { StatusBadge } from "../../ui/status-badge";
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
 import type { ReactNode } from "react";
 import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { ApiError, apiRequest } from "../../lib/api";
 import { useOrganization } from "../../app";
+import { AsyncState, PaginationBar } from "../../ui/operational-primitives";
+import { CopyValue, DetailFields, RecordDetails } from "../../ui/table-content";
 
 export const pageSize = 20;
 export type Collection<T> = { items: T[]; next_offset: number | null };
@@ -62,18 +65,14 @@ export function useRefreshApprovals() {
 
 export function CollectionState<T>({ query, empty, children }: { query: UseQueryResult<Collection<T>, Error>; empty: string; children: (items: T[]) => ReactNode }) {
   const { t: tr } = useI18n();
-  if (query.isPending) return <p className="state" role="status"><Text value="Loading operational data…" /></p>;
-  if (query.isError) return <div className="state error" role="alert"><div><strong>{query.error instanceof ApiError && query.error.status === 403 ? tr("Permission required") : tr("Unable to load records")}</strong><p>{<ErrorText error={query.error} />}</p></div><button type="button" onClick={() => void query.refetch()}><Text value="Retry" /></button></div>;
-  if (!query.data.items.length) return <p className="state empty">{tr(empty)}</p>;
+  if (query.isPending) return <AsyncState status="loading" loading={<Text value="Loading operational data…" />} />;
+  if (query.isError) return <AsyncState status="error" error={<><strong>{query.error instanceof ApiError && query.error.status === 403 ? tr("Permission required") : tr("Unable to load records")}</strong><p><ErrorText error={query.error} /></p></>} retryLabel={<Text value="Retry" />} onRetry={() => void query.refetch()} />;
+  if (!query.data.items.length) return <AsyncState status="empty" empty={tr(empty)} />;
   return <>{children(query.data.items)}</>;
 }
 
 export function Pagination({ offset, next, onChange, busy, label }: { offset: number; next: number | null; onChange: (value: number) => void; busy: boolean; label: string }) {
-  return <nav className="approval-pagination" aria-label={label}>
-    <button type="button" disabled={busy || offset === 0} onClick={() => onChange(Math.max(0, offset - pageSize))}><Text value="Previous page" /></button>
-    <span><Text value="Page" />{" "}{Math.floor(offset / pageSize) + 1}</span>
-    <button type="button" disabled={busy || next === null} onClick={() => next !== null && onChange(next)}><Text value="Next page" /></button>
-  </nav>;
+  return <PaginationBar label={label} page={Math.floor(offset / pageSize) + 1} previousDisabled={busy || offset === 0} nextDisabled={busy || next === null} onPrevious={() => onChange(Math.max(0, offset - pageSize))} onNext={() => { if (next !== null) onChange(next); }} />;
 }
 
 export function MutationError({ error }: { error: Error | null }) {
@@ -89,8 +88,9 @@ export function OrderFacts({ order }: { order: PurchaseOrder }) {
   const { t: tr, locale } = useI18n();
   return <dl className="approval-facts">
     <div><dt><Text value="Receiving location" /></dt><dd>{order.location_name}</dd></div>
-    <div><dt><Text value="Server total" /></dt><dd>{formatNumber(order.total_minor, locale)} {order.currency} {" "}<Text value="minor units" /></dd></div>
-    <div><dt><Text value="Document" /></dt><dd><Text value="Version" />{" "}{order.version} · {tr(order.status === "pending_approval" ? "pending" : order.status)}</dd></div>
+    <div><dt><Text value="Order total" /></dt><dd>{formatMoney(order.total_minor, order.currency, locale)}</dd></div>
+    <div><dt><Text value="Document" /></dt><dd><Text value="Version" />{" "}{order.version} · <StatusBadge value={order.status} /></dd></div>
     <div><dt><Text value="Expected date" /></dt><dd>{order.expected_date ? formatDate(order.expected_date.slice(0, 10), locale) : tr("Not set")}</dd></div>
+    <div><dt>{tr("Technical details")}</dt><dd><RecordDetails title={tr("Order technical details")}><DetailFields fields={[["Order ID", <CopyValue value={order.id} label="Order ID" />], ["Supplier ID", <CopyValue value={order.supplier_id} label="Supplier ID" />], ["Receiving location ID", <CopyValue value={order.location_id} label="Location ID" />]]} /></RecordDetails></dd></div>
   </dl>;
 }

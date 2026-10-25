@@ -1,0 +1,172 @@
+{
+  "generated_date": "2026-10-25",
+  "data_kind": "synthetic",
+  "operationally_executed": false,
+  "files": [
+    {
+      "file": "approval-policy.json",
+      "bytes": 273,
+      "sha256": "73e38a9b44be3efacfd752d94a36d1a7fc8166ec2555860e61b372cfca5b65a0"
+    },
+    {
+      "file": "aws-video-talking-points.json",
+      "bytes": 2455,
+      "sha256": "91f285a8437b768bb5d3b55707094bbdbdf902a30de34b23cf21e6886fe53f5c"
+    },
+    {
+      "file": "branches.csv",
+      "bytes": 89,
+      "sha256": "ba3a32183f1574221838575b9b2f15a1263a28fc428cdfbfb321098957ab0c5d"
+    },
+    {
+      "file": "demo-context.json",
+      "bytes": 1571,
+      "sha256": "85ad00a3bf9922c1e5427dba2a374f62535f5083134998be2743fe07abbd86b9"
+    },
+    {
+      "file": "forecast-results.json",
+      "bytes": 9251,
+      "sha256": "a3ad204a561914ce738d4a00925f7930f6d191dc1a96796224c99913c18f21fb"
+    },
+    {
+      "file": "forecast-summary.csv",
+      "bytes": 828,
+      "sha256": "4e8e5c2a7dd3e4efb928574fec5cc780502f673083bde6aeb3112d697161602b"
+    },
+    {
+      "file": "inventory-snapshot.csv",
+      "bytes": 494,
+      "sha256": "aaea2ecfa42bc9612a5cac537b45d8d97e5c78cf228718be531e09a722f57ecb"
+    },
+    {
+      "file": "locations.csv",
+      "bytes": 282,
+      "sha256": "cf699eb2e5ec87dbba1fa3ed1486947b4ea7bb1afc6f804cd0a281a70c141b0f"
+    },
+    {
+      "file": "operational-scenarios.json",
+      "bytes": 3362,
+      "sha256": "dbaf04d829fbe53579f4bca686baf660c1c076a4b5077970140261ab1e35ffac"
+    },
+    {
+      "file": "products.csv",
+      "bytes": 290,
+      "sha256": "ab3b8ecf7d80598934b1545481c0a56e60e1b9ef17756f1be6151408bd499114"
+    },
+    {
+      "file": "provenance.json",
+      "bytes": 1748,
+      "sha256": "3e695f1d98d8e606f80e44db52c110daf4bdd3d58f6f004121786859f89270a3"
+    },
+    {
+      "file": "README.th.md",
+      "bytes": 11597,
+      "sha256": "f6d53ad43a6221b53ed3ccb74e36119fb524e5158790e83f421163f13a8430cd"
+    },
+    {
+      "file": "sales-import-sku-bkk-01.csv",
+      "bytes": 13589,
+      "sha256": "cf1eee64e2c71c4f10c4370430475868042ae1c2c757c7329d87fc320a2446e9"
+    },
+    {
+      "file": "sales-import-sku-cm-01.csv",
+      "bytes": 13427,
+      "sha256": "dbdb60880bc8ec2383aa83458bdb17fb15db49d8dfab3d8a362bd6a7fa052344"
+    },
+    {
+      "file": "saved-references.template.csv",
+      "bytes": 300,
+      "sha256": "00b1089f9e4a2629fa556614b04389db8d5fd52710f01f7f2c870fc7b4266430"
+    },
+    {
+      "file": "supplier-products.csv",
+      "bytes": 184,
+      "sha256": "5541c9fb246cd8d858d9a1361a169de19d0a5fb753e66b6bc7cfbbd531697cda"
+    },
+    {
+      "file": "suppliers.csv",
+      "bytes": 128,
+      "sha256": "9fedbb1e212b69bc5458028c770e4b7921ae50a6d5656cfa40604dae6a0bc4d6"
+    },
+    {
+      "file": "transfer-policies.csv",
+      "bytes": 114,
+      "sha256": "dee91e9439e61b819f3de808e7c1cbb77edfc849ec783cc60f94ad56e91301e1"
+    },
+    {
+      "file": "verification.th.md",
+      "bytes": 5137,
+      "sha256": "c41fd0bf7b2671fec87d65901fec2c3cd55d1ba262500f0632af85d2bfd44800"
+    },
+    {
+      "file": "video-script.th.md",
+      "bytes": 9945,
+      "sha256": "f0f58f6e91c7468cbac55078d10f4054c0e6216fcbc3c66c5afb0e62cf02aa12"
+    },
+    {
+      "file": "worker-inputs/BKK-01-DEMO-NOODLES-6.json",
+      "bytes": 4097,
+      "sha256": "5ba4d524f6dd2d51d514e39e26e3587367592f620e0b567486d45bd673120237"
+    },
+    {
+      "file": "worker-inputs/BKK-01-DEMO-RICE-5KG.json",
+      "bytes": 4097,
+      "sha256": "722f1a538e38f5a503779956d222da0614f20de9d957410062c34a69b00595f7"
+    },
+    {
+      "file": "worker-inputs/BKK-01-DEMO-WATER-12.json",
+      "bytes": 4097,
+      "sha256": "7ef5ca421405bb9e24cc7a3c00bc367711389ed086c3fda29f025f107d68a598"
+    },
+    {
+      "file": "worker-inputs/CM-01-DEMO-NOODLES-6.json",
+      "bytes": 4097,
+      "sha256": "606664defcbaf72452d8a2aff39fc16232013128275cc5e4c1866c7ad4f97b69"
+    },
+    {
+      "file": "worker-inputs/CM-01-DEMO-RICE-5KG.json",
+      "bytes": 4097,
+      "sha256": "cc121afd2bc3a1a13460742acc5b2fdc1d82317ed7c186561411c1338aa158df"
+    },
+    {
+      "file": "worker-inputs/CM-01-DEMO-WATER-12.json",
+      "bytes": 4097,
+      "sha256": "5b4696afa9b59379660630ee9064b20879bccf8930d1be0d4064160a41d3ccfc"
+    },
+    {
+      "file": "worker-results/BKK-01-DEMO-NOODLES-6.json",
+      "bytes": 1929,
+      "sha256": "eda47c0b309a810b666c8224c07d2459e059463319e65e160501a3b9207b33f9"
+    },
+    {
+      "file": "worker-results/BKK-01-DEMO-RICE-5KG.json",
+      "bytes": 1928,
+      "sha256": "7cb8c753e7c73073da87d044244a46466b04fb1a4bbc3dd71ea4143ed8f3b170"
+    },
+    {
+      "file": "worker-results/BKK-01-DEMO-WATER-12.json",
+      "bytes": 1928,
+      "sha256": "405414e4ca8d80e7baadd2fc6264aaf4e781cfaf867cebe446559b26392a97e3"
+    },
+    {
+      "file": "worker-results/CM-01-DEMO-NOODLES-6.json",
+      "bytes": 1927,
+      "sha256": "73ab54452d4bc2854c50b7e2e769c0833929a64167c5849cd91f3c3c181719cf"
+    },
+    {
+      "file": "worker-results/CM-01-DEMO-RICE-5KG.json",
+      "bytes": 1928,
+      "sha256": "686493875242fd160efd611c5c38f71807bc24a930877ebc349e2249d9df01b7"
+    },
+    {
+      "file": "worker-results/CM-01-DEMO-WATER-12.json",
+      "bytes": 1927,
+      "sha256": "08f8428f0204f405709710af395bfc1a051c0eb9dcca47be0735256a820cad55"
+    },
+    {
+      "file": "workflow-guide.th.md",
+      "bytes": 10817,
+      "sha256": "2083a34b073e02206a5e6f0143ff7e2c7ab002acd554b1515bb6a31a1c08b485"
+    }
+  ]
+}

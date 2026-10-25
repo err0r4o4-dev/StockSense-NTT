@@ -8,6 +8,39 @@ import { Settings } from "../settings/account-settings";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); });
 
+it.each([503, 429, "network"])("hides protected content and preserves context through recoverable session failure %s", async (failure) => {
+  const organization = "00000000-0000-4000-8000-000000000001";
+  sessionStorage.setItem("stocksense.organizationId", organization);
+  let unavailable = true;
+  vi.stubGlobal("fetch", vi.fn(async () => {
+    if (unavailable && failure === "network") throw new TypeError("Network unavailable");
+    return new Response(JSON.stringify(unavailable ? {} : { subject: "same-user" }), { status: unavailable ? Number(failure) : 200 });
+  }));
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+  client.setQueryData(["me"], { subject: "same-user" });
+  client.setQueryData(["inventory", organization], { items: [] });
+  render(<QueryClientProvider client={client}><OrganizationContext><SessionGate><p>Protected operations</p></SessionGate></OrganizationContext></QueryClientProvider>);
+  await act(() => client.invalidateQueries({ queryKey: ["me"] }));
+  const retry = await screen.findByRole("button", { name: "Retry session check" });
+  expect(screen.queryByText("Protected operations")).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Sign in securely" })).not.toBeInTheDocument();
+  expect(sessionStorage.getItem("stocksense.organizationId")).toBe(organization);
+  expect(client.getQueryData(["inventory", organization])).toEqual({ items: [] });
+  unavailable = false;
+  await userEvent.click(retry);
+  expect(await screen.findByText("Protected operations")).toBeVisible();
+  expect(sessionStorage.getItem("stocksense.organizationId")).toBe(organization);
+});
+
+it("uses an accessible loading icon while the secure session is pending", () => {
+  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><OrganizationContext><SessionGate><p>Protected operations</p></SessionGate></OrganizationContext></QueryClientProvider>);
+  const status = screen.getByRole("status", { name: "Checking secure session…" });
+  expect(status.querySelector("svg")).toBeInTheDocument();
+  expect(status.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+});
+
 it("removes the previous subject's account, role, branch and operational cache before a replacement session renders", async () => {
   const organization = "00000000-0000-4000-8000-000000000001";
   sessionStorage.setItem("stocksense.organizationId", organization);
@@ -17,7 +50,9 @@ it("removes the previous subject's account, role, branch and operational cache b
   client.setQueryData(["account-settings", organization], previous);
   client.setQueryData(["inventory", organization], { items: [{ on_hand_milli: 1000 }] });
   render(<QueryClientProvider client={client}><OrganizationContext><TenantProbe /><SessionGate><Settings /></SessionGate></OrganizationContext></QueryClientProvider>);
-  expect(await screen.findByText("previous-subject")).toBeVisible();
+  expect(await screen.findByText("Previous membership")).toBeVisible();
+  await userEvent.click(screen.getByText("Technical details"));
+  expect(screen.getByText("previous-subject")).toBeVisible();
   await act(() => { client.setQueryData(["me"], { subject: "replacement-subject", memberships: [{ ...previous.memberships[0], role: "viewer", branch_ids: [] }] }); });
   await waitFor(() => expect(screen.queryByText("previous-subject")).not.toBeInTheDocument());
   expect(screen.queryByText("organization_admin")).not.toBeInTheDocument();

@@ -1,0 +1,35 @@
+{
+  "data_kind": "synthetic",
+  "organization_name": "StockSense Video Demo THB",
+  "currency": "THB",
+  "reference_date": "2026-10-25",
+  "history_start": "2026-09-01",
+  "history_end": "2026-10-24",
+  "branches": 2,
+  "products": 3,
+  "sales_rows": 324,
+  "records_written_to_live_system": false,
+  "quantity_units": "1000 quantity_milli = one product unit; 100 minor = one THB",
+  "dataset": "New fictional Thai retail scenario; unrelated to Favorita/M5/UCI and never mixed into their organizations.",
+  "generation_rule": "54 fixed daily observations; integer weekly patterns, step changes and explicit 62% branch factor. No real observations were modified.",
+  "users": [
+    {
+      "label": "Operator",
+      "role": "organization_admin",
+      "branch_scope": "all",
+      "credentials": "Use an existing authorized Cognito identity; no password provided."
+    },
+    {
+      "label": "Reviewer",
+      "role": "purchasing_manager",
+      "branch_scope": "all",
+      "credentials": "A different authorized Cognito subject; never self-approve."
+    }
+  ],
+  "limitations": [
+    "Local files only; no database/API/cloud writes.",
+    "CSV master data and snapshots are review/manual-entry files; only the sales CSVs use the supported importer.",
+    "History is fresh for reference date 2026-10-25. For later recording, prepare a new explicitly synthetic dataset ending yesterday UTC; never redate observed retail data.",
+    "No revenue or savings measurements are included; the sales contract contains quantities only."
+  ]
+}

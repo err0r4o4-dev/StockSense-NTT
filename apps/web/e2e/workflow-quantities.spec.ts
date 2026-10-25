@@ -29,15 +29,15 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
       await expect(dispatch.getByLabel("Approved transfer", { exact: true })).toBeEnabled();
       await expect(dispatch.getByRole("option", { name: new RegExp(saved.id) })).toContainText("Saved source warehouse");
       await dispatch.getByLabel("Approved transfer", { exact: true }).selectOption(saved.id);
-      await dispatch.getByRole("button", { name: "Older approved transfers", exact: true }).click();
+      await dispatch.getByRole("button", { name: "Next page", exact: true }).click();
       await expect(dispatch.getByText("No approved transfers on this page.", { exact: true })).toBeVisible();
       await expect(dispatch.getByLabel("Approved transfer", { exact: true })).toHaveValue("");
-      await dispatch.getByRole("button", { name: "Newer approved transfers", exact: true }).click();
+      await dispatch.getByRole("button", { name: "Previous page", exact: true }).click();
       await dispatch.getByLabel("Approved transfer", { exact: true }).selectOption(saved.id);
       await dispatch.getByRole("button", { name: "Dispatch transfer", exact: true }).click();
       await expect(dispatch.getByRole("alert")).toContainText("dispatch outcome is unconfirmed");
       await expect(dispatch.getByLabel("Approved transfer", { exact: true })).toBeDisabled();
-      await expect(dispatch.getByRole("button", { name: "Older approved transfers", exact: true })).toBeDisabled();
+      await expect(dispatch.getByRole("button", { name: "Next page", exact: true })).toBeDisabled();
       await dispatch.getByRole("button", { name: "Retry same dispatch", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect.poll(() => writes.length).toBe(2);
@@ -123,9 +123,9 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
       await expect(scroller).toBeFocused();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await page.screenshot({ path: testInfo.outputPath(`receipt-history-${width}.png`), fullPage: true });
-      await history.getByRole("button", { name: "Older receipts" }).click();
+      await history.getByRole("button", { name: "Next page" }).click();
       await expect(history.getByText("No saved receipts on this page.", { exact: true })).toBeVisible();
-      await history.getByRole("button", { name: "Newer receipts" }).click();
+      await history.getByRole("button", { name: "Previous page" }).click();
       await expect(summary).toBeVisible();
       denied = true;
       await history.getByRole("button", { name: "Refresh latest receipts" }).click();
@@ -287,7 +287,7 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     });
 
-    test(`preserves exact catalog and simulation text at ${width}px`, async ({ page }) => {
+    test(`preserves exact catalog text at ${width}px`, async ({ page }) => {
       const organization = "00000000-0000-4000-8000-000000000001";
       const reference = "00000000-0000-4000-8000-000000000002";
       const writes: Array<{ path: string; body: Record<string, unknown> }> = [];
@@ -328,20 +328,6 @@ test.describe("workflow quantity presentation (intercepted API)", () => {
       await supplier.getByRole("button", { name: "Create supplier" }).click();
       await expect(supplier.getByRole("alert")).toContainText("server rejected this creation");
       expect(writes[1].body.lead_time_days).toBe(365);
-      await openTask(page, "/intelligence/simulations", true);
-      const simulation = page.locator("form").filter({ has: page.getByRole("heading", { name: "Run simulation" }) });
-      await simulation.getByLabel("Branch", { exact: true }).selectOption(reference);
-      await simulation.getByLabel("Product", { exact: true }).selectOption(reference);
-      await simulation.getByLabel("Hypothetical transfer (thousandths)", { exact: true }).fill("0");
-      await simulation.getByLabel("Hypothetical purchase (thousandths)", { exact: true }).fill("1000000000000");
-      await simulation.getByLabel("Arrival day", { exact: true }).fill("88.99999999999999999");
-      await simulation.getByRole("button", { name: "Run simulation" }).click();
-      await expect(simulation.getByRole("alert")).toContainText("whole number");
-      expect(writes).toHaveLength(2);
-      await simulation.getByLabel("Arrival day", { exact: true }).fill("89");
-      await simulation.getByRole("button", { name: "Run simulation" }).click();
-      await expect(simulation.getByRole("alert")).toContainText("Check the entered values");
-      expect(writes[2]).toEqual({ path: "/api/v1/simulations", body: { branch_id: reference, product_id: reference, transfer_milli: 0, purchase_milli: 1000000000000, arrival_day: 89 } });
       await expect(page.locator("body")).toHaveJSProperty("scrollWidth", width);
     });
 

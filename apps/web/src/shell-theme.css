@@ -181,11 +181,34 @@
 .app-shell .organization-toggle { align-items: center; background: transparent; color: #00775d; display: inline-flex; flex-shrink: 0; justify-content: center; min-height: 44px; min-width: 44px; padding: 6px; }
 .app-shell .organization-toggle svg { flex-shrink: 0; }
 .app-shell .organization-icon { height: 18px; width: 18px; }
-.app-shell #organization-create { min-width: 0; position: absolute; right: 0; top: 100%; width: min(400px, calc(100vw - 32px)); z-index: 21; }
-.app-shell #organization-create .form-panel { box-shadow: 0 12px 36px rgb(35 90 75 / .16); display: grid; margin: 8px 0 0; padding: 20px; }
 .workspace-utilities { align-items: center; display: flex; gap: 16px; }
 .app-shell .workspace-language .language-select { background: #f0f5f6; border: 0; padding: 3px; }
 .app-shell .workspace-language .language-select button { font-size: 12px; min-height: 38px; min-width: 38px; }
+.stock-alerts { position: relative; }
+.stock-alert-trigger { color: var(--ss-primary-deep); padding: 0; position: relative; }
+.stock-alert-trigger:hover, .stock-alert-trigger[aria-expanded="true"] { background: #e2f5ee; }
+.stock-alert-count { align-items: center; background: var(--ss-danger); border: 2px solid #fff; border-radius: 999px; color: #fff; display: flex; font-size: 10px; font-weight: 700; height: 20px; justify-content: center; line-height: 1; min-width: 20px; padding: 0 4px; position: absolute; right: -6px; top: -5px; }
+.stock-alert-panel { background: #fff; border-radius: 16px; box-shadow: 0 12px 36px rgb(35 90 75 / .16); max-height: min(560px, 70dvh); overflow-y: auto; overscroll-behavior: contain; padding: 16px; position: absolute; right: 0; top: calc(100% + 12px); width: min(390px, calc(100vw - 24px)); z-index: 40; }
+.stock-alert-panel-heading { align-items: center; display: flex; gap: 12px; justify-content: space-between; margin-bottom: 12px; }
+.stock-alert-panel-heading h2 { color: var(--ss-ink); font-size: 16px; line-height: 1.5; margin: 0; }
+.stock-alert-panel-heading .icon-button { flex: 0 0 auto; }
+.stock-alert-panel ul { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
+.stock-alert-panel li { --alert-ink: var(--ss-neutral-ink); --alert-bg: var(--ss-neutral-bg); min-width: 0; }
+.stock-alert-panel li[data-severity="critical"] { --alert-ink: var(--ss-danger); --alert-bg: var(--ss-danger-bg); }
+.stock-alert-panel li[data-severity="warning"] { --alert-ink: var(--ss-warning-ink); --alert-bg: var(--ss-warning-bg); }
+.stock-alert-panel li a { background: var(--alert-bg); border: 1px solid color-mix(in srgb, var(--alert-ink) 24%, transparent); border-radius: 12px; color: var(--alert-ink); display: grid; gap: 6px; overflow-wrap: anywhere; padding: 14px; text-decoration: none; }
+.stock-alert-panel li a:hover { border-color: var(--alert-ink); }
+.stock-alert-panel li a:focus-visible { outline: 2px solid var(--alert-ink); outline-offset: 2px; }
+.stock-alert-item-heading { align-items: baseline; display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; }
+.stock-alert-item-heading strong { font-size: 14px; min-width: 0; }
+.stock-alert-level { font-size: 12px; font-weight: 700; }
+.stock-alert-context { color: var(--ss-ink); font-size: 12px; }
+.stock-alert-reason { font-size: 13px; line-height: 1.65; }
+.stock-alert-time { color: var(--ss-muted); font-size: 11px; line-height: 1.6; margin-top: 2px; }
+.stock-alert-message { background: var(--ss-neutral-bg); border-radius: 12px; color: var(--ss-neutral-ink); font-size: 13px; line-height: 1.65; margin: 0; padding: 16px; }
+.stock-alert-message p { margin: 0; }
+.stock-alert-error { background: var(--ss-danger-bg); color: var(--ss-danger); margin-bottom: 10px; }
+.stock-alert-text-action { background: transparent; border: 0; color: inherit; font: inherit; font-size: 12px; min-height: 44px; padding: 8px 0; text-decoration: underline; text-underline-offset: 3px; }
 .account-link { align-items: center; background: transparent; border: 0; border-left: 1px solid var(--ss-line); color: #244957; display: inline-flex; gap: 6px; justify-content: center; min-height: 44px; padding: 0 0 0 10px; cursor: pointer; }
 .account-link > svg:first-child { background: #edf5f3; border-radius: 50%; box-sizing: content-box; padding: 6px; }
 .account-link:hover { color: var(--ss-primary); }
@@ -195,10 +218,6 @@
 .workspace-account-panel :is(a, button):hover { background: #f0fbf8; }
 .workspace-account-panel button:disabled { cursor: wait; opacity: .6; }
 .workspace-account-panel p { margin: 8px 12px; font-size: 13px; color: var(--ss-ink); }
-.app-shell .notifications-unavailable { color: var(--ss-muted); cursor: default; padding: 0; position: relative; }
-.app-shell .notification-tooltip { background: var(--ss-ink); border-radius: 8px; color: #fff; display: none; font-size: 12px; font-weight: 400; max-width: calc(100vw - 24px); padding: 8px 12px; position: absolute; right: 0; text-align: left; top: calc(100% + 8px); white-space: normal; width: 220px; z-index: 22; }
-.app-shell .notifications-unavailable:is(:hover, :focus-visible) .notification-tooltip { display: block; }
-.app-shell .notification-tooltip { pointer-events: none; }
 .app-shell .workspace-help { flex: 0 0 auto; position: relative; }
 .app-shell .help-toggle { border-radius: 50%; color: var(--ss-primary-deep); padding: 0; }
 .app-shell .help-toggle:is(:hover, [aria-expanded="true"]) { background: #e2f5ee; }
@@ -218,6 +237,11 @@
 .app-shell .input { background: #fff; border-color: #cddbe1; border-radius: 10px; color: var(--ss-ink); font-size: 15px; min-height: 44px; padding: 10px 12px; }
 .app-shell .input::placeholder { color: #657b8a; opacity: 1; }
 .app-shell .input:focus { border-color: var(--ss-primary); }
+.app-shell :is(select.input, .organization select) { appearance: none; background-color: #fff; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%23006550' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-position: right 12px center; background-repeat: no-repeat; background-size: 16px; padding-right: 40px; }
+.app-shell :is(select.input, .organization select):disabled { background-image: none; color: var(--ss-muted); cursor: not-allowed; }
+.app-shell input[type="file"].input { color: var(--ss-muted); cursor: pointer; }
+.app-shell input[type="file"].input::file-selector-button { background: #e2f5ee; border: 1px solid var(--ss-line); border-radius: 8px; color: var(--ss-primary-deep); cursor: pointer; font: inherit; font-weight: 700; margin-right: 10px; min-height: 32px; padding: 5px 11px; }
+.app-shell input[type="file"].input::file-selector-button:hover { background: #e2f5ee; }
 .app-shell .button { background: linear-gradient(135deg, #00866b, #00785e); border-radius: 10px; color: white; min-height: 44px; padding: 10px 16px; }
 .app-shell .button:hover { background: #006d56; }
 .app-shell .button:disabled { cursor: not-allowed; opacity: .6; }
@@ -233,6 +257,8 @@
 .app-shell .navigation-backdrop { background: rgb(16 44 56 / .35); }
 
 @media (min-width: 961px) {
+  /* Header popovers must clear the fixed sidebar's stacking context. */
+  .app-shell .workspace-header { z-index: 6; }
   .app-shell .icon-button.menu { display: inline-flex; }
   .app-shell.nav-collapsed .sidebar { pointer-events: none; transform: translateX(-100%); }
   .app-shell.nav-collapsed .content { margin-left: 0; }
@@ -286,7 +312,6 @@
   .app-shell .workspace-header-subbar .breadcrumbs { font-size: 12px; gap: 4px; overflow-x: auto; scrollbar-width: none; }
   .app-shell .workspace-header-subbar .breadcrumbs::-webkit-scrollbar { display: none; }
   .workspace-utilities { gap: 4px; position: relative; }
-  .app-shell .notifications-unavailable { position: static; }
   .account-link { padding-left: 0; border: 0; }
   .app-shell .organization-field { flex-basis: 0; grid-template-columns: 32px minmax(0, 1fr); }
   .app-shell .organization select { font-size: 16px; padding-left: 32px; }
@@ -298,10 +323,11 @@
   .app-shell .panel { border-radius: 16px; padding: 20px 16px; }
   .app-shell .panel h2 { font-size: 18px; }
   .app-shell .organization .form-panel { padding: 12px 0; }
-  .app-shell #organization-create { left: 0; right: auto; width: calc(100vw - 24px); }
   .app-shell .input { font-size: 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .app-shell .sidebar { transition: none; }
 }
+
+@media (max-width: 640px) { .stock-alert-panel { position: fixed; left: 12px; right: 12px; top: 76px; width: auto; max-height: calc(100dvh - 100px); } }

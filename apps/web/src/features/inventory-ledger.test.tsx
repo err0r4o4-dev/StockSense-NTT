@@ -3,11 +3,25 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { OrganizationContext, useOrganization } from "../app";
+import { formatQuantity } from "../i18n/core";
 import { Inventory } from "./operations";
 
 const organization = "00000000-0000-4000-8000-000000000001";
 const saved = { actor: "saved-ledger-actor", created_at: "2026-10-20T15:00:00Z", id: "00000000-0000-4000-8000-000000000010", location_id: "00000000-0000-4000-8000-000000000003", location_name: "Backroom", organization_id: organization, product_id: "00000000-0000-4000-8000-000000000004", product_name: "Rice", quantity_milli: -1250, reason: "Saved count correction", reference_id: null, sku: "00001" };
 const response = (items: unknown[]) => new Response(JSON.stringify({ items }));
+
+it("keeps immutable movement references in read-only details without adding requests", async () => {
+  const { fetcher } = mount(async () => response([saved]));
+  const table = await screen.findByRole("table", { name: "Saved inventory movements" });
+  expect(within(table).queryByText(saved.product_id)).not.toBeInTheDocument();
+  const calls = fetcher.mock.calls.length;
+  await userEvent.click(within(table).getByRole("button", { name: "View details" }));
+  const dialog = screen.getByRole("dialog", { name: "Movement details" });
+  expect(within(dialog).getByText(saved.product_id)).toBeVisible();
+  expect(within(dialog).getByText(saved.actor)).toBeVisible();
+  expect(within(dialog).getByText("-1,250")).toBeVisible();
+  expect(fetcher.mock.calls).toHaveLength(calls);
+});
 function TenantSwitch() {
   const { setOrganizationId } = useOrganization();
   return <button onClick={() => setOrganizationId("00000000-0000-4000-8000-000000000002")}>Switch ledger tenant</button>;
@@ -26,15 +40,16 @@ function mount(movements: (url: string, options?: RequestInit) => Promise<Respon
 it("exposes exact signed quantity, saved reason and actor instead of depending on generic property order", async () => {
   const { fetcher } = mount(async () => response([saved]));
   const table = await screen.findByRole("table", { name: "Saved inventory movements" });
-  expect(table).toHaveTextContent("-1,250");
+  expect(table).toHaveTextContent("-1.25 product units");
   expect(table).toHaveTextContent("Saved count correction");
   expect(table).toHaveTextContent("saved-ledger-actor");
   expect(table).toHaveTextContent("00001");
   expect(table).toHaveTextContent("Rice");
   expect(table).toHaveTextContent("Backroom");
   expect(table).toHaveTextContent("Oct 20, 2026");
-  expect(within(table).getByRole("columnheader", { name: "Signed quantity (thousandths)" })).toBeVisible();
-  expect(screen.getByText(/not a balance calculation/i)).toBeVisible();
+  expect(within(table).getByRole("columnheader", { name: "Signed quantity" })).toBeVisible();
+  await userEvent.click(screen.getByText("About stock movements"));
+  expect(screen.getByText(/not a balance/i)).toBeVisible();
   const call = fetcher.mock.calls.find(([url]) => String(url).includes("/inventory/movements"));
   expect(call?.[0]).toBe("/api/v1/inventory/movements?limit=21&offset=0");
   expect(new Headers(call?.[1]?.headers).get("X-Organization-ID")).toBe(organization);
@@ -46,10 +61,10 @@ it("uses a sentinel to page movements without inventing totals", async () => {
   const table = await screen.findByRole("table", { name: "Saved inventory movements" });
   expect(within(table).getAllByRole("row")).toHaveLength(21);
   expect(table).not.toHaveTextContent("Saved event 21");
-  await userEvent.click(screen.getByRole("button", { name: "Older movements" }));
+  await userEvent.click(within(screen.getByRole("navigation", { name: "Movement history pages" })).getByRole("button", { name: "Next page" }));
   expect(await screen.findByText("Older saved event")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Older movements" })).toBeDisabled();
-  await userEvent.click(screen.getByRole("button", { name: "Newer movements" }));
+  expect(within(screen.getByRole("navigation", { name: "Movement history pages" })).getByRole("button", { name: "Next page" })).toBeDisabled();
+  await userEvent.click(within(screen.getByRole("navigation", { name: "Movement history pages" })).getByRole("button", { name: "Previous page" }));
   expect(await screen.findByText("Saved event 1", { exact: true })).toBeVisible();
 });
 
@@ -69,7 +84,7 @@ it.each([
 
 it.each([-9007199254740991, 9007199254740991])("preserves the exact signed safe-integer boundary %s", async (quantity) => {
   mount(async () => response([{ ...saved, quantity_milli: quantity }]));
-  expect(await screen.findByRole("cell", { name: new Intl.NumberFormat("en-US").format(quantity) })).toBeVisible();
+  expect(await screen.findByRole("cell", { name: `${quantity > 0 ? "+" : ""}${formatQuantity(quantity, "en")} product units` })).toBeVisible();
 });
 
 it("refetches the ledger after a successful existing inventory-adjustment response", async () => {
@@ -91,8 +106,8 @@ it("refetches the ledger after a successful existing inventory-adjustment respon
     if (url.endsWith("/products")) return response([{ id: saved.product_id, name: "Saved product" }]);
     return response([]);
   }));
-  const form = (await screen.findByRole("button", { name: "Record inventory adjustment" })).closest("form")!;
-  const clientFields = within(form);
+  await userEvent.click(await screen.findByRole("button", { name: "Record inventory adjustment" }));
+  const clientFields = within(screen.getByRole("dialog", { name: "Record inventory adjustment" }));
   await act(() => client.invalidateQueries({ queryKey: ["locations"] }));
   await act(() => client.invalidateQueries({ queryKey: ["products"] }));
   const selectLocation = clientFields.getByLabelText("Location");
@@ -101,7 +116,7 @@ it("refetches the ledger after a successful existing inventory-adjustment respon
   await within(selectProduct).findByRole("option", { name: "Saved product" });
   await userEvent.selectOptions(selectLocation, saved.location_id);
   await userEvent.selectOptions(selectProduct, saved.product_id);
-  await userEvent.type(clientFields.getByLabelText("Signed quantity (thousandths)"), "1250");
+  await userEvent.type(clientFields.getByLabelText("Signed quantity (product units)"), "1.25");
   await userEvent.type(clientFields.getByLabelText("Reason"), "Fixture adjustment");
   await userEvent.click(clientFields.getByRole("button", { name: "Record inventory adjustment" }));
   expect(await screen.findByText("Refetched committed movement")).toBeVisible();
@@ -168,7 +183,7 @@ it("hides cached first-page provenance until a deferred latest refresh finishes"
     return new Promise((resolve) => { finish = resolve; });
   });
   await screen.findByRole("table", { name: "Saved inventory movements" });
-  await userEvent.click(screen.getByRole("button", { name: "Older movements" }));
+  await userEvent.click(within(screen.getByRole("navigation", { name: "Movement history pages" })).getByRole("button", { name: "Next page" }));
   await screen.findByText("older-ledger-actor");
   await userEvent.click(screen.getByRole("button", { name: "Refresh latest movements" }));
   const ledger = within(screen.getByRole("region", { name: "Inventory movement history" }));
@@ -176,7 +191,7 @@ it("hides cached first-page provenance until a deferred latest refresh finishes"
   expect(screen.queryByRole("table", { name: "Saved inventory movements" })).not.toBeInTheDocument();
   await act(async () => finish(response([{ ...saved, actor: "latest-ledger-actor" }])));
   expect(await screen.findByText("latest-ledger-actor")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Newer movements" })).toBeDisabled();
+  expect(within(screen.getByRole("navigation", { name: "Movement history pages" })).getByRole("button", { name: "Previous page" })).toBeDisabled();
 });
 
 it("renders empty movements without fabricating stock or events", async () => {

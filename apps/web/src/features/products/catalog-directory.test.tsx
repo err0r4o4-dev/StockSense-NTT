@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
-import { Catalog, OrganizationContext, useOrganization } from "../../app";
+import { OrganizationContext, useOrganization } from "../../app";
+import { Catalog } from "./catalog-page";
 import { I18nProvider } from "../../i18n/provider";
 import { LanguageSelect } from "../../i18n/language-select";
 import { CatalogDirectory } from "./catalog-directory";
@@ -42,12 +43,66 @@ function mount(reply: (resource: Resource, offset: number, options?: RequestInit
 function directory(resource: Resource) { return within(screen.getByRole("region", { name: `${titles[resource]} directory` })); }
 
 const categoryRow = (index = 1, org = organization) => ({ id: `20000000-0000-4000-8000-${String(index).padStart(12, "0")}`, organization_id: org, name: `Category ${index}` });
+it.each(["products", "suppliers"] as const)("automatically searches %s after typing and resets paging without Apply", async (resource) => {
+  const { fetcher } = mount(async (kind, offset, _options, search) => json({ items: search ? [row(kind, 99)] : offset ? [row(kind, 21)] : rows(kind) }));
+  const view = directory(resource);
+  await view.findByText(`${titles[resource]} 1–20`);
+  fireEvent.click(within(view.getByRole("navigation", { name: /directory/ })).getByRole("button", { name: "Next page" }));
+  await view.findByText(`${titles[resource]} 21–21`);
+  const input = view.getByRole("searchbox");
+  input.focus();
+  fireEvent.change(input, { target: { value: "old" } });
+  fireEvent.change(input, { target: { value: "ไทย_%" } });
+  expect(fetcher.mock.calls.some(([url]) => String(url).includes("search="))).toBe(false);
+  await view.findByText(`${titles[resource]} saved 99`);
+  const calls = fetcher.mock.calls.filter(([url]) => String(url).includes(`/${resource}?`) && String(url).includes("search="));
+  expect(calls).toHaveLength(1);
+  const params = new URL(String(calls[0][0]), "http://localhost").searchParams;
+  expect(params.get("search")).toBe("ไทย_%");
+  expect(params.get("offset")).toBe("0");
+  expect(input).toHaveFocus();
+  expect(view.queryByRole("button", { name: "Apply filters" })).not.toBeInTheDocument();
+});
+
+it("commits category and status immediately with pending text and cancels it on clear", async () => {
+  const { fetcher } = mount(async (resource, _offset, _options, _search, category, status) => json({ items: [{ ...row(resource), category_id: category || null, archived_at: status === "archived" ? "2026-10-22T09:00:00Z" : null }] }), organization, false, async () => json({ items: [categoryRow()] }));
+  const view = directory("products");
+  await view.findByRole("option", { name: "Category 1" });
+  fireEvent.change(view.getByRole("searchbox"), { target: { value: "pending" } });
+  fireEvent.change(view.getByLabelText("Filter products by category"), { target: { value: categoryRow().id } });
+  await waitFor(() => expect(fetcher.mock.calls.some(([url]) => {
+    const params = new URL(String(url), "http://localhost").searchParams;
+    return params.get("search") === "pending" && params.get("category_id") === categoryRow().id;
+  })).toBe(true));
+  fireEvent.change(view.getByLabelText("Catalog status"), { target: { value: "archived" } });
+  await view.findByText("Archived");
+  fireEvent.change(view.getByRole("searchbox"), { target: { value: "discarded" } });
+  fireEvent.click(view.getByRole("button", { name: "Clear filters" }));
+  await view.findByText("Products 1–1");
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)); });
+  expect(fetcher.mock.calls.some(([url]) => String(url).includes("discarded"))).toBe(false);
+  expect(view.getByLabelText("Catalog status")).toHaveValue("active");
+});
+
+it("uses the shared field and conditional clear action for directory filters", async () => {
+  mount();
+  const view = directory("products");
+  await view.findByText("Products 1–20");
+  const form = view.getByRole("searchbox").closest("form");
+  expect(form).not.toBeNull();
+  expect(form?.querySelector(".collection-search > .field")).not.toBeNull();
+  expect(form?.querySelector(".collection-search > label")).toBeNull();
+  expect(form?.querySelector(".collection-submit.form-actions")).toBeNull();
+  expect(form?.querySelector(".collection-footer")).toBeNull();
+  expect(view.queryByRole("button", { name: "Clear filters" })).not.toBeInTheDocument();
+});
 it("requests archived status explicitly and renders the saved lifecycle state", async () => {
   const archivedAt = "2026-10-22T09:00:00Z";
   const { fetcher } = mount(async (resource, _offset, _options, _search, _category, status) => json({ items: [{ ...row(resource, 7), archived_at: status === "archived" ? archivedAt : null, lifecycle_version: 4 }] }));
   const view = directory("products");
   await view.findByText("Products 1–1");
   fireEvent.change(view.getByLabelText("Catalog status"), { target: { value: "archived" } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText("Archived");
   const request = new URL(String(fetcher.mock.calls.at(-1)?.[0]), "http://localhost");
   expect(request.searchParams.get("status")).toBe("archived");
@@ -75,13 +130,14 @@ it("submits product SKU/name search with its exact pattern and selected category
   await view.findByText("Products 1–20");
   await view.findByRole("option", { name: "Category 1" });
   fireEvent.change(view.getByLabelText("Filter products by category"), { target: { value: categoryRow().id } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText("Products 1–20");
-  fireEvent.click(view.getByRole("button", { name: "Next products page" }));
+  fireEvent.click(within(view.getByRole("navigation", { name: /directory/ })).getByRole("button", { name: "Next page" }));
   await view.findByText("Products 21–40");
   const before = fetcher.mock.calls.length;
   fireEvent.change(view.getByLabelText("Search product SKU or name"), { target: { value: "  ไทย %_ & SKU  " } });
   expect(fetcher.mock.calls).toHaveLength(before);
-  fireEvent.click(view.getByRole("button", { name: "Search product directory" }));
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText("Products saved 99");
   expect(view.getByText("Products 1–1")).toBeVisible();
   const url = new URL(String(fetcher.mock.calls.at(-1)?.[0]), "http://localhost");
@@ -90,10 +146,28 @@ it("submits product SKU/name search with its exact pattern and selected category
   expect(url.searchParams.get("offset")).toBe("0");
   fireEvent.click(view.getByRole("button", { name: "Refresh products directory" }));
   await view.findByText("Products saved 99");
-  fireEvent.click(view.getByRole("button", { name: "Clear product search" }));
+  fireEvent.change(view.getByLabelText("Search product SKU or name"), { target: { value: "" } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText("Products 1–20");
   expect(view.getByLabelText("Filter products by category")).toHaveValue(categoryRow().id);
   expect(view.getByLabelText("Search product SKU or name")).toHaveValue("");
+});
+
+it("applies supplier search and clearing on explicit submission", async () => {
+  const { fetcher } = mount(async (resource, _offset, _options, search) => json({ items: search ? [row(resource, 99)] : rows(resource) }));
+  const view = directory("suppliers");
+  await view.findByText("Suppliers 1–20");
+  const input = view.getByLabelText("Search supplier names");
+  fireEvent.change(input, { target: { value: "Vendor" } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
+  await view.findByText('Search results for “Vendor”');
+  expect(String(fetcher.mock.calls.at(-1)?.[0])).toContain("search=Vendor");
+  fireEvent.change(input, { target: { value: "" } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
+  await waitFor(() => expect(view.queryByText('Search results for “Vendor”')).not.toBeInTheDocument());
+  expect(input).toHaveValue("");
+  expect(view.getByRole("button", { name: "Refresh suppliers directory" })).toBeVisible();
+  expect(view.queryByRole("button", { name: "Apply filters" })).not.toBeInTheDocument();
 });
 
 it("preserves product search across pages/category/locale and resets it for a different tenant", async () => {
@@ -101,13 +175,14 @@ it("preserves product search across pages/category/locale and resets it for a di
   const view = directory("products");
   await view.findByText("Products 1–20");
   fireEvent.change(view.getByLabelText("Search product SKU or name"), { target: { value: "SKU_" } });
-  fireEvent.click(view.getByRole("button", { name: "Search product directory" }));
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText('Search results for “SKU_”');
   await view.findByText("Products 1–20");
-  fireEvent.click(view.getByRole("button", { name: "Next products page" }));
+  fireEvent.click(within(view.getByRole("navigation", { name: /directory/ })).getByRole("button", { name: "Next page" }));
   await view.findByText("Products 21–21");
   expect(String(fetcher.mock.calls.at(-1)?.[0])).toContain("search=SKU_");
   fireEvent.change(view.getByLabelText("Filter products by category"), { target: { value: categoryRow().id } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText("Products 1–20");
   expect(String(fetcher.mock.calls.at(-1)?.[0])).toContain("search=SKU_");
   fireEvent.click(screen.getByRole("button", { name: "TH" }));
@@ -128,10 +203,10 @@ it("cancels old product searches, hides denied results and uses product-specific
   const view = directory("products");
   await view.findByText("Products 1–20");
   fireEvent.change(view.getByLabelText("Search product SKU or name"), { target: { value: "old" } });
-  fireEvent.click(view.getByRole("button", { name: "Search product directory" }));
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await waitFor(() => expect(finish).toBeDefined());
   fireEvent.change(view.getByLabelText("Search product SKU or name"), { target: { value: "new" } });
-  fireEvent.click(view.getByRole("button", { name: "Search product directory" }));
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   expect(await view.findByRole("alert")).toHaveTextContent("Permission required");
   expect(view.queryByRole("table")).not.toBeInTheDocument();
   expect(fetcher.mock.calls.find(([url]) => String(url).includes("search=old"))?.[1]?.signal?.aborted).toBe(true);
@@ -148,22 +223,24 @@ it("filters products on the server using a category beyond the first choice page
     async (offset) => json({ items: offset ? [categoryRow(21)] : Array.from({ length: 21 }, (_, index) => categoryRow(index + 1)) }));
   const view = directory("products");
   await view.findByText("Products 1–20");
-  fireEvent.click(view.getByRole("button", { name: "Next products page" }));
+  fireEvent.click(within(view.getByRole("navigation", { name: /directory/ })).getByRole("button", { name: "Next page" }));
   await view.findByText("Products 21–21");
   expect(view.queryByRole("option", { name: "Category 21" })).not.toBeInTheDocument();
-  fireEvent.click(view.getByRole("button", { name: "Next category choices" }));
+  fireEvent.click(within(view.getByRole("navigation", { name: "Category choices" })).getByRole("button", { name: "Next page" }));
   await view.findByRole("option", { name: "Category 21" });
   fireEvent.change(view.getByLabelText("Filter products by category"), { target: { value: categoryRow(21).id } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText("Products saved 99");
   expect(view.getByText("Products 1–1")).toBeVisible();
   expect(fetcher.mock.calls.some(([url]) => String(url).includes(`category_id=${categoryRow(21).id}`) && String(url).includes("offset=0"))).toBe(true);
-  fireEvent.click(view.getByRole("button", { name: "Previous category choices" }));
+  fireEvent.click(within(view.getByRole("navigation", { name: "Category choices" })).getByRole("button", { name: "Previous page" }));
   await view.findByRole("option", { name: "Category 1" });
   expect(view.getByLabelText("Filter products by category")).toHaveValue(categoryRow(21).id);
   fireEvent.click(view.getByRole("button", { name: "Refresh products directory" }));
   await view.findByText("Products saved 99");
   expect(view.getByLabelText("Filter products by category")).toHaveValue(categoryRow(21).id);
   fireEvent.change(view.getByLabelText("Filter products by category"), { target: { value: "" } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText("Products 1–20");
 });
 
@@ -172,6 +249,7 @@ it("filters uncategorized products, preserves locale state and resets filter on 
   const view = directory("products");
   await view.findByText("Products 1–1");
   fireEvent.change(view.getByLabelText("Filter products by category"), { target: { value: "none" } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText("Products saved 99");
   fireEvent.click(screen.getByRole("button", { name: "TH" }));
   expect(screen.getByLabelText("กรองสินค้าตามหมวดหมู่")).toHaveValue("none");
@@ -185,6 +263,7 @@ it.each(["wrong-category", "missing-category", "lookahead"])("rejects a product 
   const view = directory("products");
   await view.findByRole("option", { name: "Category 1" });
   fireEvent.change(view.getByLabelText("Filter products by category"), { target: { value: categoryRow().id } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   expect(await view.findByRole("alert")).toHaveTextContent("Unable to load this data");
   expect(view.queryByRole("table")).not.toBeInTheDocument();
 });
@@ -196,6 +275,7 @@ it("conceals failed category choices without broadening the selected product fil
   const view = directory("products");
   await view.findByRole("option", { name: "Category 1" });
   fireEvent.change(view.getByLabelText("Filter products by category"), { target: { value: categoryRow().id } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText("Products 1–1");
   fail = true;
   fireEvent.click(view.getByRole("button", { name: "Refresh category choices" }));
@@ -224,9 +304,11 @@ it("cancels old product-filter requests and rejects non-null uncategorized resul
   const view = directory("products");
   await view.findByRole("option", { name: "Category 1" });
   fireEvent.change(view.getByLabelText("Filter products by category"), { target: { value: categoryRow().id } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await waitFor(() => expect(finish).toBeDefined());
   expect(view.queryByRole("table")).not.toBeInTheDocument();
   fireEvent.change(view.getByLabelText("Filter products by category"), { target: { value: "none" } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   expect(await view.findByRole("alert")).toHaveTextContent("Unable to load this data");
   expect(fetcher.mock.calls.find(([url]) => String(url).includes(`category_id=${categoryRow().id}`))?.[1]?.signal?.aborted).toBe(true);
   await act(async () => finish(json({ items: [{ ...row("products", 99), category_id: categoryRow().id }] })));
@@ -248,12 +330,12 @@ it("submits a supplier server search from the first page without filtering a cac
   const { fetcher } = mount(async (resource, offset, _options, search) => json({ items: search ? [row(resource, 99)] : offset ? [row(resource, 21)] : rows(resource) }));
   const view = directory("suppliers");
   await view.findByText("Suppliers 1–20");
-  fireEvent.click(view.getByRole("button", { name: "Next suppliers page" }));
+  fireEvent.click(within(view.getByRole("navigation", { name: /directory/ })).getByRole("button", { name: "Next page" }));
   await view.findByText("Suppliers 21–21");
   const before = fetcher.mock.calls.length;
   fireEvent.change(view.getByLabelText("Search supplier names"), { target: { value: "  ไทย %_ & Vendor  " } });
   expect(fetcher.mock.calls).toHaveLength(before);
-  fireEvent.click(view.getByRole("button", { name: "Search suppliers" }));
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText("Suppliers saved 99");
   expect(view.getByText("Suppliers 1–1")).toBeVisible();
   const request = fetcher.mock.calls.at(-1);
@@ -269,16 +351,17 @@ it("keeps search across pages and refresh, and clears it explicitly", async () =
   const view = directory("suppliers");
   await view.findByText("Suppliers 1–20");
   fireEvent.change(view.getByLabelText("Search supplier names"), { target: { value: "Vendor" } });
-  fireEvent.click(view.getByRole("button", { name: "Search suppliers" }));
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText('Search results for “Vendor”');
   await view.findByText("Suppliers 1–20");
-  fireEvent.click(view.getByRole("button", { name: "Next suppliers page" }));
+  fireEvent.click(within(view.getByRole("navigation", { name: /directory/ })).getByRole("button", { name: "Next page" }));
   await view.findByText("Suppliers 21–21");
   expect(String(fetcher.mock.calls.at(-1)?.[0])).toContain("search=Vendor");
   fireEvent.click(view.getByRole("button", { name: "Refresh suppliers directory" }));
   await view.findByText("Suppliers 1–20");
   expect(String(fetcher.mock.calls.at(-1)?.[0])).toContain("search=Vendor");
-  fireEvent.click(view.getByRole("button", { name: "Clear supplier search" }));
+  fireEvent.change(view.getByLabelText("Search supplier names"), { target: { value: "" } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await waitFor(() => expect(view.queryByText('Search results for “Vendor”')).not.toBeInTheDocument());
   expect(view.getByLabelText("Search supplier names")).toHaveValue("");
   await view.findByText("Suppliers 1–20");
@@ -295,11 +378,11 @@ it("cancels an old supplier search and conceals its cached rows on denial", asyn
   const view = directory("suppliers");
   await view.findByText("Suppliers 1–20");
   fireEvent.change(view.getByLabelText("Search supplier names"), { target: { value: "old" } });
-  fireEvent.click(view.getByRole("button", { name: "Search suppliers" }));
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await waitFor(() => expect(finish).toBeDefined());
   expect(view.queryByRole("table")).not.toBeInTheDocument();
   fireEvent.change(view.getByLabelText("Search supplier names"), { target: { value: "new" } });
-  fireEvent.click(view.getByRole("button", { name: "Search suppliers" }));
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   expect(await view.findByRole("alert")).toHaveTextContent("Permission required");
   const old = fetcher.mock.calls.find(([url]) => String(url).includes("search=old"));
   expect(old?.[1]?.signal?.aborted).toBe(true);
@@ -317,7 +400,7 @@ it("rejects overlong supplier searches before a network request", async () => {
   await view.findByText("Suppliers 1–20");
   const before = fetcher.mock.calls.length;
   fireEvent.change(view.getByLabelText("Search supplier names"), { target: { value: "ก".repeat(201) } });
-  fireEvent.click(view.getByRole("button", { name: "Search suppliers" }));
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   expect(await view.findByRole("alert")).toHaveTextContent("Use at most 200 characters for supplier search.");
   expect(fetcher.mock.calls).toHaveLength(before);
 });
@@ -327,7 +410,7 @@ it("preserves supplier search while switching locale and clears it on tenant cha
   const view = directory("suppliers");
   await view.findByText("Suppliers 1–1");
   fireEvent.change(view.getByLabelText("Search supplier names"), { target: { value: "ไทย" } });
-  fireEvent.click(view.getByRole("button", { name: "Search suppliers" }));
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText('Search results for “ไทย”');
   fireEvent.click(screen.getByRole("button", { name: "TH" }));
   const thai = within(screen.getByRole("region", { name: "รายการผู้จำหน่าย" }));
@@ -339,10 +422,12 @@ it("preserves supplier search while switching locale and clears it on tenant cha
 
 it("wires both paginated directories into the catalog without replacing creation or metadata flows", async () => {
   mount(undefined, organization, true);
+  await screen.findByRole("heading", { name: "Products directory" });
   await directory("products").findByText("Products 1–20");
   await directory("suppliers").findByText("Suppliers 1–20");
   expect(screen.getByRole("heading", { name: "Product metadata" })).toBeVisible();
-  expect(screen.getByRole("region", { name: "Catalog creation access" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Add product" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Add supplier" })).toBeVisible();
 });
 
 it.each<Resource>(["products", "suppliers"])("requests a bounded tenant-owned %s directory with lookahead and read-only controls", async (resource) => {
@@ -351,8 +436,8 @@ it.each<Resource>(["products", "suppliers"])("requests a bounded tenant-owned %s
   await view.findByText(`${titles[resource]} saved 20`);
   expect(view.queryByText(`${titles[resource]} saved 21`)).not.toBeInTheDocument();
   expect(view.getAllByRole("row")).toHaveLength(21);
-  expect(view.getByRole("button", { name: `Previous ${resource} page` })).toBeDisabled();
-  expect(view.getByRole("button", { name: `Next ${resource} page` })).toBeEnabled();
+  expect(within(view.getByRole("navigation", { name: /directory/ })).getByRole("button", { name: "Previous page" })).toBeDisabled();
+  expect(within(view.getByRole("navigation", { name: /directory/ })).getByRole("button", { name: "Next page" })).toBeEnabled();
   expect(view.getByText(`${titles[resource]} 1–20`)).toBeVisible();
   const request = fetcher.mock.calls.find(([url]) => String(url) === `/api/v1/${resource}?limit=21&offset=0`);
   expect(request).toBeDefined();
@@ -365,13 +450,13 @@ it("pages product and supplier directories independently and refreshes the lates
   const { fetcher } = mount(async (resource, offset) => json({ items: offset ? [row(resource, 21)] : rows(resource) }));
   await directory("products").findByText("Products 1–20");
   await directory("suppliers").findByText("Suppliers 1–20");
-  fireEvent.click(directory("products").getByRole("button", { name: "Next products page" }));
+  fireEvent.click(directory("products").getByRole("button", { name: "Next page" }));
   await directory("products").findByText("Products 21–21");
-  expect(directory("products").getByRole("button", { name: "Next products page" })).toBeDisabled();
+  expect(directory("products").getByRole("button", { name: "Next page" })).toBeDisabled();
   expect(directory("suppliers").getByText("Suppliers 1–20")).toBeVisible();
-  fireEvent.click(directory("products").getByRole("button", { name: "Previous products page" }));
+  fireEvent.click(directory("products").getByRole("button", { name: "Previous page" }));
   await directory("products").findByText("Products 1–20");
-  fireEvent.click(directory("products").getByRole("button", { name: "Next products page" }));
+  fireEvent.click(directory("products").getByRole("button", { name: "Next page" }));
   await directory("products").findByText("Products 21–21");
   fireEvent.click(directory("products").getByRole("button", { name: "Refresh products directory" }));
   await directory("products").findByText("Products 1–20");
@@ -381,16 +466,16 @@ it("pages product and supplier directories independently and refreshes the lates
 it.each<Resource>(["products", "suppliers"])("does not invent another %s page when exactly 20 terminal rows are returned", async (resource) => {
   mount(async (noun) => json({ items: rows(noun, 20) }));
   await directory(resource).findByText(`${titles[resource]} 1–20`);
-  expect(directory(resource).getByRole("button", { name: `Next ${resource} page` })).toBeDisabled();
+  expect(directory(resource).getByRole("button", { name: "Next page" })).toBeDisabled();
 });
 
 it("retains previous-page recovery when a later offset becomes empty", async () => {
   mount(async (resource, offset) => json({ items: offset ? [] : rows(resource) }));
   await directory("products").findByText("Products 1–20");
-  fireEvent.click(directory("products").getByRole("button", { name: "Next products page" }));
+  fireEvent.click(directory("products").getByRole("button", { name: "Next page" }));
   await directory("products").findByText("No products on this page.");
-  expect(directory("products").getByRole("button", { name: "Previous products page" })).toBeEnabled();
-  expect(directory("products").getByRole("button", { name: "Next products page" })).toBeDisabled();
+  expect(directory("products").getByRole("button", { name: "Previous page" })).toBeEnabled();
+  expect(directory("products").getByRole("button", { name: "Next page" })).toBeDisabled();
 });
 
 it.each<Resource>(["products", "suppliers"])("conceals %s rows while fetching and after denial, then recovers through explicit retry", async (resource) => {
@@ -428,7 +513,7 @@ it("aborts old tenant reads, resets both offsets and ignores late old responses"
     return json({ items: org === organization ? rows(resource) : [row(resource, 99, org)] });
   });
   await directory("products").findByText("Products 1–20");
-  fireEvent.click(directory("products").getByRole("button", { name: "Next products page" }));
+  fireEvent.click(directory("products").getByRole("button", { name: "Next page" }));
   await waitFor(() => expect(finish).toBeDefined());
   const old = fetcher.mock.calls.find(([url]) => String(url) === "/api/v1/products?limit=21&offset=20");
   fireEvent.click(screen.getByRole("button", { name: "Switch directory tenant" }));
@@ -463,10 +548,10 @@ it.each(["missing items", "oversized", "duplicate IDs", "invalid ID", "invalid q
 it("keeps paging usable and preserves its position when switching Thai/English", async () => {
   mount(async (resource, offset) => json({ items: offset ? [row(resource, 21)] : rows(resource) }));
   await directory("products").findByText("Products 1–20");
-  fireEvent.click(directory("products").getByRole("button", { name: "Next products page" }));
+  fireEvent.click(directory("products").getByRole("button", { name: "Next page" }));
   await directory("products").findByText("Products 21–21");
   fireEvent.click(screen.getByRole("button", { name: "TH" }));
   const view = within(screen.getByRole("region", { name: "รายการสินค้า" }));
   expect(view.getByText("สินค้า 21–21")).toBeVisible();
-  expect(view.getByRole("button", { name: "สินค้าหน้าก่อนหน้า" })).toBeEnabled();
+  expect(view.getByRole("button", { name: "ย้อนกลับ" })).toBeEnabled();
 });

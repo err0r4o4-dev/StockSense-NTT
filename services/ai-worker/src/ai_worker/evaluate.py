@@ -8,7 +8,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from ai_worker.forecasting import HOLDOUT_DAYS, MIN_TRAINING_DAYS, forecast
+from ai_worker.forecasting import HOLDOUT_DAYS, MIN_TRAINING_DAYS, ROLLING_EVALUATION_FOLDS, forecast
 from ai_worker.schema import ForecastRequest, MAX_REQUEST_BYTES
 
 
@@ -26,6 +26,19 @@ def _build_report(request: ForecastRequest, request_digest: str, data_kind: str)
     observations = len(request.series)
     measured = observations >= MIN_TRAINING_DAYS
     holdout_days = HOLDOUT_DAYS if measured else 0
+    rolling_folds = (
+        min(ROLLING_EVALUATION_FOLDS, max(1, (observations - MIN_TRAINING_DAYS) // HOLDOUT_DAYS))
+        if measured else 0
+    )
+    evaluation = {
+        "method": "rolling_origin_recursive_holdout" if measured else "insufficient_history",
+        "holdout_days": holdout_days,
+        "training_observations": observations - holdout_days,
+        "holdout_start": request.series[-holdout_days].date if measured else None,
+        "holdout_end": request.series[-1].date if measured else None,
+    }
+    if measured:
+        evaluation["folds"] = rolling_folds
     return {
         "report_version": "1",
         "request_sha256": request_digest,
@@ -36,13 +49,7 @@ def _build_report(request: ForecastRequest, request_digest: str, data_kind: str)
             "end_date": request.series[-1].date,
             "observations": observations,
         },
-        "evaluation": {
-            "method": "chronological_recursive_holdout" if measured else "insufficient_history",
-            "holdout_days": holdout_days,
-            "training_observations": observations - holdout_days,
-            "holdout_start": request.series[-holdout_days].date if measured else None,
-            "holdout_end": request.series[-1].date if measured else None,
-        },
+        "evaluation": evaluation,
         "forecast": response.model_dump(mode="json"),
         "limitations": [
             "Data kind is caller-declared and is not independently verified.",

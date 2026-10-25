@@ -60,7 +60,7 @@ describe("stock count permissions and lifecycle", () => {
     const panel = countPanel();
     await panel.findByText("Backroom draft", { selector: "strong" });
     expect(panel.getByText(/Stock permission is required to create, apply or cancel counts/)).toBeInTheDocument();
-    expect(panel.queryByRole("button", { name: "Save count draft" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save count draft" })).not.toBeInTheDocument();
     expect(panel.queryByRole("button", { name: "Apply snapshot" })).not.toBeInTheDocument();
     expect(panel.queryByRole("button", { name: "Cancel draft" })).not.toBeInTheDocument();
   });
@@ -70,14 +70,14 @@ describe("stock count permissions and lifecycle", () => {
     const panel = countPanel();
     expect(await panel.findByRole("button", { name: "Apply snapshot" })).toBeEnabled();
     expect(panel.getByRole("button", { name: "Cancel draft" })).toBeEnabled();
-    expect(panel.getByRole("button", { name: "Save count draft" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save count draft" })).toBeEnabled();
   });
 
   it("hides count mutations while membership is unresolved", async () => {
     mount(null);
     const panel = countPanel();
     await panel.findByText("Backroom draft", { selector: "strong" });
-    expect(panel.queryByRole("button", { name: "Save count draft" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save count draft" })).not.toBeInTheDocument();
     expect(panel.queryByRole("button", { name: "Apply snapshot" })).not.toBeInTheDocument();
   });
 
@@ -86,7 +86,7 @@ describe("stock count permissions and lifecycle", () => {
     const panel = countPanel();
     await panel.findByRole("button", { name: "Apply snapshot" });
     act(() => client.getQueryCache().find({ queryKey: ["organizations"] })!.setState({ fetchStatus }));
-    await waitFor(() => expect(panel.queryByRole("button", { name: "Save count draft" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save count draft" })).not.toBeInTheDocument());
     expect(panel.queryByRole("button", { name: "Apply snapshot" })).not.toBeInTheDocument();
     expect(panel.queryByRole("button", { name: "Cancel draft" })).not.toBeInTheDocument();
   });
@@ -96,7 +96,7 @@ describe("stock count permissions and lifecycle", () => {
     const panel = countPanel();
     await panel.findByRole("button", { name: "Apply snapshot" });
     act(() => client.setQueryData(["organizations"], { items: [{ id: organizationId, role: "inventory_operator" }, { id: organizationId, role: "viewer" }] }));
-    await waitFor(() => expect(panel.queryByRole("button", { name: "Save count draft" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save count draft" })).not.toBeInTheDocument());
   });
 
   it.each([
@@ -112,7 +112,7 @@ describe("stock count permissions and lifecycle", () => {
     const panel = countPanel();
     await panel.findByRole("button", { name: "Apply snapshot" });
     act(() => client.setQueryData(["organizations"], snapshot));
-    await waitFor(() => expect(panel.queryByRole("button", { name: "Save count draft" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save count draft" })).not.toBeInTheDocument());
     expect(panel.queryByRole("button", { name: "Apply snapshot" })).not.toBeInTheDocument();
     expect(panel.queryByRole("button", { name: "Cancel draft" })).not.toBeInTheDocument();
   });
@@ -123,7 +123,7 @@ describe("stock count permissions and lifecycle", () => {
     await panel.findByRole("button", { name: "Apply snapshot" });
     act(() => client.getQueryCache().find({ queryKey: ["organizations"] })!.setState({ status: "error", error: new Error("Membership unavailable") }));
     await panel.findByText("Unable to verify stock permissions.");
-    expect(panel.queryByRole("button", { name: "Save count draft" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save count draft" })).not.toBeInTheDocument();
     expect(panel.queryByRole("button", { name: "Apply snapshot" })).not.toBeInTheDocument();
   });
 
@@ -133,6 +133,7 @@ describe("stock count permissions and lifecycle", () => {
     const button = await countPanel().findByRole("button", { name: label });
     act(() => {
       client.setQueryData(["organizations"], { items: [{ id: organizationId, role: "viewer" }] });
+      fireEvent.click(button);
       fireEvent.click(button);
     });
     await countPanel().findByText("Stock access must be verified again before changing counts.");
@@ -154,14 +155,15 @@ describe("inventory count request", () => {
   async function enterCount(value: string, submitted: unknown[], beforeSubmit?: (client: QueryClient) => void) {
     const client = mount("inventory_operator", [], submitted);
     const panel = countPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Save count draft" }));
     await panel.findByRole("option", { name: "Saved backroom" });
     await panel.findByRole("option", { name: "Saved apples" });
     fireEvent.change(panel.getByLabelText("Count location"), { target: { value: locationId } });
     fireEvent.change(panel.getByLabelText("Counted product"), { target: { value: productId } });
-    fireEvent.change(panel.getByLabelText("Counted quantity (thousandths)"), { target: { value } });
+    fireEvent.change(panel.getByLabelText("Counted quantity (product units)"), { target: { value } });
     fireEvent.change(panel.getByLabelText("Reconciliation reason"), { target: { value: "Weekly reconciliation" } });
     if (beforeSubmit) act(() => beforeSubmit(client));
-    fireEvent.submit(panel.getByRole("button", { name: "Save count draft" }).closest("form")!);
+    fireEvent.submit(panel.getByLabelText("Counted quantity (product units)").closest("form")!);
     return panel;
   }
 
@@ -172,15 +174,15 @@ describe("inventory count request", () => {
     expect(submitted).toEqual([]);
   });
 
-  it.each(["", "999999999999.99999", "1000000000001", "1e3", "1.5", "-1", "9007199254740993", " 1 ", "+1", "0".repeat(32) + "1"])("rejects non-exact or out-of-range absolute count %j", async (value) => {
+  it.each(["", "999999999999.99999", "1000000000001", "1e3", "1.0001", "-1", "9007199254740993", " 1 ", "+1", "0".repeat(32) + "1"])("rejects non-exact or out-of-range absolute count %j", async (value) => {
     const submitted: unknown[] = [];
     const panel = await enterCount(value, submitted);
-    expect(await panel.findByText("Enter a whole number of thousandths from 0 to 1000000000000.")).toBeInTheDocument();
+    expect(await panel.findByText("Enter an exact amount within the supported range.")).toBeInTheDocument();
     expect(submitted).toEqual([]);
-    expect(panel.getByLabelText("Counted quantity (thousandths)")).toHaveValue(value);
+    expect(panel.getByLabelText("Counted quantity (product units)")).toHaveValue(value);
   });
 
-  it.each([["0", 0], ["1000000000000", 1000000000000], ["002500", 2500]])("submits exact absolute count %s without additive fields", async (value, expected) => {
+  it.each([["0", 0], ["1000000000", 1000000000000], ["002.500", 2500]])("submits exact absolute count %s without additive fields", async (value, expected) => {
     const submitted: unknown[] = [];
     await enterCount(String(value), submitted);
     await waitFor(() => expect(submitted).toEqual([{
@@ -188,7 +190,7 @@ describe("inventory count request", () => {
       reason: "Weekly reconciliation",
       items: [{ product_id: productId, counted_milli: expected }],
     }]));
-    await waitFor(() => expect(countPanel().getByLabelText("Counted quantity (thousandths)")).toHaveValue(""));
+    await waitFor(() => expect(countPanel().getByLabelText("Counted quantity (product units)")).toHaveValue(""));
   });
 
   it("uses a non-additive counted snapshot payload", () => {

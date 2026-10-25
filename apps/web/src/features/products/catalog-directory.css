@@ -1,4 +1,6 @@
 .catalog-directory { min-width: 0; }
+.catalog-directory-toolbar { margin-bottom: 1rem; }
+.catalog-directory-toolbar h2 { margin-bottom: .35rem; }
 .catalog-directory-search { margin-block: 1rem; }
 .catalog-directory-search label { display: block; margin-bottom: .5rem; }
 .catalog-directory-search input { max-width: 100%; width: 100%; }
@@ -8,6 +10,5 @@
 .catalog-directory .table-wrap { max-width: 100%; overflow-x: auto; margin-block: 1rem; }
 .catalog-directory table { min-width: 32rem; }
 .catalog-directory td { overflow-wrap: anywhere; }
-.catalog-directory-pages { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
 .catalog-directory button { white-space: normal; overflow-wrap: anywhere; }
 .catalog-directory .table-wrap:focus-visible { outline: 3px solid var(--ss-accent); outline-offset: 3px; }

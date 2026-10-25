@@ -45,6 +45,11 @@ Names below come from `server.Environment`, API/migration entrypoints, `ai_worke
 | `WEB_PORT`, `AI_WORKER_PORT` | Compose host `5173`, `8090` | Change `APP_ORIGIN`/native URLs as appropriate when changing ports |
 | `AI_WORKER_URL` | Required for forecasts, native `http://127.0.0.1:8090` | Compose fixes API worker target to `http://ai-worker:8090`; changing the root file's similarly named value does not override that mapping |
 | `AI_WORKER_TOKEN` | Required for forecast authentication; generated | Shared by API and worker, never sent to browser; absent worker token rejects forecasts |
+| `AI_EXPLANATION_PROVIDER` | `disabled` | Worker-only optional provider switch; keep disabled unless live inference is approved |
+| `BEDROCK_LIVE_INFERENCE_ENABLED` | `false` | Worker-only paid-inference gate; must be explicitly `true` alongside the provider switch |
+| `AWS_REGION` | `ap-southeast-1` | Worker-only Bedrock source Region; does not grant credentials or enable inference |
+| `BEDROCK_MODEL_ID` | `global.amazon.nova-2-lite-v1:0` | Worker-only metadata-verified Nova 2 Lite inference profile; global routing may cross Regions |
+| `BEDROCK_INPUT_USD_PER_MILLION_TOKENS`, `BEDROCK_OUTPUT_USD_PER_MILLION_TOKENS` | Blank until current rates are approved | Required only when the Bedrock provider is enabled; never put access keys in `.env` |
 | `HOST` | Native worker `127.0.0.1`; worker source default `0.0.0.0` | Worker binding only; API has no host environment switch and binds all interfaces, so retain appropriate local firewall restrictions |
 | `SESSION_SECRET` | At least 32 bytes; generated 64 hex characters | Callback signing and PostgreSQL session encryption; rotation invalidates existing sessions |
 | `COGNITO_ISSUER`, `COGNITO_CLIENT_ID`, `COGNITO_DOMAIN` | **Required; blank until real resources supplied** | Exact issuer, public app client and managed-login origin; see below |

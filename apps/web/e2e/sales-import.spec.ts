@@ -5,6 +5,79 @@ import { expect, test, type APIResponse } from "@playwright/test";
 const branch = "00000000-0000-4000-8000-000000000002";
 const product = "00000000-0000-4000-8000-000000000003";
 
+test.describe("CSV quantity units presentation only (intercepted API)", () => {
+  test.skip(process.env.REAL_E2E === "1", "Presentation fixtures do not verify persistence or live authorization.");
+  for (const locale of ["en", "th"] as const) for (const width of [1280, 390]) {
+    test(`reviews product and legacy quantities in ${locale} at ${width}px`, async ({ page }, testInfo) => {
+      const organization = "00000000-0000-4000-8000-000000000001";
+      const job = "00000000-0000-4000-8000-000000000004";
+      const copy = locale === "th" ? {
+        branch: "สาขาสำหรับนำเข้า", source: "ป้ายชื่อแหล่งนำเข้า", file: "ไฟล์ CSV ยอดขาย", unit: "หน่วยจำนวนในไฟล์",
+        review: "ตรวจทานแถวยอดขาย", table: "แถวยอดขายที่ตรวจทานแล้ว", quantity: "จำนวน (หน่วยสินค้า)", submit: "นำเข้าแถวที่ตรวจทานแล้ว", retry: "ลองคำขอนำเข้าเดิมอีกครั้ง",
+      } : {
+        branch: "Import branch", source: "Import source label", file: "Sales CSV file", unit: "Quantity values in file",
+        review: "Review sales rows", table: "Reviewed sales rows", quantity: "Quantity (product units)", submit: "Import reviewed rows", retry: "Retry original import",
+      };
+      const requests: { body: unknown; key: string }[] = [];
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript(({ id, language }) => {
+        sessionStorage.setItem("stocksense.organizationId", id);
+        localStorage.setItem("stocksense.locale", language);
+      }, { id: organization, language: locale });
+      await page.route("**/api/v1/**", async (route) => {
+        const path = new URL(route.request().url()).pathname;
+        if (path.endsWith("/sales/import")) {
+          requests.push({ body: route.request().postDataJSON(), key: route.request().headers()["idempotency-key"] });
+          await route.fulfill(requests.length === 1 ? { status: 503, json: { error: { code: "unavailable", message: "Unconfirmed presentation request" } } } : { json: { id: job, inserted: 1, duplicates: 0 } });
+          return;
+        }
+        let body: unknown = { items: [] };
+        if (path.endsWith("/me")) body = { subject: "presentation-only", memberships: [{ organization_id: organization, name: "Presentation fixture", role: "inventory_operator", branch_ids: [] }] };
+        if (path.endsWith("/organizations")) body = { items: [{ id: organization, name: "Presentation fixture", role: "inventory_operator" }] };
+        if (path.endsWith("/branches")) body = { items: [{ id: branch, name: "Central" }] };
+        await route.fulfill({ json: body });
+      });
+      await page.goto("/sales/new");
+      await page.getByLabel(copy.branch, { exact: true }).selectOption(branch);
+      await page.getByLabel(copy.source, { exact: true }).fill("Quantity units fixture");
+      const upload = async (header: string, quantity: string) => {
+        await page.getByLabel(copy.file, { exact: true }).setInputFiles({ name: "sales.csv", mimeType: "text/csv", buffer: Buffer.from(`source_id,product_id,date,${header}\n00001,${product},2026-01-01,${quantity}`) });
+      };
+      await upload("quantity", "1.001");
+      await expect(page.getByLabel(copy.unit, { exact: true })).toHaveValue("product");
+      await expect(page.locator(".quantity-entry-help")).toHaveCount(0);
+      await page.getByRole("button", { name: copy.review, exact: true }).click();
+      const table = page.getByRole("table", { name: copy.table, exact: true });
+      await expect(table.getByRole("columnheader", { name: copy.quantity, exact: true })).toBeVisible();
+      await expect(table.getByRole("cell", { name: "1.001", exact: true })).toBeVisible();
+      await page.getByLabel(copy.unit, { exact: true }).selectOption("milli");
+      await expect(page.getByRole("button", { name: copy.submit, exact: true })).toHaveCount(0);
+      await page.getByRole("button", { name: copy.review, exact: true }).click();
+      await expect(page.getByRole("alert")).toBeVisible();
+      await expect(page.getByRole("button", { name: copy.submit, exact: true })).toHaveCount(0);
+      await upload("quantity_milli", "1250");
+      await expect(page.getByLabel(copy.unit, { exact: true })).toHaveValue("milli");
+      await page.getByRole("button", { name: copy.review, exact: true }).click();
+      await expect(table.getByRole("cell", { name: "1.25", exact: true })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await page.screenshot({ path: testInfo.outputPath(`quantity-units-${locale}-${width}.png`), fullPage: true });
+      expect(requests).toHaveLength(0);
+      await page.getByRole("button", { name: copy.submit, exact: true }).click();
+      await expect(page.getByRole("button", { name: copy.retry, exact: true })).toBeEnabled();
+      await expect(page.getByLabel(copy.unit, { exact: true })).toBeDisabled();
+      await page.getByRole("button", { name: copy.retry, exact: true }).click();
+      await expect(page.getByRole("button", { name: copy.retry, exact: true })).toHaveCount(0);
+      expect(requests).toHaveLength(2);
+      expect(requests[0].key).toMatch(/^[0-9a-f-]{36}$/i);
+      expect(requests[1]).toEqual(requests[0]);
+      expect(requests[0].body).toEqual({ source: "Quantity units fixture", rows: [{ source_id: "00001", branch_id: branch, product_id: product, date: "2026-01-01", quantity_milli: 1250 }] });
+      expect(errors).toEqual([]);
+    });
+  }
+});
+
 test.describe("CSV import presentation only (intercepted API)", () => {
   test.skip(process.env.REAL_E2E === "1", "Presentation-only stubs do not verify backend or database acceptance.");
 
@@ -46,8 +119,18 @@ test.describe("CSV import presentation only (intercepted API)", () => {
       expect(submitted).toBe(0);
       await page.getByLabel("Sales CSV file").setInputFiles({ name: "sales.csv", mimeType: "text/csv", buffer: Buffer.from(`\uFEFFreceipt,item,day,sold\r\n00001-ข้าว,${reference},2026-01-01,0\r\n`) });
       const productColumn = kind === "sku" ? "Product SKU column" : kind === "barcode" ? "Product barcode column" : "Product UUID column";
-      for (const [label, value] of [["Source row ID column", "0"], [productColumn, "1"], ["Sale date column", "2"], ["Quantity (thousandths) column", "3"]]) await page.getByLabel(label).selectOption(value);
+      for (const [label, value] of [["Source row ID column", "0"], [productColumn, "1"], ["Sale date column", "2"], ["Quantity column", "3"]]) await page.getByLabel(label).selectOption(value);
+      await page.getByLabel("Import source label").fill("");
       await page.getByRole("button", { name: "Review sales rows" }).click();
+      const errorHeading = page.getByRole("heading", { name: "Resolve data quality issues before importing" });
+      await expect(errorHeading).toBeFocused();
+      await expect(errorHeading).toBeInViewport();
+      expect(submitted).toBe(0);
+      await page.getByLabel("Import source label").fill("January export");
+      await page.getByRole("button", { name: "Review sales rows" }).click();
+      const reviewHeading = page.getByRole("heading", { name: "Confirm 1 reviewed rows" });
+      await expect(reviewHeading).toBeFocused();
+      await expect(reviewHeading).toBeInViewport();
       await expect(page.getByRole("table", { name: "Reviewed sales rows" })).toContainText("00001-ข้าว");
       await expect(page.getByRole("table", { name: "Reviewed sales rows" })).toContainText(product);
       if (kind !== "uuid") await expect(page.getByRole("table", { name: "Reviewed sales rows" })).toContainText(reference);

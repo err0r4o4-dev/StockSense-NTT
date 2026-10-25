@@ -39,7 +39,7 @@ async function edit(noun: Noun) {
   fireEvent.click(await screen.findByRole("button", { name: `Edit ${noun} details` }));
   fireEvent.change(screen.getByLabelText(`${noun === "product" ? "Product" : "Supplier"} display name`), { target: { value: "Revised" } });
   if (noun === "product") fireEvent.change(screen.getByLabelText("Product SKU"), { target: { value: "NEW" } });
-  fireEvent.change(screen.getByLabelText(noun === "product" ? "Product safety stock (thousandths)" : "Supplier lead time (days)"), { target: { value: noun === "product" ? "0002500" : "0004" } });
+  fireEvent.change(screen.getByLabelText(noun === "product" ? "Product safety stock (product units)" : "Supplier lead time (days)"), { target: { value: noun === "product" ? "2.5" : "0004" } });
 }
 function submit(noun: Noun) { fireEvent.submit(screen.getByRole("form", { name: `Edit ${noun} details` })); }
 const retry = () => screen.findByRole("button", { name: "Retry same detail update" });

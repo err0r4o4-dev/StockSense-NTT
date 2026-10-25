@@ -69,13 +69,13 @@ it("keeps organization creation collapsed until explicitly opened", async () => 
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   client.setQueryData(["organizations"], { items: [] });
   render(<QueryClientProvider client={client}><MemoryRouter><OrganizationContext><Shell><p>Operational page</p></Shell></OrganizationContext></MemoryRouter></QueryClientProvider>);
-  expect(screen.queryByLabelText("Organization name")).not.toBeInTheDocument();
+  expect(screen.queryByRole("dialog", { name: "Create organization" })).not.toBeInTheDocument();
   const toggle = screen.getByRole("button", { name: "New organization" });
   await userEvent.click(toggle);
   expect(toggle).toHaveAttribute("aria-expanded", "true");
-  expect(screen.getByLabelText("Organization name")).toBeVisible();
-  await userEvent.click(toggle);
-  expect(screen.queryByLabelText("Organization name")).not.toBeInTheDocument();
+  expect(await screen.findByLabelText("Organization name")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("dialog", { name: "Create organization" })).not.toBeInTheDocument();
 });
 
 it("searches workspace navigation and updates the breadcrumb after choosing a result", async () => {
@@ -84,7 +84,8 @@ it("searches workspace navigation and updates the breadcrumb after choosing a re
   render(<QueryClientProvider client={client}><MemoryRouter><OrganizationContext><Shell><p>Operational page</p></Shell></OrganizationContext></MemoryRouter></QueryClientProvider>);
   const search = screen.getByRole("searchbox", { name: "Search workspace" });
   await userEvent.type(search, "stock movements");
-  const result = screen.getByRole("link", { name: /Stock movements/ });
+  const results = document.getElementById(search.getAttribute("aria-controls")!)!;
+  const result = within(results).getByRole("link", { name: /Stock movements/ });
   expect(result).toBeVisible();
   await userEvent.click(result);
   expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent("Inventory");
@@ -107,7 +108,7 @@ it("keeps the keyboard shortcut out of an organization creation field", async ()
   renderSessionShell();
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "New organization" }));
-  const name = screen.getByLabelText("Organization name");
+  const name = await screen.findByLabelText("Organization name");
   await user.click(name);
   await user.keyboard("{Control>}k{/Control}");
   expect(name).toHaveFocus();
@@ -128,8 +129,10 @@ it("reopens dismissed search results with the shortcut while search is already f
 it("offers breadcrumb links back to the parent workspace", async () => {
   renderSessionShell();
   const user = userEvent.setup();
-  await user.type(screen.getByRole("searchbox"), "product categories");
-  await user.click(screen.getByRole("link", { name: /Product categories/ }));
+  const search = screen.getByRole("searchbox");
+  await user.type(search, "product categories");
+  const results = document.getElementById(search.getAttribute("aria-controls")!)!;
+  await user.click(within(results).getByRole("link", { name: /Product categories/ }));
   const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
   await user.click(within(breadcrumb).getByRole("link", { name: "Catalog" }));
   expect(breadcrumb).not.toHaveTextContent("Product categories");
@@ -156,9 +159,11 @@ it("dismisses header help when clicking outside it", async () => {
   expect(screen.queryByRole("region", { name: "Workspace help" })).not.toBeInTheDocument();
 });
 
-it("identifies notifications as unavailable without presenting unread counts", () => {
+it("opens stock notifications and requests organization selection before fetching", async () => {
   renderSessionShell();
-  expect(screen.getByRole("button", { name: "Notifications are not available yet" })).toHaveAttribute("aria-disabled", "true");
+  await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
+  expect(screen.getByRole("region", { name: "Stock notifications" })).toBeVisible();
+  expect(screen.getByText("Select an organization to view stock alerts.")).toBeVisible();
 });
 
 it("opens profile/sign-out choices and returns focus when Escape closes the account dropdown", async () => {

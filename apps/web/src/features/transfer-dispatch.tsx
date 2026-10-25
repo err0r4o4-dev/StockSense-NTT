@@ -1,11 +1,17 @@
+import { Truck } from "lucide-react";
+import { ActionDialog, DialogSubmit, useActionDialog, useDialogForm } from "../ui/action-dialog";
+import { Select } from "../ui/select";
 import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
+import { InfoDetails } from "../ui/info-details";
 import { useEffect, useRef, useState } from "react";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { Field, fieldClass, useOrganization } from "../app";
 import { ApiError, apiRequest, list } from "../lib/api";
 import { stockAccess } from "./inventory-access";
+import { PaginationBar } from "../ui/operational-primitives";
+import { LiveRefresh } from "./realtime/live-data";
 
 const transferSchema = z.object({
   id: z.string().uuid(), organization_id: z.string().uuid(), source_location_id: z.string().uuid(), destination_location_id: z.string().uuid(),
@@ -17,7 +23,7 @@ type Attempt = { id: string; key: string; uncertain?: boolean };
 
 export function TransferDispatch() {
   const { organizationId } = useOrganization();
-  return <DispatchAccess key={organizationId} organizationId={organizationId} />;
+  return <ActionDialog placement="page" icon={Truck} variant="primary" key={organizationId} title={"Dispatch transfer"} triggerLabel={"Dispatch transfer"} size="large"><DispatchAccess organizationId={organizationId} /></ActionDialog>;
 }
 
 function DispatchAccess({ organizationId }: { organizationId: string }) {
@@ -127,25 +133,24 @@ function DispatchForm({ organizationId, canSubmit, onDenied }: { organizationId:
   const ready = !loading && query.isSuccess;
   const changePage = (next: number) => { setSelected(""); setOffset(next); };
   const refresh = () => { changePage(0); void client.invalidateQueries({ queryKey: ["dispatch-transfers", organizationId, 0], exact: true, refetchType: "all" }); };
-  return <form className="panel form-panel" noValidate onSubmit={(event) => { event.preventDefault(); newDispatch(); }}>
-    <h2><Text value="Dispatch approved transfer" /></h2>
-    <p className="field-help"><Text value="Go rechecks source-branch access, approval expiry and reserved stock before dispatch. In-transit stock is not sellable. New records can shift offset pages; this is not a complete export." /></p>
-    <button className="secondary-button" type="button" disabled={loading || Boolean(attempt) || working} onClick={refresh}><Text value="Refresh approved transfers" /></button>
+  const dialog = useActionDialog();
+  useDialogForm({ dirty: Boolean(selected), busy: working, uncertain, onDiscard: () => setSelected(""), success: mutation.isSuccess, successMessage: "Dispatch accepted by the server. Saved transfers, inventory and movements are refreshing." });
+  return <form id={dialog.formId} className="panel form-panel" noValidate onSubmit={(event) => { event.preventDefault(); newDispatch(); }}>
+    <p className="field-help"><Text value="Dispatch an approved transfer." /></p>
+    <InfoDetails summary="About dispatch"><ul><li><Text value="Approval, branch access and reserved stock are checked before dispatch." /></li><li><Text value="Goods in transit are not available for sale." /></li></ul></InfoDetails>
+    <LiveRefresh className="secondary-button" type="button" disabled={loading || Boolean(attempt) || working} onClick={refresh}><Text value="Refresh approved transfers" /></LiveRefresh>
     {loading ? <p role="status"><Text value="Loading approved transfers…" /></p> : query.isError ? <div className="form-error" role="alert"><p>{query.error instanceof ApiError && query.error.status === 403 ? tr("Approved transfers are not permitted for your current membership.") : tr("Unable to load approved transfers. Retry or contact your administrator.")}</p><button className="secondary-button" type="button" onClick={() => void query.refetch()}><Text value="Retry approved transfers" /></button></div> : !query.data?.items.length && <p><Text value="No approved transfers on this page." /></p>}
-    {(ready || attempt) && <Field label={tr("Approved transfer")}><select className={fieldClass} value={attempt?.id ?? selected} disabled={!ready || Boolean(attempt) || working} onChange={(event) => setSelected(event.target.value)}>
+    {(ready || attempt) && <Field label={tr("Approved transfer")}><Select className={fieldClass} value={attempt?.id ?? selected} disabled={!ready || Boolean(attempt) || working} onChange={(event) => setSelected(event.target.value)}>
       <option value=""><Text value="Choose an approved transfer" /></option>
       {attempt && <option value={attempt.id}>{attempt.id} {" "}<Text value="· Saved dispatch attempt" /></option>}
       {!attempt && ready && query.data?.items.map((item) => <option key={item.id} value={item.id}>{item.id} · {item.source_name} → {item.destination_name}</option>)}
-    </select></Field>}
+    </Select></Field>}
     {attempt && <p className="dispatch-target"><Text value="Saved dispatch transfer ID:" />{" "}{attempt.id}</p>}
-    {ready && <nav className="count-actions" aria-label={tr("Approved transfer pages")}>
-      <button className="secondary-button" type="button" disabled={offset === 0 || Boolean(attempt) || working} onClick={() => changePage(Math.max(0, offset - 20))}><Text value="Newer approved transfers" /></button>
-      <button className="secondary-button" type="button" disabled={query.data?.next_offset == null || offset >= 100_000 || Boolean(attempt) || working} onClick={() => { if (query.data?.next_offset != null) changePage(Math.min(100_000, query.data.next_offset)); }}><Text value="Older approved transfers" /></button>
-    </nav>}
+    {ready && <PaginationBar label={tr("Approved transfer pages")} page={Math.floor(offset / 20) + 1} previousDisabled={offset === 0 || Boolean(attempt) || working} nextDisabled={query.data?.next_offset == null || offset >= 100_000 || Boolean(attempt) || working} onPrevious={() => changePage(Math.max(0, offset - 20))} onNext={() => { if (query.data?.next_offset != null) changePage(Math.min(100_000, query.data.next_offset)); }} />}
     {offset >= 100_000 && <p><Text value="The server offset limit is reached. This view cannot browse further approved transfers." /></p>}
     {working && <p role="status"><Text value="Dispatching the saved transfer. Do not submit a replacement while its outcome is unknown." /></p>}
     {(mutation.isError || uncertain) && <p className="form-error" role="alert">{uncertain ? tr("The dispatch outcome is unconfirmed. Retry the same dispatch to reconcile it; do not submit a replacement. Recovery details remain in this session only; after reload inspect saved transfers and movements before submitting again.") : tr("The server rejected dispatch. Refresh approved transfers and check current approval and stock before trying again.")}</p>}
-    {uncertain ? <button className="button" type="button" onClick={() => attempt && send(attempt)}><Text value="Retry same dispatch" /></button> : ready && <button className="button" disabled={working || !selected || !query.data?.items.some((item) => item.id === selected)}>{working ? tr("Dispatching…") : tr("Dispatch transfer")}</button>}
+    {uncertain ? <DialogSubmit className="button" type="button" onClick={() => attempt && send(attempt)}><Text value="Retry same dispatch" /></DialogSubmit> : ready && <DialogSubmit className="button" disabled={working || !selected || !query.data?.items.some((item) => item.id === selected)}>{working ? tr("Dispatching…") : tr("Dispatch transfer")}</DialogSubmit>}
     {mutation.isSuccess && <p role="status"><Text value="Dispatch accepted by the server. Saved transfers, inventory and movements are refreshing." /></p>}
   </form>;
 }

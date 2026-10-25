@@ -23,7 +23,7 @@ dev = ["pytest>=8.3,<9"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src", "../../data/synthetic/src"]
+pythonpath = ["src"]
 
 [tool.uv]
 package = true

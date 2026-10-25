@@ -22,6 +22,11 @@ FILES = {
 }
 MISSING = "PREPARED — NEEDS VALUES"
 LOOPBACK = {"localhost", "127.0.0.1", "::1"}
+WORKER_SHARED_KEYS = (
+    "AI_EXPLANATION_PROVIDER", "BEDROCK_LIVE_INFERENCE_ENABLED", "AWS_REGION",
+    "BEDROCK_MODEL_ID", "BEDROCK_INPUT_USD_PER_MILLION_TOKENS",
+    "BEDROCK_OUTPUT_USD_PER_MILLION_TOKENS",
+)
 
 
 def read_env(path: Path) -> dict[str, str]:
@@ -91,6 +96,8 @@ def prepare(root: Path = ROOT) -> None:
             values["DATABASE_URL"] = runtime_database_url(shared)
         elif target == "worker":
             values["AI_WORKER_TOKEN"] = shared.get("AI_WORKER_TOKEN", "")
+            for key in WORKER_SHARED_KEYS:
+                values[key] = shared.get(key, values.get(key, ""))
         elif target == "test":
             values["POSTGRES_PASSWORD"] = secrets.token_hex(32)
             values["DATABASE_URL"] = values["STOCKSENSE_TEST_DATABASE_URL"] = database_url(values)

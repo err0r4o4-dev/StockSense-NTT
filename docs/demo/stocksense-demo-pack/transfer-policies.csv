@@ -1,0 +1,3 @@
+source_branch_code,destination_branch_code,lead_time_days,cost_minor
+BKK-01,CM-01,1,50000
+CM-01,BKK-01,1,50000

@@ -1,0 +1,88 @@
+{
+  "data_kind": "synthetic",
+  "operationally_executed": false,
+  "note": "Manual demo inputs and expected arithmetic, not exact API recommendations. Use real saved IDs from the demo tenant.",
+  "purchase": {
+    "sku": "DEMO-RICE-5KG",
+    "supplier_code": "SUP-RICE",
+    "location_code": "BKK-01-BACK",
+    "quantity_milli": 200000,
+    "unit_cost_minor": 14500,
+    "total_minor": 2900000,
+    "note": "200 x THB145 = THB29000. Supplier lead time 3 days cannot prevent the initial shortage; show timing_feasible from API."
+  },
+  "purchase_receipts": [
+    {
+      "accepted_milli": 150000,
+      "rejected_milli": 10000,
+      "rejection_reason": "ถุงเสียหายระหว่างขนส่ง (จำลอง)",
+      "expected_on_hand_milli": 160000,
+      "remaining_to_receive_milli": 50000,
+      "status": "partially_received"
+    },
+    {
+      "accepted_milli": 50000,
+      "rejected_milli": 0,
+      "expected_on_hand_milli": 210000,
+      "remaining_to_receive_milli": 0,
+      "status": "completed"
+    }
+  ],
+  "transfer": {
+    "sku": "DEMO-WATER-12",
+    "source_location_code": "BKK-01-BACK",
+    "destination_location_code": "CM-01-BACK",
+    "quantity_milli": 240000,
+    "transport_cost_minor": 50000,
+    "lead_time_days": 1,
+    "expected_approval_basis_minor": 1370000,
+    "draft": {
+      "source_on_hand_milli": 1200000,
+      "source_reserved_milli": 0,
+      "destination_on_hand_milli": 80000
+    },
+    "approved": {
+      "source_on_hand_milli": 1200000,
+      "source_reserved_milli": 240000,
+      "destination_on_hand_milli": 80000
+    },
+    "in_transit": {
+      "source_on_hand_milli": 960000,
+      "source_reserved_milli": 0,
+      "destination_on_hand_milli": 80000,
+      "in_transit_milli": 240000
+    },
+    "completed": {
+      "source_on_hand_milli": 960000,
+      "destination_on_hand_milli": 320000,
+      "in_transit_milli": 0
+    },
+    "note": "Approval basis: 240 x THB55 + THB500 transport = THB13700; not purchase expenditure. No destination stock before receiving."
+  },
+  "shelf_replenishment": {
+    "sku": "DEMO-NOODLES-6",
+    "source_location_code": "BKK-01-BACK",
+    "destination_location_code": "BKK-01-SHELF",
+    "quantity_milli": 24000,
+    "expected_source_after_milli": 376000,
+    "expected_destination_after_milli": 24000,
+    "branch_total_milli": 400000
+  },
+  "physical_count_after_replenishment": {
+    "sku": "DEMO-NOODLES-6",
+    "location_code": "BKK-01-BACK",
+    "expected_milli": 376000,
+    "counted_milli": 373000,
+    "variance_milli": -3000,
+    "expected_branch_total_after_milli": 397000,
+    "reason": "นับพบขาด 3 แพ็กหลังเติมชั้นขาย (จำลอง)"
+  },
+  "invariants": [
+    "Sales import and forecasts do not mutate stock.",
+    "Begin with no reservations or other incoming documents; reserve only through workflows.",
+    "Only accepted purchase quantities reduce outstanding balance; rejected goods remain outstanding.",
+    "Counts use absolute observations; adjustments use signed deltas.",
+    "Ledger expectations assume no concurrent sales, adjustments, counts or other receipts.",
+    "No automatic overstock severity exists; call large quantities surplus only after reviewing demand."
+  ]
+}

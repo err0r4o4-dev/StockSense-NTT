@@ -107,8 +107,8 @@ jobs:
               --tag "stocksense-release-worker:$SOURCE_SHA" --file source/services/ai-worker/Dockerfile source/services/ai-worker
             docker run --rm --network none --entrypoint python "stocksense-release-worker:$SOURCE_SHA" -m pip check
             docker run --rm --entrypoint sh \
-              -v "$PWD/source/services/ai-worker/tests:/tests:ro" -v "$PWD/source/data/synthetic/src:/synthetic:ro" \
-              -e PYTHONPATH=/app/src:/synthetic "stocksense-release-worker:$SOURCE_SHA" \
+              -v "$PWD/source/services/ai-worker/tests:/tests:ro" \
+              -e PYTHONPATH=/app/src "stocksense-release-worker:$SOURCE_SHA" \
               -ec 'python -m pip install --no-cache-dir "pytest>=8.3,<9"; cd /tests; python -m pytest -q -o cache_dir=/tmp/pytest-cache --basetemp=/tmp/pytest'
             docker save --output bundle/worker.tar "stocksense-release-worker:$SOURCE_SHA"
           else

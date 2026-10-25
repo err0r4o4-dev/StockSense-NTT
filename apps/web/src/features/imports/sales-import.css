@@ -1,9 +1,15 @@
 .sales-import-fields { border: 0; display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 1.5rem 0; min-width: 0; padding: 0; }
 .sales-import-fields legend { font-weight: 700; margin-bottom: 1rem; }
 .sales-import-fields input, .sales-import-fields select { min-width: 0; width: 100%; }
+.sales-import-fields .sales-file-input { min-height: 48px; padding: 6px; }
+.sales-file-input::file-selector-button { background: #e2f5ee; border: 1px solid var(--ss-line); border-radius: 8px; color: var(--ss-primary-deep); cursor: pointer; font: inherit; font-weight: 700; margin-right: 10px; min-height: 34px; padding: 6px 12px; }
+.sales-file-input::file-selector-button:hover { background: #e2f5ee; }
+.sales-file-state { align-items: center; background: #f4faf7; border-radius: 10px; color: var(--ss-muted); display: flex; flex-wrap: wrap; gap: 8px 12px; grid-column: 1 / -1; margin: -4px 0 0; min-height: 40px; padding: 8px 12px; }
+.sales-file-state strong { color: var(--ss-ink); overflow-wrap: anywhere; }
+.sales-file-state span { color: var(--ss-primary-deep); font-size: 14px; font-weight: 600; }
+.sales-file-state .sales-file-size { color: var(--ss-muted); font-weight: 400; }
 .sales-import-review, .sales-import-issues { border-top: 1px solid var(--ss-line); margin-top: 1.5rem; padding-top: 1rem; }
 .sales-import p, .sales-import li { line-height: 1.6; max-width: 75ch; overflow-wrap: anywhere; }
 .sales-import td { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .sales-import-review .button { margin-top: 1rem; }
-.sales-import-pagination { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
-@media (max-width: 640px) { .sales-import-fields { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .sales-import-fields { grid-template-columns: 1fr; } .sales-file-state { grid-column: auto; } }

@@ -38,6 +38,8 @@ async function mount(write: (init: RequestInit) => Promise<Response>) {
   return { client, fetcher, setCategory: (value: string | null) => { savedCategory = value; } };
 }
 function submit(value = category) {
+  const dialog = screen.queryByRole("dialog", { name: "Category assignment" });
+  if (!dialog?.hasAttribute("open")) fireEvent.click(screen.getByRole("button", { name: "Assign category" }));
   fireEvent.change(screen.getByLabelText("Category"), { target: { value } });
   fireEvent.click(screen.getByRole("button", { name: "Save category" }));
 }

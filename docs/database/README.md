@@ -51,6 +51,8 @@ See `docs/database-schema.mermaid` for the migration-derived relationship diagra
 | Tenant and identity | `organizations`, `users`, `memberships`, `auth_sessions`, `organization_creation_requests`, `branches`, `locations` |
 | Catalog | `products`, `product_categories`, `product_barcodes`, `product_units`, `suppliers`, `supplier_products` |
 | Inventory and records | `inventory_balances`, `inventory_movements`, `stock_counts`, `stock_count_items`, `import_jobs`, `sales_records`, `forecast_runs` |
-| Documents and approval | `purchase_orders`, `purchase_order_items`, `approval_policies`, `approval_decisions`, `transfer_orders`, `transfer_order_items`, `goods_receipts`, `goods_receipt_items`, `simulations` |
+| Documents and approval | `purchase_orders`, `purchase_order_items`, `approval_policies`, `approval_decisions`, `transfer_orders`, `transfer_order_items`, `goods_receipts`, `goods_receipt_items` |
 | Planning and replenishment | `transfer_policies`, `replenishment_tasks`, `replenishment_items` |
 | Reliability evidence | `audit_events`, `outbox_events`, `idempotency_records` |
+
+The historical `simulations` table remains for existing records and migration compatibility. No application endpoint reads or creates simulation records.

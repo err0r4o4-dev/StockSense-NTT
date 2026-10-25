@@ -19,7 +19,7 @@ function Controls() {
 function mount(read: Read, save: (init: RequestInit) => Promise<Response> = async () => json({}, 503), role = "organization_admin") {
   sessionStorage.setItem("stocksense.organizationId", org);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } });
-  client.setQueryData(["organizations"], { items: [{ id: org, role }, { id: otherOrg, role }] });
+  client.setQueryData(["organizations"], { items: [{ id: org, role, currency: "THB" }, { id: otherOrg, role }] });
   const fetcher = vi.fn<typeof fetch>(async (input, init) => {
     const url = new URL(String(input), "http://localhost");
     if (url.pathname.endsWith("/suppliers")) return read(url, init);
@@ -28,7 +28,7 @@ function mount(read: Read, save: (init: RequestInit) => Promise<Response> = asyn
     if (url.pathname.endsWith("/supplier-products")) return init?.method === "POST" ? save(init) : json({ items: [], next_offset: null });
     if (url.pathname.endsWith("/products")) return json({ items: [{ id: product, organization_id: org, created_at: "2026-10-22T08:00:00Z", name: "Apple", sku: "APPLE", unit: "each", safety_stock_milli: 0, category_id: null }] });
     if (url.pathname.endsWith(`/products/${product}`)) return json({ id: product, organization_id: org, created_at: "2026-10-22T08:00:00Z", name: "Apple", sku: "APPLE", unit: "each", safety_stock_milli: 0, category_id: null });
-    if (url.pathname.endsWith("/organizations")) return json({ items: [{ id: org, role }, { id: otherOrg, role }] });
+    if (url.pathname.endsWith("/organizations")) return json({ items: [{ id: org, role, currency: "THB" }, { id: otherOrg, role }] });
     return json({ items: [] });
   });
   vi.stubGlobal("fetch", fetcher);
@@ -36,18 +36,33 @@ function mount(read: Read, save: (init: RequestInit) => Promise<Response> = asyn
   return { client, fetcher };
 }
 const view = () => within(screen.getByRole("region", { name: "Supplier catalog terms" }));
+it("automatically searches suppliers while preserving the selected supplier and unsaved terms", async () => {
+  const { fetcher } = mount(async (url) => json({ items: url.searchParams.has("search") ? [suppliers[1]] : suppliers.slice(0, 2) }));
+  await choose();
+  await fillTerms();
+  const input = screen.getByLabelText("Find a catalog supplier");
+  fireEvent.change(input, { target: { value: "  ฟาร์ม_%  " } });
+  await view().findByRole("option", { name: "Farm 1 (saved)" });
+  expect(view().getByLabelText("Catalog supplier")).toHaveValue(suppliers[0].id);
+  expect(screen.getByLabelText("Unit cost (THB per product unit)")).toHaveValue("0001.75");
+  expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+  expect(new URL(String(fetcher.mock.calls.find(([url]) => String(url).includes("search="))?.[0]), "http://localhost").searchParams.get("search")).toBe("ฟาร์ม_%");
+});
+
 function search(value: string) {
   fireEvent.change(screen.getByLabelText("Find a catalog supplier"), { target: { value } });
-  fireEvent.click(screen.getByRole("button", { name: "Find supplier choices" }));
+  fireEvent.submit(screen.getByLabelText("Find a catalog supplier").closest("form")!);
 }
 async function choose(index = 0) {
   await view().findByRole("option", { name: suppliers[index].name });
   fireEvent.change(view().getByLabelText("Catalog supplier"), { target: { value: suppliers[index].id } });
   await view().findByText("No saved terms for this supplier");
 }
-function fillTerms() {
-  fireEvent.change(view().getByLabelText("Catalog product"), { target: { value: product } });
-  for (const [label, value] of [["Unit cost (minor units)", "000175"], ["Minimum order (thousandths)", "2000"], ["Pack multiple (thousandths)", "1000"]]) fireEvent.change(view().getByLabelText(label), { target: { value } });
+async function fillTerms() {
+  if (!screen.queryByRole("dialog", { name: "Save product terms" })?.hasAttribute("open")) fireEvent.click(view().getByRole("button", { name: "Add supplier terms" }));
+  await screen.findByRole("option", { name: "Apple (APPLE)" });
+  fireEvent.change(screen.getByLabelText("Catalog product"), { target: { value: product } });
+  for (const [label, value] of [["Unit cost (THB per product unit)", "0001.75"], ["Minimum order (product units)", "2"], ["Pack multiple (product units)", "1"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); localStorage.clear(); });
 
@@ -61,29 +76,28 @@ it("submits literal server search, starts its pages at zero and preserves select
   await view().findByRole("option", { name: "Farm 1" });
   fireEvent.click(await view().findByRole("button", { name: "Load more suppliers" }));
   await choose(24);
-  fireEvent.click(view().getByRole("button", { name: "Edit supplier details" }));
-  fireEvent.change(view().getByLabelText("Supplier display name"), { target: { value: "Unsaved name" } });
-  await view().findByRole("option", { name: "Apple (APPLE)" });
-  fillTerms();
+  await fillTerms();
+  fireEvent.click(screen.getByText("Edit supplier details"));
+  fireEvent.change(await screen.findByLabelText("Supplier display name"), { target: { value: "Unsaved name" } });
   const term = "ฟาร์ม %_\\&+";
   fireEvent.change(screen.getByLabelText("Find a catalog supplier"), { target: { value: `  ${term}  ` } });
   expect(requests).toHaveLength(2);
-  fireEvent.click(screen.getByRole("button", { name: "Find supplier choices" }));
+  fireEvent.submit(screen.getByLabelText("Find a catalog supplier").closest("form")!);
   await view().findByRole("option", { name: "Farm 25 (saved)" });
   expect(requests[2]).toBe("/api/v1/suppliers?limit=21&offset=0&search=%E0%B8%9F%E0%B8%B2%E0%B8%A3%E0%B9%8C%E0%B8%A1%20%25_%5C%26%2B");
   expect(view().getByLabelText("Catalog supplier")).toHaveValue(suppliers[24].id);
   expect(view().getByLabelText("Supplier display name")).toHaveValue("Unsaved name");
-  expect(view().getByLabelText("Unit cost (minor units)")).toHaveValue("000175");
+  expect(view().getByLabelText("Unit cost (THB per product unit)")).toHaveValue("0001.75");
   fireEvent.click(await view().findByRole("button", { name: "Load more suppliers" }));
   await view().findByRole("option", { name: "Farm 25" });
   expect(requests[3]).toContain("offset=20&search=");
   expect(view().queryByRole("option", { name: "Farm 25 (saved)" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Clear supplier choice search" }));
+  fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
   await waitFor(() => expect(requests).toHaveLength(5));
   expect(requests[4]).toBe("/api/v1/suppliers?limit=21&offset=0");
   await view().findByRole("option", { name: "Farm 25 (saved)" });
   expect(view().getByLabelText("Catalog supplier")).toHaveValue(suppliers[24].id);
-  expect(view().getByLabelText("Unit cost (minor units)")).toHaveValue("000175");
+  expect(view().getByLabelText("Unit cost (THB per product unit)")).toHaveValue("0001.75");
 });
 
 it("keeps a selected supplier through empty search results and permits explicitly clearing selection", async () => {
@@ -158,16 +172,15 @@ it("search and clear preserve an uncertain replacement and its original body/key
   let saves = 0;
   const { fetcher } = mount(async (url) => json({ items: url.searchParams.has("search") ? [] : suppliers.slice(0, 1) }), async (init) => ++saves === 1 ? json({}, 503) : json({ ...JSON.parse(String(init.body)), id: product, organization_id: org }));
   await choose();
-  await view().findByRole("option", { name: "Apple (APPLE)" });
-  fillTerms();
+  await fillTerms();
   await waitFor(() => expect(view().getByRole("button", { name: "Save supplier terms" })).toBeEnabled());
   fireEvent.click(view().getByRole("button", { name: "Save supplier terms" }));
   await view().findByRole("button", { name: "Retry same supplier terms" });
   search("Missing");
   await view().findByRole("option", { name: "Farm 1 (saved)" });
-  expect(view().getByLabelText("Unit cost (minor units)")).toBeDisabled();
-  expect(view().getByLabelText("Unit cost (minor units)")).toHaveValue("000175");
-  fireEvent.click(screen.getByRole("button", { name: "Clear supplier choice search" }));
+  expect(view().getByLabelText("Unit cost (THB per product unit)")).toBeDisabled();
+  expect(view().getByLabelText("Unit cost (THB per product unit)")).toHaveValue("0001.75");
+  fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
   await view().findByRole("option", { name: "Farm 1" });
   fireEvent.click(view().getByRole("button", { name: "Retry same supplier terms" }));
   await view().findByText("Supplier terms saved.");
@@ -185,6 +198,17 @@ it("switches locale without losing the applied search or issuing a different req
   await waitFor(() => expect(requests).toHaveLength(2));
   fireEvent.click(screen.getByRole("button", { name: "Thai" }));
   expect(screen.getByLabelText("ค้นหาผู้จำหน่ายในแค็ตตาล็อก")).toHaveValue("Farm");
-  expect(screen.getByRole("button", { name: "ค้นหาตัวเลือกผู้จำหน่าย" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "ค้นหาและกรอง" })).not.toBeInTheDocument();
   expect(requests).toHaveLength(2);
+});
+
+it("uses the shared field and conditional clear action for supplier search", async () => {
+  mount(async () => json({ items: suppliers.slice(0, 1) }));
+  const form = screen.getByLabelText("Find a catalog supplier").closest("form");
+  expect(form).not.toBeNull();
+  expect(form?.querySelector(".field input[type=search]")).not.toBeNull();
+  expect(form?.querySelector(".field > label")).not.toBeNull();
+  expect(form?.querySelector(".form-actions")).toBeNull();
+  expect(form?.querySelector(".collection-footer")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Clear filters" })).not.toBeInTheDocument();
 });

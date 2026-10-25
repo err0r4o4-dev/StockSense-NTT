@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { BrowserRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -84,7 +84,9 @@ describe("transfer approvals UI", () => {
 
     // Review panel should display details
     expect(await screen.findByRole("heading", { name: "Review transfer" })).toBeInTheDocument();
-    expect(screen.getByText(/5,000 thousandths/)).toBeInTheDocument();
+    const transferItem = screen.getByRole("dialog", { name: "Review transfer" }).querySelector("ul li");
+    expect(transferItem).toHaveTextContent("5");
+    expect(transferItem).not.toHaveTextContent("thousandths");
 
     // Submit approval decision
     const submitBtn = screen.getByRole("button", { name: "Record decision" });
@@ -131,10 +133,10 @@ describe("transfer approvals UI", () => {
   it("renders transfer cards with status pills and approval step badges in Transfers view", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
       const url = String(input);
-      if (url.endsWith("/locations")) return respond({ items: [] });
-      if (url.endsWith("/products")) return respond({ items: [] });
+      if (new URL(url, "http://localhost").pathname.endsWith("/locations")) return respond({ items: [] });
+      if (new URL(url, "http://localhost").pathname.endsWith("/products")) return respond({ items: [] });
       if (url.includes("/receipts")) return respond({ items: [] });
-      if (url.endsWith("/transfers")) {
+      if (new URL(url, "http://localhost").pathname.endsWith("/transfers")) {
         return respond({
           items: [
             pendingTransfer,
@@ -147,17 +149,20 @@ describe("transfer approvals UI", () => {
 
     mount(<Transfers />);
 
-    expect(await screen.findByText(`Transfer ${transferId}`)).toBeInTheDocument();
-    expect(screen.getAllByText("pending_approval").length).toBeGreaterThanOrEqual(1);
+    const card = (await screen.findByText("Central Warehouse → Branch 1 Shelf")).closest(".receipt-card")! as HTMLElement;
+    expect(within(card).getByText("Central Warehouse → Branch 1 Shelf")).toBeVisible();
+    await userEvent.click(within(card).getByText("Technical details"));
+    expect(within(card).getByText(transferId)).toBeVisible();
+    expect(screen.getAllByText("Pending approval").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Step 1")).toBeInTheDocument();
-    expect(screen.getAllByText("in_transit").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("In transit").length).toBeGreaterThanOrEqual(1);
   });
 
   it("sends transfer decisions to the approval inbox instead of exposing raw approve or reject forms", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
       const url = String(input);
-      if (url.endsWith("/locations")) return respond({ items: [] });
-      if (url.endsWith("/products")) return respond({ items: [] });
+      if (new URL(url, "http://localhost").pathname.endsWith("/locations")) return respond({ items: [] });
+      if (new URL(url, "http://localhost").pathname.endsWith("/products")) return respond({ items: [] });
       if (url.includes("/receipts") || url.endsWith("/transfers")) return respond({ items: [] });
       return respond({ items: [] });
     }));
@@ -174,8 +179,8 @@ describe("transfer approvals UI", () => {
     const user = userEvent.setup();
     const fetcher = vi.fn(async (input: string | URL | Request, options?: RequestInit) => {
       const url = String(input);
-      if (url.endsWith("/locations")) return respond({ items: [{ id: sourceId, name: "Central Warehouse" }, { id: destId, name: "Branch 1 Shelf" }] });
-      if (url.endsWith("/products")) return respond({ items: [{ id: productId, name: "Product A" }] });
+      if (new URL(url, "http://localhost").pathname.endsWith("/locations")) return respond({ items: [{ id: sourceId, name: "Central Warehouse" }, { id: destId, name: "Branch 1 Shelf" }] });
+      if (new URL(url, "http://localhost").pathname.endsWith("/products")) return respond({ items: [{ id: productId, name: "Product A" }] });
       if (url.includes("/receipts") || url.endsWith("/transfers")) {
         if (options?.method === "POST") return respond({ id: transferId, status: "draft" });
         return respond({ items: [] });
@@ -187,10 +192,11 @@ describe("transfer approvals UI", () => {
     mount(<Transfers />);
 
     await waitFor(() => expect(screen.getByLabelText("Source location")).not.toBeDisabled());
+    await user.click(screen.getByRole("button", { name: "Create transfer" }));
     await user.selectOptions(screen.getByLabelText("Source location"), sourceId);
     await user.selectOptions(screen.getByLabelText("Destination location"), destId);
     await user.selectOptions(screen.getByLabelText("Product"), productId);
-    await user.type(screen.getByLabelText("Quantity (thousandths)"), "5000");
+    await user.type(screen.getByLabelText("Quantity (product units)"), "5");
     await user.click(screen.getByLabelText("Save as draft"));
     await user.click(screen.getByRole("button", { name: "Save transfer draft" }));
 

@@ -121,3 +121,52 @@ func TestImportLifecycleDowngradeRefusesReconciliationEvidenceLoss(t *testing.T)
 		t.Fatalf("refused downgrade changed import lifecycle evidence: %d %v", duplicateCount, err)
 	}
 }
+
+func TestImportLifecycleDowngradeSeesEvidenceAsNonSuperuserOwner(t *testing.T) {
+	tx := importLifecycleMigrationTx(t, true)
+	ctx := context.Background()
+	var organization, schema string
+	if err := tx.QueryRow(ctx, "INSERT INTO organizations(name) VALUES('Hidden import evidence') RETURNING id").Scan(&organization); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, "INSERT INTO import_jobs(organization_id,source,row_count,submitted_count,duplicate_count,status,actor,completed_at) VALUES($1,'hidden',1,1,0,'committed','rollback-test',clock_timestamp())", organization); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.QueryRow(ctx, "SELECT current_schema()").Scan(&schema); err != nil {
+		t.Fatal(err)
+	}
+	role := pgx.Identifier{fmt.Sprintf("import_rollback_owner_%d", time.Now().UnixNano())}.Sanitize()
+	if _, err := tx.Exec(ctx, "CREATE ROLE "+role+" NOLOGIN NOSUPERUSER NOBYPASSRLS; GRANT USAGE ON SCHEMA "+pgx.Identifier{schema}.Sanitize()+" TO "+role+"; ALTER TABLE import_jobs OWNER TO "+role+"; SET LOCAL ROLE "+role+"; SELECT set_config('app.organization_id','',true)"); err != nil {
+		t.Fatal(err)
+	}
+	var visible int
+	if err := tx.QueryRow(ctx, "SELECT count(*) FROM import_jobs").Scan(&visible); err != nil || visible != 0 {
+		t.Fatalf("test requires RLS-hidden history: visible=%d err=%v", visible, err)
+	}
+	down, err := os.ReadFile("../../../migrations/000017_import_job_lifecycle.down.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = tx.Exec(ctx, "SAVEPOINT hidden_import_downgrade"); err != nil {
+		t.Fatal(err)
+	}
+	_, err = tx.Exec(ctx, string(down))
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "55000" {
+		t.Fatalf("downgrade lost RLS-hidden reconciliation evidence: %v", err)
+	}
+	if _, err = tx.Exec(ctx, "ROLLBACK TO SAVEPOINT hidden_import_downgrade"); err != nil {
+		t.Fatal(err)
+	}
+	var forced bool
+	if err = tx.QueryRow(ctx, "SELECT relforcerowsecurity FROM pg_class WHERE oid='import_jobs'::regclass").Scan(&forced); err != nil || !forced {
+		t.Fatalf("refused downgrade changed FORCE RLS: forced=%t err=%v", forced, err)
+	}
+	if _, err = tx.Exec(ctx, "RESET ROLE"); err != nil {
+		t.Fatal(err)
+	}
+	var submitted int
+	if err = tx.QueryRow(ctx, "SELECT submitted_count FROM import_jobs WHERE organization_id=$1", organization).Scan(&submitted); err != nil || submitted != 1 {
+		t.Fatalf("refused downgrade changed saved evidence: submitted=%d err=%v", submitted, err)
+	}
+}

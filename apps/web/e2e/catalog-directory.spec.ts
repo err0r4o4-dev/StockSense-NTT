@@ -55,12 +55,12 @@ test.describe("catalog directories presentation (intercepted API)", () => {
         await expect(directory.getByRole("row")).toHaveCount(21);
         await expect(directory.getByText(`${title[resource]} 1–20`, { exact: true })).toBeVisible();
         await expect(directory.getByText(`Saved ${resource} 21 ไทย`, { exact: true })).toHaveCount(0);
-        const next = directory.getByRole("button", { name: `Next ${resource} page`, exact: true });
+        const next = directory.getByRole("navigation", { name: /directory/ }).getByRole("button", { name: "Next page", exact: true });
         await next.focus(); await page.keyboard.press("Enter");
         await expect(directory.getByText(`${title[resource]} 21–21`, { exact: true })).toBeVisible();
         await expect(next).toBeDisabled();
         await expect(page.getByRole("region", { name: `${resource === "products" ? "Suppliers" : "Products"} directory`, exact: true })).toHaveCount(0);
-        const previous = directory.getByRole("button", { name: `Previous ${resource} page`, exact: true });
+        const previous = directory.getByRole("navigation", { name: /directory/ }).getByRole("button", { name: "Previous page", exact: true });
         await previous.focus(); await page.keyboard.press("Enter");
         await expect(directory.getByText(`${title[resource]} 1–20`, { exact: true })).toBeVisible();
         const scroll = directory.getByRole("region", { name: `Scroll ${resource} directory`, exact: true });
@@ -72,9 +72,9 @@ test.describe("catalog directories presentation (intercepted API)", () => {
       }
       await openTask(page, "/catalog/products");
       const productDirectory = page.getByRole("region", { name: "Products directory", exact: true });
-      await productDirectory.getByRole("button", { name: "Next products page", exact: true }).click();
+      await productDirectory.getByRole("navigation", { name: /directory/ }).getByRole("button", { name: "Next page", exact: true }).click();
       await expect(productDirectory.getByText("Products 21–21", { exact: true })).toBeVisible();
-      await productDirectory.getByRole("button", { name: "Next category choices", exact: true }).click();
+      await productDirectory.getByRole("navigation", { name: "Category choices" }).getByRole("button", { name: "Next page", exact: true }).click();
       const filter = productDirectory.getByLabel("Filter products by category", { exact: true });
       await expect(filter.getByRole("option", { name: "Saved category 21 ไทย", exact: true })).toHaveCount(1);
       await filter.selectOption(category(21, organization).id);
@@ -95,7 +95,7 @@ test.describe("catalog directories presentation (intercepted API)", () => {
       await page.screenshot({ path: categoryScreenshot });
       await testInfo.attach("category-filter.png", { path: categoryScreenshot, contentType: "image/png" });
       await page.getByRole("button", { name: "EN", exact: true }).click();
-      await productDirectory.getByRole("button", { name: "Clear product search", exact: true }).click();
+      await productSearch.fill("");
       await expect(productSearch).toHaveValue("");
       await expect(filter).toHaveValue(category(21, organization).id);
       await filter.selectOption("none");
@@ -105,7 +105,7 @@ test.describe("catalog directories presentation (intercepted API)", () => {
       await expect(productDirectory.getByText("Products 1–20", { exact: true })).toBeVisible();
       await openTask(page, "/catalog/suppliers");
       const suppliers = page.getByRole("region", { name: "Suppliers directory", exact: true });
-      await suppliers.getByRole("button", { name: "Next suppliers page", exact: true }).click();
+      await suppliers.getByRole("navigation", { name: /directory/ }).getByRole("button", { name: "Next page", exact: true }).click();
       await expect(suppliers.getByText("Suppliers 21–21", { exact: true })).toBeVisible();
       const search = suppliers.getByLabel("Search supplier names", { exact: true });
       await search.fill("  ไทย %_ & Vendor  ");
@@ -123,7 +123,7 @@ test.describe("catalog directories presentation (intercepted API)", () => {
       await page.screenshot({ path: searchScreenshot });
       await testInfo.attach("supplier-search.png", { path: searchScreenshot, contentType: "image/png" });
       await page.getByRole("button", { name: "EN", exact: true }).click();
-      await suppliers.getByRole("button", { name: "Clear supplier search", exact: true }).click();
+      await search.fill("");
       await expect(suppliers.getByText("Suppliers 1–20", { exact: true })).toBeVisible();
       await expect(search).toHaveValue("");
       await search.fill("ไทย"); await search.press("Enter");
@@ -147,7 +147,7 @@ test.describe("catalog directories presentation (intercepted API)", () => {
       await page.getByRole("button", { name: "Retry products", exact: true }).click();
       await products.getByRole("button", { name: "Retry products directory", exact: true }).click();
       await expect(products.getByText("Products 1–20", { exact: true })).toBeVisible();
-      await products.getByRole("button", { name: "Next products page", exact: true }).click();
+      await products.getByRole("navigation", { name: /directory/ }).getByRole("button", { name: "Next page", exact: true }).click();
       await expect(products.getByText("Products 21–21", { exact: true })).toBeVisible();
       await productSearch.fill("SKU_"); await productSearch.press("Enter");
       await expect(products.getByText("Product search SKU_", { exact: true })).toBeVisible();
@@ -158,7 +158,7 @@ test.describe("catalog directories presentation (intercepted API)", () => {
       await page.getByRole("button", { name: "TH", exact: true }).click();
       const thai = page.getByRole("region", { name: "รายการสินค้า", exact: true });
       await expect(thai.getByText("สินค้า 1–20", { exact: true })).toBeVisible();
-      await expect(thai.getByRole("button", { name: "สินค้าหน้าถัดไป", exact: true })).toBeEnabled();
+      await expect(thai.locator(":scope > .pagination-bar").getByRole("button", { name: "ถัดไป", exact: true })).toBeEnabled();
       await thai.scrollIntoViewIfNeeded();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       const screenshot = testInfo.outputPath("directory-presentation.png");

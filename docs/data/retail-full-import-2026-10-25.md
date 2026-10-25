@@ -16,7 +16,7 @@ Favorita ใช้องค์กรเดิม `349b06e1-48e0-43cb-8a00-592b6b
 - Cluster: `StockSenseStagingFoundation-ClusterEB0386A7-yt2BzrYYcUlX`
 - Import task: `87b4dc44fbd64fa684d83f051e65686f`, definition `StockSenseRetailImport20261025:7`
 - Verified image digest: `sha256:d7c429aeefdd44506c1f0e93034b41f1bf6baf97a567e8a11914c227374b7421`; ECR scan COMPLETE/no findings ก่อนเริ่ม
-- Read-only reconciliation task: `163583117e5d4ae09bf3df27f0dad39c`, definition `StockSenseRetailReconciliation20261025:1`
+- Read-only reconciliation task: revision 2 (task ID is recorded in `.local/retail-bulk/reconciliation-long-task.txt`), definition `StockSenseRetailReconciliation20261025:2`; the initial revision 1 was stopped and replaced with the same read-only checks and a longer wait window
 - CloudWatch group: `StockSenseStagingBootstrap-MigrationLogs670D4322-TYn2MkPTPbkf`; streams `retail-import/retail-import/<task ID>`
 - บันทึกสถานะไม่รวม credentials: `.local/retail-bulk/progress-*.json`; อ่านสถานะด้วย `.local/retail-bulk/check-progress.ps1` ผ่าน AWS CLI ที่ล็อกอินแล้ว
 

@@ -56,7 +56,7 @@ const form = (noun: Noun) => screen.getByRole("heading", { name: `Create ${noun}
 async function fill(noun: Noun) {
   await screen.findByLabelText(noun === "branch" ? "Branch name" : "Location name");
   if (noun === "location") {
-    await screen.findByRole("option", { name: "Main branch (MAIN)" });
+    await within(form("location")).findByRole("option", { name: "Main branch (MAIN)" });
     fireEvent.change(screen.getByLabelText("Branch"), { target: { value: branch } });
     fireEvent.change(screen.getByLabelText("Kind (shelf, backroom, warehouse)"), { target: { value: "shelf" } });
   } else fireEvent.change(screen.getByLabelText("Branch code"), { target: { value: "000B" } });
@@ -217,11 +217,11 @@ it("keeps branch-choice read retry usable while an uncertain location creation i
   const { client, breakChoices } = mount(); await fill("location"); send("location"); await retry("location");
   breakChoices(true);
   await act(async () => { await client.invalidateQueries({ queryKey: ["branches", org, "paginated"] }); });
-  const readRetry = await screen.findByRole("button", { name: "Retry loading branches" });
+  const readRetry = await within(form("location")).findByRole("button", { name: "Retry loading branches" });
   expect(readRetry).toBeEnabled();
   breakChoices(false);
   await userEvent.click(readRetry);
-  await screen.findByRole("option", { name: "Main branch (MAIN)" });
+  await within(form("location")).findByRole("option", { name: "Main branch (MAIN)" });
   expect(screen.getByLabelText("Location name")).toHaveValue("  Shelf 001  ");
   expect(screen.getByLabelText("Location name")).toBeDisabled();
 });

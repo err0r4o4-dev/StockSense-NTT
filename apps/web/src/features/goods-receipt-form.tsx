@@ -1,3 +1,4 @@
+import { useDocumentProductLabels } from "./products/product-identity";
 import { PackageCheck } from "lucide-react";
 import { ActionDialog, DialogSubmit, useActionDialog, useDialogForm } from "../ui/action-dialog";
 import { Select } from "../ui/select";
@@ -76,6 +77,7 @@ function ReceiptForm({ organizationId, noun, selectDocument, canSubmit, onDenied
   const documentID = form.watch("id");
   const productID = form.watch("items.0.product_id");
   const selected = documents.isSuccess && documents.fetchStatus === "idle" ? documents.data.items.find((item) => item.id === documentID) : undefined;
+  const productLabels = useDocumentProductLabels(selected?.items.map((item) => item.product_id) ?? []);
   const selectionCurrent = (input: Input) => {
     if (!selectDocument) return true;
     const current = client.getQueryState<NonNullable<typeof documents.data>>([noun, organizationId, "receiving", status, offset]);
@@ -149,7 +151,7 @@ function ReceiptForm({ organizationId, noun, selectDocument, canSubmit, onDenied
       <PaginationBar label={tr("Receiving document pages")} page={Math.floor(offset / 20) + 1} previousDisabled={!offset || documents.isFetching} nextDisabled={documents.isFetching || documents.data?.next_offset == null || offset >= 100000} onPrevious={() => { setOffset(Math.max(0, offset - 20)); form.setValue("id", ""); }} onNext={() => { if (documents.data?.next_offset != null) { setOffset(documents.data.next_offset); form.setValue("id", ""); } }} previousLabel={<Text value="Previous page" />} nextLabel={<Text value="Next page" />} pageLabel={<Text value="Page" />} />
       {selected && <SavedDocumentQuantities items={selected.items} />}
     </> : <Field label={noun === "transfers" ? tr("Transfer ID") : tr("Purchase order ID")} error={form.formState.errors.id?.message}><input className={fieldClass} {...form.register("id")} /></Field>}
-      {selectDocument ? <Field label="Received product" error={form.formState.errors.items?.[0]?.product_id?.message}><Select className={fieldClass} {...form.register("items.0.product_id")}><option value="">{tr("Select a product")}</option>{productID && !selected?.items.some((item) => item.product_id === productID) && <option value={productID}>{productID}</option>}{selected?.items.map((item) => <option key={item.product_id} value={item.product_id}>{item.product_id}</option>)}</Select></Field> : <ReferenceSelect resource="products" label={tr("Received product")} name="items.0.product_id" register={form.register as never} error={form.formState.errors.items?.[0]?.product_id?.message} />}
+      {selectDocument ? <Field label="Received product" error={form.formState.errors.items?.[0]?.product_id?.message}><Select className={fieldClass} {...form.register("items.0.product_id")}><option value="">{tr("Select a product")}</option>{productID && !selected?.items.some((item) => item.product_id === productID) && <option value={productID}>{productID}</option>}{selected?.items.map((item) => <option key={item.product_id} value={item.product_id}>{productLabels.get(item.product_id) ?? tr("Product details unavailable")}</option>)}</Select></Field> : <ReferenceSelect resource="products" label={tr("Received product")} name="items.0.product_id" register={form.register as never} error={form.formState.errors.items?.[0]?.product_id?.message} paginated />}
       <Field label={tr("Accepted quantity (thousandths)")} error={form.formState.errors.items?.[0]?.quantity_milli?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("items.0.quantity_milli")} /></Field>
       <Field label={tr("Damaged / rejected quantity (thousandths)")} error={form.formState.errors.items?.[0]?.rejected_milli?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("items.0.rejected_milli")} /></Field>
       <Field label={tr("Damage / rejection reason")} error={form.formState.errors.items?.[0]?.rejection_reason?.message}><input className={fieldClass} placeholder={tr("e.g. Broken packaging, moisture ingress")} {...form.register("items.0.rejection_reason")} /></Field>

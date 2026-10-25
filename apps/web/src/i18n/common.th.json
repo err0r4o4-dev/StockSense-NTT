@@ -1,4 +1,7 @@
 {
+  "total on hand milli": "สินค้าคงเหลือทั้งหมด (หน่วยย่อย 1/1000)",
+  "open purchase orders": "ใบสั่งซื้อที่ยังเปิดอยู่",
+  "movement count": "จำนวนรายการเคลื่อนไหวสินค้า",
   "Add product": "เพิ่มสินค้า",
   "Add supplier": "เพิ่มผู้จำหน่าย",
   "Add branch": "เพิ่มสาขา",

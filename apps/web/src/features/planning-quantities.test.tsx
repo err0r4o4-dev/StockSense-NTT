@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
-import { Catalog, OrganizationContext } from "../app";
+import { OrganizationContext } from "../app";
+import { Catalog } from "./products/catalog-page";
 
 const organization = "00000000-0000-4000-8000-000000000001";
 const reference = "00000000-0000-4000-8000-000000000002";

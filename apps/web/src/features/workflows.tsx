@@ -8,10 +8,11 @@ import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
+import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Link } from "react-router-dom";
-import { list } from "../lib/api";
+import { apiRequest, list } from "../lib/api";
 import { DataState, Field, Page, fieldClass, useOrganization } from "../app";
 import { ReferenceSelect } from "./reference-selects";
 import { PurchaseRevisions } from "./approvals/purchase-revisions";
@@ -23,6 +24,7 @@ import { PurchaseRelease } from "./purchase-release";
 import { WorkflowCancel } from "./workflow-cancel";
 import { WorkflowSubmit } from "./workflow-submit";
 import { StatusBadge } from "../ui/status-badge";
+import { PaginationBar } from "../ui/operational-primitives";
 
 export { GoodsReceiptsHistory } from "./goods-receipt-history";
 
@@ -53,10 +55,10 @@ function OrganizationPurchaseOrders({ view }: { view?: string }) {
     {view === "new" && create.isSuccess && <p className="success" role="status"><Text value="Document created. Open the list to continue." /> <Link to="/purchase-orders/list"><Text value="Purchase order list" /></Link></p>}
     {(!view || view === "new") && <RoutedActionDialog placement="page" title="Create purchase order" triggerLabel="Create purchase order" direct={view === "new"} returnTo="/purchase-orders/list" size="large"><DialogForm state={{ dirty: form.formState.isDirty, busy: create.isPending || retained.pending || form.formState.isSubmitting, uncertain: retained.uncertain, onDiscard: () => form.reset(), success: create.isSuccess }} data-navigation-dirty={form.formState.isDirty} className="panel form-panel" noValidate onSubmit={form.handleSubmit((values) => create.mutate(values))}>
       <fieldset disabled={create.isPending || retained.locked}>
-      <ReferenceSelect resource="suppliers" label={tr("Supplier")} name="supplier_id" register={form.register} error={form.formState.errors.supplier_id?.message as string} />
-      <ReferenceSelect resource="locations" label={tr("Receiving location")} name="location_id" register={form.register} error={form.formState.errors.location_id?.message as string} />
+      <ReferenceSelect resource="suppliers" label={tr("Supplier")} name="supplier_id" register={form.register} error={form.formState.errors.supplier_id?.message as string} paginated />
+      <ReferenceSelect resource="locations" label={tr("Receiving location")} name="location_id" register={form.register} error={form.formState.errors.location_id?.message as string} paginated />
       <Field label={tr("Expected date")} error={form.formState.errors.expected_date?.message as string}><input className={fieldClass} type="date" {...form.register("expected_date")} /></Field>
-      <ReferenceSelect resource="products" label={tr("Product")} name="items.0.product_id" register={form.register} error={form.formState.errors.items?.[0]?.product_id?.message as string} />
+      <ReferenceSelect resource="products" label={tr("Product")} name="items.0.product_id" register={form.register} error={form.formState.errors.items?.[0]?.product_id?.message as string} paginated />
       <Field label={tr("Quantity (thousandths)")} error={form.formState.errors.items?.[0]?.quantity_milli?.message as string}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("items.0.quantity_milli")} /></Field>
       </fieldset><FormError error={create.error} />{retained.locked ? <DialogSubmit type="button" className="button" disabled={create.isPending || retained.pending} onClick={() => create.mutate(form.getValues() as never)}><Text value="Retry original request" /></DialogSubmit> : <SubmitButton pending={create.isPending} label={tr("Create purchase order")} />}
     </DialogForm></RoutedActionDialog>}
@@ -88,9 +90,9 @@ function OrganizationTransfers({ view }: { view?: string } = {}) {
     {view === "new" && create.isSuccess && <p className="success" role="status"><Text value="Document created. Open the list to continue." /> <Link to="/transfers/list"><Text value="Transfer list" /></Link></p>}
     {(!view || view === "new") && <RoutedActionDialog placement="page" title="Create transfer" triggerLabel="Create transfer" direct={view === "new"} returnTo="/transfers/list" size="large"><DialogForm state={{ dirty: form.formState.isDirty, busy: create.isPending || retained.pending || form.formState.isSubmitting, uncertain: retained.uncertain, onDiscard: () => form.reset(), success: create.isSuccess }} data-navigation-dirty={form.formState.isDirty} className="panel form-panel" noValidate onSubmit={form.handleSubmit((values) => create.mutate(values))}>
       <fieldset disabled={create.isPending || retained.locked}>
-      <ReferenceSelect resource="locations" label={tr("Source location")} name="source_location_id" register={form.register} error={form.formState.errors.source_location_id?.message as string} />
-      <ReferenceSelect resource="locations" label={tr("Destination location")} name="destination_location_id" register={form.register} error={form.formState.errors.destination_location_id?.message as string} />
-      <ReferenceSelect resource="products" label={tr("Product")} name="items.0.product_id" register={form.register} error={form.formState.errors.items?.[0]?.product_id?.message as string} />
+      <ReferenceSelect resource="locations" label={tr("Source location")} name="source_location_id" register={form.register} error={form.formState.errors.source_location_id?.message as string} paginated />
+      <ReferenceSelect resource="locations" label={tr("Destination location")} name="destination_location_id" register={form.register} error={form.formState.errors.destination_location_id?.message as string} paginated />
+      <ReferenceSelect resource="products" label={tr("Product")} name="items.0.product_id" register={form.register} error={form.formState.errors.items?.[0]?.product_id?.message as string} paginated />
       <Field label={tr("Quantity (thousandths)")} error={form.formState.errors.items?.[0]?.quantity_milli?.message as string}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("items.0.quantity_milli")} /></Field>
       <Field label={tr("Save as draft")}><input type="checkbox" {...form.register("draft")} /></Field>
       <p className="field-help"><Text value="Submitted transfers need a matching approval policy. Drafts do not reserve stock." /></p>
@@ -130,7 +132,8 @@ function OrganizationReplenishments({ view }: { view?: string } = {}) {
   const { t: tr } = useI18n();
   const { organizationId } = useOrganization();
   const client = useQueryClient();
-  const rows = useQuery({ queryKey: ["replenishments", organizationId], enabled: Boolean(organizationId) && (!view || view === "list" || view === "new"), queryFn: () => list<Item>("/replenishments", organizationId) });
+  const [offset, setOffset] = useState(0);
+  const rows = useQuery({ queryKey: ["replenishments", organizationId, offset], enabled: Boolean(organizationId) && (!view || view === "list" || view === "new"), queryFn: ({ signal }) => apiRequest<{ items: Item[] }>(`/replenishments?limit=21&offset=${offset}`, { organizationId, signal }) });
   const schema = z.object({ source_location_id: uuid, destination_location_id: uuid, items: z.array(line).min(1) });
   const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { source_location_id: "", destination_location_id: "", items: [{ product_id: "", quantity_milli: "" }] } });
   const retained = useRetainedRequest([organizationId, "create", "replenishments"]);
@@ -140,17 +143,18 @@ function OrganizationReplenishments({ view }: { view?: string } = {}) {
     {view === "new" && create.isSuccess && <p className="success" role="status"><Text value="Document created. Open the list to continue." /> <Link to="/replenishments/list"><Text value="Replenishment list" /></Link></p>}
     {(!view || view === "new") && <RoutedActionDialog placement="page" title="Create replenishment" triggerLabel="Create replenishment" direct={view === "new"} returnTo="/replenishments/list" size="large"><DialogForm state={{ dirty: form.formState.isDirty, busy: create.isPending || retained.pending || form.formState.isSubmitting, uncertain: retained.uncertain, onDiscard: () => form.reset(), success: create.isSuccess }} data-navigation-dirty={form.formState.isDirty} className="panel form-panel" noValidate onSubmit={form.handleSubmit((values) => create.mutate(values))}>
       <fieldset disabled={create.isPending || retained.locked}>
-      <ReferenceSelect resource="locations" label={tr("Source location")} name="source_location_id" register={form.register} error={form.formState.errors.source_location_id?.message as string} />
-      <ReferenceSelect resource="locations" label={tr("Destination location")} name="destination_location_id" register={form.register} error={form.formState.errors.destination_location_id?.message as string} />
-      <ReferenceSelect resource="products" label={tr("Product")} name="items.0.product_id" register={form.register} error={form.formState.errors.items?.[0]?.product_id?.message as string} />
+      <ReferenceSelect resource="locations" label={tr("Source location")} name="source_location_id" register={form.register} error={form.formState.errors.source_location_id?.message as string} paginated />
+      <ReferenceSelect resource="locations" label={tr("Destination location")} name="destination_location_id" register={form.register} error={form.formState.errors.destination_location_id?.message as string} paginated />
+      <ReferenceSelect resource="products" label={tr("Product")} name="items.0.product_id" register={form.register} error={form.formState.errors.items?.[0]?.product_id?.message as string} paginated />
       <Field label={tr("Quantity (thousandths)")} error={form.formState.errors.items?.[0]?.quantity_milli?.message as string}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("items.0.quantity_milli")} /></Field>
       </fieldset><FormError error={create.error} />{retained.locked ? <DialogSubmit type="button" className="button" disabled={create.isPending || retained.pending} onClick={() => create.mutate(form.getValues() as never)}><Text value="Retry original request" /></DialogSubmit> : <SubmitButton pending={create.isPending} label={tr("Create replenishment")} />}
     </DialogForm></RoutedActionDialog>}
     {(!view || view === "list" || view === "new") && <section className="panel"><h2><Text value="Replenishment tasks" /></h2>
-      <DataState query={rows} empty={tr("No replenishment tasks")}>{(items) => <div>{items.map((row) => <div className="count-row" key={String(row.id)}>
+      <DataState query={rows} empty={tr("No replenishment tasks")}>{(items) => <div>{items.slice(0, 20).map((row) => <div className="count-row" key={String(row.id)}>
         <div><strong>{String(row.source_name ?? row.source_location_id)} → {String(row.destination_name ?? row.destination_location_id)}</strong><p className="resource-id">{String(row.id)}</p><StatusBadge value={String(row.status ?? "draft")} /></div>
         <div className="count-actions"><ReplenishmentAction row={row} operation="confirm" /><ReplenishmentAction row={row} operation="cancel" /></div>
       </div>)}</div>}</DataState>
+      {rows.isSuccess && <PaginationBar label={tr("Replenishment tasks")} page={Math.floor(offset / 20) + 1} previousDisabled={rows.isFetching || offset === 0} nextDisabled={rows.isFetching || rows.data.items.length <= 20 || offset >= 100000} onPrevious={() => setOffset(Math.max(0, offset - 20))} onNext={() => setOffset(Math.min(100000, offset + 20))} previousLabel={<Text value="Previous page" />} nextLabel={<Text value="Next page" />} pageLabel={<Text value="Page" />} />}
     </section>}
   </Page>;
 }

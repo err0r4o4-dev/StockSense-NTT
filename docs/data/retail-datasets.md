@@ -177,39 +177,23 @@ Full worker responses, candidate errors, training requests and code/dependency h
 
 Synthetic scenario specifications use historical observed means as a clearly identified basis. Synthetic assumptions include zero destination stock, 90 days of excess stock, safety stock, hypothetical transfer locations/lead time/transport cost and a hypothetical supplier/cost/MOQ/pack size. Purchase quantities round up to the stated 1,000-milli pack and satisfy the stated MOQ; all three specifications were checked. They contain no operational UUIDs, do not claim observed inventory or supplier terms, and cannot be sent as API bodies. No risk calculation, transfer, purchase or stock mutation was executed against StockSense.
 
-## Private S3 delivery (prepared, not uploaded)
+## Private S3 delivery (uploaded and verified)
 
-The opt-in uploader is [`scripts/retail-datasets-s3.ps1`](../../scripts/retail-datasets-s3.ps1). It keeps the three retailers in separate prefixes and never calls the StockSense import API. The intended layout in a dedicated S3 General Purpose bucket in `ap-southeast-1` is:
+The approved upload completed in a dedicated private S3 bucket, `stocksense-retail-datasets-163362228763-ap-southeast-1`, region `ap-southeast-1`. Prepared prefixes under `stocksense/retail/` are `m5/prepared-v1/`, `favorita/prepared-full-v1/` and `uci/prepared-v3/`. Raw archives remain local. Full procedure, examples, exact commands and the next import review are in [the S3 demo guide](retail-s3-demo.md).
 
-```text
-s3://<bucket>/stocksense/retail/
-  m5/{raw,prepared-v1,provenance}/
-  favorita/{raw,prepared-full-v1,provenance}/
-  uci/{raw,prepared-v3,provenance}/
-```
+| Prepared dataset | All files, including manifest and metadata | Bytes |
+| --- | ---: | ---: |
+| Favorita | 31,394 | 23,811,176,641 |
+| M5 | 14,807 | 14,697,802,297 |
+| UCI | 137 | 169,916,601 |
 
-The script's first step is local-only. It hashes every selected file, records relative path, S3 key, bytes and SHA-256, and writes an ignored manifest under `.local/datasets/s3-manifests/`. The verified demo selection contains five objects (catalog, two sales CSVs, evaluation report and synthetic-scenario provenance), **452,469 bytes**:
+Local/S3 inventories match exactly. All **46,338 files / 38,678,895,539 bytes** passed full local hash validation against the immutable preparation manifest, S3 SHA-256, size, encryption and saved version checks. Five multipart objects were verified using their actual S3 part boundaries and composite SHA-256. Evidence: `.local/datasets/s3-artifacts-verified-20261025.json`; immutable private copy: `stocksense/retail/provenance/s3-artifacts-verified-20261025-0e671541bae6.json`.
 
-```powershell
-Set-Location -LiteralPath 'D:\!Project\StockSense-NTT'
-& .\scripts\retail-datasets-s3.ps1 -Dataset demo
-```
+The separate Favorita demo has five dataset/provenance objects (452,469 bytes). Read-back of its catalog and two CSVs matched hashes; the actual web parser passed 4,366 rows/three SKUs with unique IDs, unchanged dates, maximum CSV 401,025 bytes and estimated API body 953,213 bytes. A safe rerun of `scripts/retail-datasets-s3.ps1 -Dataset demo -ExpectedAccount 163362228763 -Execute` verified five objects and uploaded zero. The final script only supports demo writes into the existing protected bucket; it preserves objects and bucket settings. Its default mode is a deterministic local-only manifest preview. Full prepared S3 verification is available through `scripts/verify_retail_s3.py`.
 
-The command above completed locally with no AWS write. After the user completes AWS CLI sign-in, the same profile can be used for the private demo upload:
+Bucket controls are Block Public Access (all four flags), BucketOwnerEnforced, SSE-S3, Versioning and incomplete-multipart abort after the one-day eligibility threshold. Anonymous demo access returned 403. Two abandoned Favorita multipart attempts are waiting for that lifecycle to process; complete objects remain available. No operational import or staging/production database write occurred.
 
-```powershell
-$env:AWS_CONFIG_FILE = Join-Path (Get-Location) '.local/aws/config'
-$env:AWS_SHARED_CREDENTIALS_FILE = Join-Path (Get-Location) '.local/aws/credentials'
-aws sts get-caller-identity --profile stocksense-datasets --region ap-southeast-1
-# Choose a globally unique, dedicated bucket; do not reuse the operational staging bucket.
-& .\scripts\retail-datasets-s3.ps1 -Dataset demo -Bucket <dedicated-private-bucket> -Execute
-```
-
-`-Execute` creates the bucket only if absent, then applies Block Public Access, Bucket Owner Enforced, SSE-S3, Versioning and a one-day incomplete-multipart abort rule before uploading. It uses SHA-256 checksums for uploads and stores the manifest under `stocksense/retail/provenance/`; it does not delete objects or alter operational databases. Review the demo object's `head-object` results before selecting `favorita-full`, `m5` or `uci`. Raw archives are excluded unless `-IncludeRaw` is explicitly added to the selected local staging workflow.
-
-The demo upload was executed to `s3://stocksense-retail-datasets-163362228763-ap-southeast-1/`. Five dataset/provenance objects totaling **452,469 bytes** passed byte, SHA-256 and SSE-S3 checks; an unsigned `head-object` returned **403**. Bucket controls and object evidence are saved in `.local/datasets/s3-demo-verification-20261025.json`. The full Favorita prepared sync is currently running resumably under the same private prefix; its final object inventory will be recorded after all four store workers and the root metadata worker exit successfully.
-
-The recorded storage estimate for the prepared artifacts is about **42.234 GiB**, approximately **$1.06/month** at the prior S3 Standard snapshot rate, before request, transfer, KMS, logging or compute charges. Recheck the current [Amazon S3 pricing](https://aws.amazon.com/s3/pricing/) before creating the bucket. No bucket or object was created during this run because the AWS browser callback was not completed in this shell.
+The actual uploaded prepared scope is **36.023 GiB**, replacing the earlier 42.234 GiB estimate. The official [Singapore pricing feed](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-southeast-1/index.json), checked 2026-10-25, gives S3 Standard $0.025/GB-month for the first tier; [AWS bills binary GB](https://aws.amazon.com/s3/pricing/). Prepared storage is therefore about **$0.90/month** before versions, demo/provenance, requests, incomplete parts, transfer and taxes. Pricing snapshot: `.local/datasets/s3-pricing-20261025.json`. Access logging, CloudTrail data events and CloudWatch metrics are recommended before routine use, with a reviewed budget; paid monitoring was not enabled.
 
 ## Kaggle acquisition history and rerun commands
 
@@ -277,6 +261,7 @@ Executed commands and final counts are recorded in `retail-datasets-validation.j
 - **PASS:** official CLI 2.2.5 authentication, both official file listings, M5 archive download/extraction, M5 preparation/manifest validation and bounded M5 worker evaluation. Credentials were neither displayed nor copied into this repository.
 - **PASS:** Favorita official download, ZIP CRC/official member reconciliation, all raw CSV hashes, complete 125,497,040-row preparation into 125,436,762 observations/31,385 CSVs, exact full parser/global-ID validation, raw rehash and every return/original-row reconciliation. Retained three-series worker measurements remain subset-only. This continuation passed 12 existing preparation/evaluation regressions plus eight streaming/parser regressions. Earlier 403/network errors are superseded.
 - **RESOLVED:** Favorita working space and bounded full export/validation. Historical incomplete SQLite output is retained as stopped-run evidence and excluded from imports.
-- **SKIP:** UCI LightGBM selection due insufficient contiguous history; saved catalog UUID resolution, signed UI confirmation, operational imports, PostgreSQL integration, live risk/purchase/transfer acceptance and cloud operations were outside this authorized local preparation.
+- **PASS (AWS continuation):** private S3 prepared uploads, exact inventories, SHA-256/version/encryption verification of all 46,338 files (including five multipart objects), demo read-back through the actual web parser, and idempotent demo rerun. Retail regressions 12/12 and S3 integrity regressions 4/4 passed; actual Favorita worker replay reproduced all three earlier outer holdout metrics. See `retail-s3-demo.md` for commands and evidence.
+- **SKIP:** UCI LightGBM selection due insufficient contiguous history; saved catalog UUID resolution, signed UI confirmation, operational imports, PostgreSQL integration and live risk/purchase/transfer acceptance remain outside this storage authorization. AWS compute was not provisioned for forecasting.
 
 The final source review was performed by the main agent. Concurrent user-owned UI changes were preserved. No independent task agent, commit or branch was created.

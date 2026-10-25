@@ -20,7 +20,7 @@ function mount(Component: typeof Transfers, write?: (options?: RequestInit) => R
   client.setQueryData(["organizations"], { items: [{ id: organization, role: "inventory_operator" }] });
   const fetcher = vi.fn<typeof fetch>(async (input, options) => options?.method === "POST"
     ? write?.(options) ?? new Response(JSON.stringify({ error: { code: "validation_error", message: "Fixture rejection; no backend persistence." } }), { status: 422 })
-    : new Response(JSON.stringify({ items: String(input).endsWith("/organizations") ? [{ id: organization, role: "inventory_operator" }] : /\/(products|locations|suppliers)$/.test(String(input)) ? [{ id: reference, name: "Saved reference" }, { id: destination, name: "Saved destination" }] : [], next_offset: null })));
+    : new Response(JSON.stringify({ items: String(input).endsWith("/organizations") ? [{ id: organization, role: "inventory_operator" }] : /\/(products|locations|suppliers)(?:\?|$)/.test(String(input)) ? [{ id: reference, name: "Saved reference" }, { id: destination, name: "Saved destination" }] : [], next_offset: null })));
   vi.stubGlobal("fetch", fetcher);
   render(<QueryClientProvider client={client}><MemoryRouter><OrganizationContext><Component /></OrganizationContext></MemoryRouter></QueryClientProvider>);
   return fetcher;

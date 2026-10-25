@@ -8,6 +8,30 @@ import { Settings } from "../settings/account-settings";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); });
 
+it.each([503, 429, "network"])("hides protected content and preserves context through recoverable session failure %s", async (failure) => {
+  const organization = "00000000-0000-4000-8000-000000000001";
+  sessionStorage.setItem("stocksense.organizationId", organization);
+  let unavailable = true;
+  vi.stubGlobal("fetch", vi.fn(async () => {
+    if (unavailable && failure === "network") throw new TypeError("Network unavailable");
+    return new Response(JSON.stringify(unavailable ? {} : { subject: "same-user" }), { status: unavailable ? Number(failure) : 200 });
+  }));
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+  client.setQueryData(["me"], { subject: "same-user" });
+  client.setQueryData(["inventory", organization], { items: [] });
+  render(<QueryClientProvider client={client}><OrganizationContext><SessionGate><p>Protected operations</p></SessionGate></OrganizationContext></QueryClientProvider>);
+  await act(() => client.invalidateQueries({ queryKey: ["me"] }));
+  const retry = await screen.findByRole("button", { name: "Retry session check" });
+  expect(screen.queryByText("Protected operations")).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Sign in securely" })).not.toBeInTheDocument();
+  expect(sessionStorage.getItem("stocksense.organizationId")).toBe(organization);
+  expect(client.getQueryData(["inventory", organization])).toEqual({ items: [] });
+  unavailable = false;
+  await userEvent.click(retry);
+  expect(await screen.findByText("Protected operations")).toBeVisible();
+  expect(sessionStorage.getItem("stocksense.organizationId")).toBe(organization);
+});
+
 it("uses an accessible loading icon while the secure session is pending", () => {
   vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

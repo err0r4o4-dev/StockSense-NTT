@@ -1,46 +1,33 @@
+#requires -Version 7.2
 [CmdletBinding()]
 param(
     [ValidateSet('demo', 'favorita-full', 'm5', 'uci', 'all')]
     [string]$Dataset = 'demo',
-    [string]$Bucket,
-    [string]$Region = 'ap-southeast-1',
+    [string]$Bucket = 'stocksense-retail-datasets-163362228763-ap-southeast-1',
+    [ValidateSet('ap-southeast-1')][string]$Region = 'ap-southeast-1',
     [string]$Profile = 'stocksense-datasets',
-    [switch]$IncludeRaw,
+    [string]$ExpectedAccount,
     [switch]$Execute
 )
 
 $ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$awsDir = Join-Path $repo '.local/aws'
-New-Item -ItemType Directory -Force $awsDir | Out-Null
-$env:AWS_CONFIG_FILE = Join-Path $awsDir 'config'
-$env:AWS_SHARED_CREDENTIALS_FILE = Join-Path $awsDir 'credentials'
+$env:AWS_CONFIG_FILE = Join-Path $repo '.local/aws/config'
+$env:AWS_SHARED_CREDENTIALS_FILE = Join-Path $repo '.local/aws/credentials'
 
 function Invoke-Aws {
     param([Parameter(Mandatory)][string[]]$Arguments)
-    & aws @Arguments
-    if ($LASTEXITCODE -ne 0) {
-        throw "AWS CLI failed (exit $LASTEXITCODE): aws $($Arguments -join ' ')"
-    }
+    $result = & aws @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "AWS command failed: $($Arguments[0..1] -join ' ')" }
+    $result
 }
 
-function Resolve-Source {
-    param([Parameter(Mandatory)][string]$Path)
-    $resolved = Join-Path $repo $Path
-    if (-not (Test-Path -LiteralPath $resolved -PathType Container)) {
-        throw "Dataset source directory not found: $resolved"
-    }
-    (Resolve-Path -LiteralPath $resolved).Path
+if ($Execute -and ($Dataset -ne 'demo' -or $ExpectedAccount -notmatch '^\d{12}$')) {
+    throw 'Execute supports the small demo only and requires -ExpectedAccount. Full datasets: use documented sync/verification commands.'
 }
-
-function Get-Sha256Base64 {
-    param([Parameter(Mandatory)][string]$Path)
-    $hex = (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash
-    $bytes = [byte[]]::new($hex.Length / 2)
-    for ($i = 0; $i -lt $bytes.Length; $i++) {
-        $bytes[$i] = [Convert]::ToByte($hex.Substring($i * 2, 2), 16)
-    }
-    [Convert]::ToBase64String($bytes)
+if ($Execute -and $Bucket -ne "stocksense-retail-datasets-$ExpectedAccount-$Region") {
+    throw 'Only the dedicated retail dataset bucket is supported.'
 }
 
 $definitions = @{
@@ -48,123 +35,81 @@ $definitions = @{
         @{ Source = '.local/datasets/favorita/evaluation-subset-v1/demo-import'; Prefix = 'stocksense/retail/favorita/evaluation-subset-v1/demo-import' },
         @{ Source = '.local/datasets/favorita/evaluation-subset-v1'; Prefix = 'stocksense/retail/favorita/evaluation-subset-v1/provenance'; Include = @('report.json', 'synthetic-scenarios.json') }
     )
-    'favorita-full' = @(
-        @{ Source = '.local/datasets/favorita/prepared-full-v1'; Prefix = 'stocksense/retail/favorita/prepared-full-v1' }
-    )
-    m5 = @(
-        @{ Source = '.local/datasets/m5/prepared-v1'; Prefix = 'stocksense/retail/m5/prepared-v1' }
-    )
-    uci = @(
-        @{ Source = '.local/datasets/uci/prepared-v3'; Prefix = 'stocksense/retail/uci/prepared-v3' }
-    )
+    'favorita-full' = @(@{ Source = '.local/datasets/favorita/prepared-full-v1'; Prefix = 'stocksense/retail/favorita/prepared-full-v1' })
+    m5 = @(@{ Source = '.local/datasets/m5/prepared-v1'; Prefix = 'stocksense/retail/m5/prepared-v1' })
+    uci = @(@{ Source = '.local/datasets/uci/prepared-v3'; Prefix = 'stocksense/retail/uci/prepared-v3' })
 }
-
-if (-not $Bucket -and $Execute) {
-    throw '-Bucket is required with -Execute. Use a globally unique, non-sensitive bucket name.'
-}
-
 $selected = if ($Dataset -eq 'all') { @('demo', 'favorita-full', 'm5', 'uci') } else { @($Dataset) }
 $records = [System.Collections.Generic.List[object]]::new()
-
 foreach ($name in $selected) {
-    $datasetDefinitions = @($definitions[$name])
-    if ($IncludeRaw -and $name -eq 'favorita-full') {
-        $datasetDefinitions += @{ Source = '.local/datasets/favorita/raw'; Prefix = 'stocksense/retail/favorita/raw' }
-    }
-    if ($IncludeRaw -and $name -eq 'm5') {
-        $datasetDefinitions += @{ Source = '.local/datasets/m5/raw'; Prefix = 'stocksense/retail/m5/raw' }
-    }
-    if ($IncludeRaw -and $name -eq 'uci') {
-        $datasetDefinitions += @{ Source = '.local/datasets/uci/raw'; Prefix = 'stocksense/retail/uci/raw' }
-    }
-    foreach ($definition in $datasetDefinitions) {
-        $root = Resolve-Source $definition.Source
+    foreach ($definition in $definitions[$name]) {
+        $root = (Resolve-Path -LiteralPath (Join-Path $repo $definition.Source)).Path
         $files = if ($definition.ContainsKey('Include')) {
-            @($definition.Include | ForEach-Object { Join-Path $root $_ } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
-        } else {
-            @(Get-ChildItem -LiteralPath $root -File -Recurse | ForEach-Object { $_.FullName })
-        }
-        foreach ($file in $files) {
-            $relative = [IO.Path]::GetRelativePath($root, $file).Replace('\', '/')
-            $item = Get-Item -LiteralPath $file
+            @($definition.Include | ForEach-Object { Get-Item -LiteralPath (Join-Path $root $_) })
+        } else { @(Get-ChildItem -LiteralPath $root -File -Recurse) }
+        foreach ($file in ($files | Sort-Object FullName)) {
+            if ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Symlink artifacts are not supported.' }
+            $relative = [IO.Path]::GetRelativePath($root, $file.FullName).Replace('\', '/')
             $records.Add([pscustomobject]@{
                 dataset = $name
-                local_path = [IO.Path]::GetRelativePath($repo, $file).Replace('\', '/')
+                local_path = [IO.Path]::GetRelativePath($repo, $file.FullName).Replace('\', '/')
                 key = "$($definition.Prefix)/$relative"
-                bytes = [int64]$item.Length
-                sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash.ToLowerInvariant()
+                bytes = [int64]$file.Length
+                sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $file.FullName).Hash.ToLowerInvariant()
             })
         }
     }
 }
-
 $manifest = [ordered]@{
     schema = 'stocksense.retail.s3-upload-manifest.v1'
-    generated_at_utc = (Get-Date).ToUniversalTime().ToString('o')
-    dataset = $Dataset
-    region = $Region
-    bucket = if ($Bucket) { $Bucket } else { '<set-at-execute>' }
-    files = $records
+    dataset = $Dataset; region = $Region; bucket = $Bucket
+    files = @($records.ToArray())
     total_files = $records.Count
-    total_bytes = ($records | Measure-Object -Property bytes -Sum).Sum
+    total_bytes = [int64](($records | Measure-Object -Property bytes -Sum).Sum)
 }
 $manifestDir = Join-Path $repo '.local/datasets/s3-manifests'
 New-Item -ItemType Directory -Force $manifestDir | Out-Null
-$manifestPath = Join-Path $manifestDir "$Dataset-$((Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ')).json"
-$manifest | ConvertTo-Json -Depth 8 | Set-Content -Encoding UTF8 -LiteralPath $manifestPath
-Write-Output ("DRY-RUN manifest: {0}" -f $manifestPath)
-Write-Output ("Files: {0}; bytes: {1}" -f $records.Count, $manifest.total_bytes)
+$manifestText = ($manifest | ConvertTo-Json -Depth 8) + "`n"
+$manifestHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($manifestText))).ToLowerInvariant()
+$manifestPath = Join-Path $manifestDir "$Dataset-$manifestHash.json"
+if (-not (Test-Path -LiteralPath $manifestPath)) {
+    [IO.File]::WriteAllText($manifestPath, $manifestText, [Text.UTF8Encoding]::new($false))
+}
+Write-Output "Manifest: $manifestPath"
+Write-Output "Files: $($records.Count); bytes: $($manifest.total_bytes)"
+if (-not $Execute) { Write-Output 'Local preview only; no AWS requests or writes.'; return }
 
-if (-not $Execute) {
-    Write-Output 'No AWS write performed. Re-run with -Execute -Bucket <private-bucket> after STS succeeds.'
-    exit 0
+$identity = Invoke-Aws @('sts', 'get-caller-identity', '--profile', $Profile, '--region', $Region, '--output', 'json') | ConvertFrom-Json
+if ($identity.Account -ne $ExpectedAccount) { throw 'Unexpected AWS account.' }
+$common = @('--bucket', $Bucket, '--expected-bucket-owner', $ExpectedAccount, '--profile', $Profile, '--region', $Region, '--output', 'json')
+$block = Invoke-Aws (@('s3api', 'get-public-access-block') + $common) | ConvertFrom-Json
+foreach ($property in $block.PublicAccessBlockConfiguration.PSObject.Properties) {
+    if ($property.Value -ne $true) { throw 'Bucket public access block must be enabled.' }
 }
-
-Invoke-Aws @('sts', 'get-caller-identity', '--profile', $Profile, '--region', $Region, '--output', 'json') | Out-Null
-& aws s3api head-bucket --bucket $Bucket --profile $Profile --region $Region 2>$null
-if ($LASTEXITCODE -ne 0) {
-    Invoke-Aws @('s3api', 'create-bucket', '--bucket', $Bucket, '--region', $Region, '--create-bucket-configuration', "LocationConstraint=$Region", '--profile', $Profile)
-}
-Invoke-Aws @('s3api', 'put-public-access-block', '--bucket', $Bucket, '--public-access-block-configuration', 'BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true', '--profile', $Profile, '--region', $Region)
-Invoke-Aws @('s3api', 'put-bucket-ownership-controls', '--bucket', $Bucket, '--ownership-controls', 'Rules=[{ObjectOwnership=BucketOwnerEnforced}]', '--profile', $Profile, '--region', $Region)
-Invoke-Aws @('s3api', 'put-bucket-encryption', '--bucket', $Bucket, '--server-side-encryption-configuration', '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}', '--profile', $Profile, '--region', $Region)
-Invoke-Aws @('s3api', 'put-bucket-versioning', '--bucket', $Bucket, '--versioning-configuration', 'Status=Enabled', '--profile', $Profile, '--region', $Region)
-$lifecyclePath = Join-Path $awsDir 'retail-lifecycle.json'
-@'
-{
-  "Rules": [{
-    "ID": "abort-incomplete-multipart-after-one-day",
-    "Status": "Enabled",
-    "Filter": {"Prefix": ""},
-    "AbortIncompleteMultipartUpload": {"DaysAfterInitiation": 1}
-  }]
-}
-'@ | Set-Content -Encoding UTF8 -LiteralPath $lifecyclePath
-Invoke-Aws @('s3api', 'put-bucket-lifecycle-configuration', '--bucket', $Bucket, '--lifecycle-configuration', "file://$lifecyclePath", '--profile', $Profile, '--region', $Region)
-
-foreach ($item in $records) {
-    $source = Join-Path $repo $item.local_path.Replace('/', '\')
-    Invoke-Aws @('s3', 'cp', $source, "s3://$Bucket/$($item.key)", '--only-show-errors', '--checksum-algorithm', 'SHA256', '--profile', $Profile, '--region', $Region)
-}
+$ownership = Invoke-Aws (@('s3api', 'get-bucket-ownership-controls') + $common) | ConvertFrom-Json
+if ($ownership.OwnershipControls.Rules[0].ObjectOwnership -ne 'BucketOwnerEnforced') { throw 'Bucket ownership control is unsafe.' }
+$version = Invoke-Aws (@('s3api', 'get-bucket-versioning') + $common) | ConvertFrom-Json
+if ($version.Status -ne 'Enabled') { throw 'Bucket versioning must be enabled.' }
 
 $verified = 0
+$uploaded = 0
 foreach ($item in $records) {
-    $source = Join-Path $repo $item.local_path.Replace('/', '\')
-    $head = Invoke-Aws @('s3api', 'head-object', '--bucket', $Bucket, '--key', $item.key, '--checksum-mode', 'ENABLED', '--query', '{bytes:ContentLength,sha256:ChecksumSHA256,sse:ServerSideEncryption}', '--output', 'json', '--profile', $Profile, '--region', $Region) | ConvertFrom-Json
-    if ([int64]$head.bytes -ne [int64]$item.bytes) {
-        throw "S3 byte-count mismatch for $($item.key): expected $($item.bytes), got $($head.bytes)"
+    $source = Join-Path $repo $item.local_path
+    if ($item.bytes -ge 1MB) { throw 'Demo upload is restricted to small files.' }
+    $checksum = [Convert]::ToBase64String([Convert]::FromHexString($item.sha256))
+    $headText = & aws s3api head-object @common --key $item.key --checksum-mode ENABLED 2>&1
+    $headExit = $LASTEXITCODE
+    if ($headExit -ne 0) {
+        if (($headText -join "`n") -notmatch '\(404\)') { throw 'S3 head failed; no upload attempted.' }
+        Invoke-Aws (@('s3api', 'put-object') + $common + @('--key', $item.key, '--body', $source,
+            '--if-none-match', '*', '--checksum-sha256', $checksum, '--server-side-encryption', 'AES256')) | Out-Null
+        $uploaded++
+        $headText = Invoke-Aws (@('s3api', 'head-object') + $common + @('--key', $item.key, '--checksum-mode', 'ENABLED'))
     }
-    $expectedChecksum = Get-Sha256Base64 $source
-    if (-not $head.sha256 -or $head.sha256 -ne $expectedChecksum) {
-        throw "S3 SHA-256 checksum mismatch or missing checksum for $($item.key)"
-    }
-    if ($head.sse -ne 'AES256') {
-        throw "S3 encryption mismatch for $($item.key): expected AES256, got $($head.sse)"
+    $head = ($headText -join "`n") | ConvertFrom-Json
+    if ($head.ContentLength -ne $item.bytes -or $head.ChecksumSHA256 -ne $checksum -or $head.ServerSideEncryption -ne 'AES256') {
+        throw "Existing object differs; preserve it and review a new dataset version: $($item.key)"
     }
     $verified++
 }
-
-$manifest | ConvertTo-Json -Depth 8 | Set-Content -Encoding UTF8 -LiteralPath $manifestPath
-Invoke-Aws @('s3', 'cp', $manifestPath, "s3://$Bucket/stocksense/retail/provenance/$([IO.Path]::GetFileName($manifestPath))", '--only-show-errors', '--checksum-algorithm', 'SHA256', '--profile', $Profile, '--region', $Region)
-Write-Output "Uploaded and verified $verified objects to s3://$Bucket/"
-Write-Output 'Bucket remains private; no StockSense operational import was performed.'
+Write-Output "Verified $verified objects; uploaded $uploaded new objects. Existing objects and bucket settings were preserved."

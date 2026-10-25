@@ -158,7 +158,10 @@ function PaginatedReferenceSelect<T extends FieldValues>({
   const [quarantined, setQuarantined] = useState(false);
 
   const query = useInfiniteQuery({
-    queryKey: search === undefined ? [resource, organizationId, "paginated"] : [resource, organizationId, "paginated", search],
+    // InfiniteQuery owns fetching each page; the validated selector owns an
+    // entire page envelope with a normal Query. Their query functions cannot
+    // share an entry, even though both expose pages/pageParams to consumers.
+    queryKey: [resource, organizationId, "paginated", { observer: "infinite" }, ...(search === undefined ? [] : [search])],
     enabled: Boolean(organizationId) && !quarantined,
     // A changed search starts at page zero, including when returning to a prior
     // term. Ordinary reference consumers retain their existing cache lifetime.

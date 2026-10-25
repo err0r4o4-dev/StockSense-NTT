@@ -36,9 +36,22 @@ function mount(read: Read, save: (init: RequestInit) => Promise<Response> = asyn
   return { client, fetcher };
 }
 const view = () => within(screen.getByRole("region", { name: "Supplier catalog terms" }));
+it("automatically searches suppliers while preserving the selected supplier and unsaved terms", async () => {
+  const { fetcher } = mount(async (url) => json({ items: url.searchParams.has("search") ? [suppliers[1]] : suppliers.slice(0, 2) }));
+  await choose();
+  await fillTerms();
+  const input = screen.getByLabelText("Find a catalog supplier");
+  fireEvent.change(input, { target: { value: "  ฟาร์ม_%  " } });
+  await view().findByRole("option", { name: "Farm 1 (saved)" });
+  expect(view().getByLabelText("Catalog supplier")).toHaveValue(suppliers[0].id);
+  expect(screen.getByLabelText("Unit cost (minor units)")).toHaveValue("000175");
+  expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+  expect(new URL(String(fetcher.mock.calls.find(([url]) => String(url).includes("search="))?.[0]), "http://localhost").searchParams.get("search")).toBe("ฟาร์ม_%");
+});
+
 function search(value: string) {
   fireEvent.change(screen.getByLabelText("Find a catalog supplier"), { target: { value } });
-  fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+  fireEvent.submit(screen.getByLabelText("Find a catalog supplier").closest("form")!);
 }
 async function choose(index = 0) {
   await view().findByRole("option", { name: suppliers[index].name });
@@ -69,7 +82,7 @@ it("submits literal server search, starts its pages at zero and preserves select
   const term = "ฟาร์ม %_\\&+";
   fireEvent.change(screen.getByLabelText("Find a catalog supplier"), { target: { value: `  ${term}  ` } });
   expect(requests).toHaveLength(2);
-  fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+  fireEvent.submit(screen.getByLabelText("Find a catalog supplier").closest("form")!);
   await view().findByRole("option", { name: "Farm 25 (saved)" });
   expect(requests[2]).toBe("/api/v1/suppliers?limit=21&offset=0&search=%E0%B8%9F%E0%B8%B2%E0%B8%A3%E0%B9%8C%E0%B8%A1%20%25_%5C%26%2B");
   expect(view().getByLabelText("Catalog supplier")).toHaveValue(suppliers[24].id);
@@ -185,7 +198,7 @@ it("switches locale without losing the applied search or issuing a different req
   await waitFor(() => expect(requests).toHaveLength(2));
   fireEvent.click(screen.getByRole("button", { name: "Thai" }));
   expect(screen.getByLabelText("ค้นหาผู้จำหน่ายในแค็ตตาล็อก")).toHaveValue("Farm");
-  expect(screen.getByRole("button", { name: "ค้นหาและกรอง" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "ค้นหาและกรอง" })).not.toBeInTheDocument();
   expect(requests).toHaveLength(2);
 });
 

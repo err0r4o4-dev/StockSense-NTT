@@ -8,11 +8,13 @@ import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
 import { CopyValue, DetailFields, RecordDetails, TableIdentity } from "../../ui/table-content";
 import { ApiError, apiRequest } from "../../lib/api";
-import { FormActions, PaginationBar } from "../../ui/operational-primitives";
+import { PaginationBar } from "../../ui/operational-primitives";
 import { Field } from "../../app";
 import { useForm } from "react-hook-form";
-import { Search, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
+import { useLiveSearch } from "../../lib/use-live-search";
 import { ReferenceSelect } from "../reference-selects";
+import { FilterFooter } from "../inventory-filters";
 import { branchChoiceSchema } from "./branch-choice-contract";
 import "./location-directory.css";
 
@@ -120,16 +122,23 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
 
 function LocationFilters({ onApply }: { onApply: (value: { branch_id: string; search: string; kind: string }) => void }) {
   const { t } = useI18n();
-  const { register, handleSubmit, reset, setError, formState: { errors } } = useForm({ defaultValues: { branch_id: "", search: "", kind: "" } });
-  return <form data-navigation-safe className="inventory-filter-form" noValidate onSubmit={handleSubmit((value) => {
+  const { register, getValues, reset, setError, clearErrors, formState: { errors } } = useForm({ defaultValues: { branch_id: "", search: "", kind: "" } });
+  const liveSearch = useLiveSearch(() => {
+    const value = getValues();
     const search = value.search.trim();
     if (Array.from(search).length > 200) { setError("search", { message: t("Use at most 200 characters for location search.") }); return; }
+    clearErrors("search");
     onApply({ ...value, search });
-  })}>
+  });
+  return <form data-navigation-safe className="inventory-filter-form collection-tools" noValidate onSubmit={(event) => { event.preventDefault(); liveSearch.apply(); }} onChange={(event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return;
+    if (target.name === "search") liveSearch.schedule();
+    else if (target.name === "branch_id" || target.name === "kind") liveSearch.apply();
+  }}>
     <ReferenceSelect resource="branches" label={t("Branch (all by default)")} name="branch_id" register={register} paginated />
-    <Field label={t("Search locations")} error={errors.search?.message}><input type="search" className="input" placeholder={t("Location name or ID")} {...register("search")} /></Field>
+    <Field label={t("Search locations")} error={errors.search?.message}><input type="search" className="input" placeholder={t("Location name or ID")} {...register("search")} {...liveSearch.inputProps} /></Field>
     <Field label={t("Location kind")}><select className="input" {...register("kind")}><option value="">{t("All kinds")}</option><option value="shelf">{t("shelf")}</option><option value="backroom">{t("backroom")}</option><option value="warehouse">{t("warehouse")}</option></select></Field>
-    <FormActions><button type="submit" className="button"><Search size={17} aria-hidden="true" />{t("Apply filters")}</button><button type="button" className="secondary-button" onClick={() => { reset(); onApply({ branch_id: "", search: "", kind: "" }); }}><RotateCcw size={16} aria-hidden="true" />{t("Clear filters")}</button></FormActions>
-    <p className="field-help filter-help">{t("Press Enter or Search to apply all filters.")}</p>
+    <FilterFooter help={t("Search updates as you type. Filters apply when selected. Press Enter to search now.")}><button type="button" className="secondary-button" onClick={() => { liveSearch.cancel(); reset(); onApply({ branch_id: "", search: "", kind: "" }); }}><RotateCcw size={16} aria-hidden="true" />{t("Clear filters")}</button></FilterFooter>
   </form>;
 }

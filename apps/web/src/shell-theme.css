@@ -181,8 +181,6 @@
 .app-shell .organization-toggle { align-items: center; background: transparent; color: #00775d; display: inline-flex; flex-shrink: 0; justify-content: center; min-height: 44px; min-width: 44px; padding: 6px; }
 .app-shell .organization-toggle svg { flex-shrink: 0; }
 .app-shell .organization-icon { height: 18px; width: 18px; }
-.app-shell #organization-create { min-width: 0; position: absolute; right: 0; top: 100%; width: min(400px, calc(100vw - 32px)); z-index: 21; }
-.app-shell #organization-create .form-panel { box-shadow: 0 12px 36px rgb(35 90 75 / .16); display: grid; margin: 8px 0 0; padding: 20px; }
 .workspace-utilities { align-items: center; display: flex; gap: 16px; }
 .app-shell .workspace-language .language-select { background: #f0f5f6; border: 0; padding: 3px; }
 .app-shell .workspace-language .language-select button { font-size: 12px; min-height: 38px; min-width: 38px; }
@@ -305,7 +303,6 @@
   .app-shell .panel { border-radius: 16px; padding: 20px 16px; }
   .app-shell .panel h2 { font-size: 18px; }
   .app-shell .organization .form-panel { padding: 12px 0; }
-  .app-shell #organization-create { left: 0; right: auto; width: calc(100vw - 24px); }
   .app-shell .input { font-size: 16px; }
 }
 

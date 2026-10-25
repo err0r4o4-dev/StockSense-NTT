@@ -50,11 +50,12 @@ test.describe("operational UX (intercepted presentation)", () => {
         await expect(table.getByText(product, { exact: true })).toBeVisible();
         await table.getByText(locale === "th" ? "ดูรายละเอียด" : "View details", { exact: true }).click();
       }
-      await page.getByRole("searchbox", { name: locale === "th" ? "ค้นหาสินค้าในสต็อก" : "Search stock" }).fill("ข้าว_%");
       const request = page.waitForRequest((req) => new URL(req.url()).pathname.endsWith("/inventory") && new URL(req.url()).searchParams.get("search") === "ข้าว_%");
-      await page.getByRole("button", { name: locale === "th" ? "ค้นหาและกรอง" : "Apply filters", exact: true }).click();
+      const search = page.getByRole("searchbox", { name: locale === "th" ? "ค้นหาสินค้าในสต็อก" : "Search stock" });
+      await search.fill("ข้าว_%");
       await request;
       await expect(page.getByText(locale === "th" ? "ไม่พบสินค้าที่ตรงกับตัวกรอง" : "No stock matches these filters.", { exact: true })).toBeVisible();
+      await expect(search).toBeFocused();
       await page.getByRole("button", { name: locale === "th" ? "ล้างตัวกรอง" : "Clear filters", exact: true }).click();
       await expect(table).toBeVisible();
       await page.getByRole("button", { name: locale === "th" ? "เมนูบัญชี" : "Account menu", exact: true }).click();
@@ -65,6 +66,56 @@ test.describe("operational UX (intercepted presentation)", () => {
       await page.keyboard.press("Escape");
       await expect(page.locator(".account-link")).toBeFocused();
       expect(errors).toEqual([]);
+    });
+  }
+
+  for (const locale of ["en", "th"]) {
+    test(`${locale} live stock filters, Enter and clear preserve keyboard focus`, async ({ page }) => {
+      await fixtures(page, locale);
+      await page.setViewportSize({ width: locale === "th" ? 390 : 1440, height: 1000 });
+      await page.goto("/inventory/balances");
+      const workspace = page.locator(".inventory-workspace");
+      await expect(workspace.getByRole("table")).toBeVisible();
+      const search = workspace.getByRole("searchbox");
+      const clear = workspace.getByRole("button", { name: locale === "th" ? "ล้างตัวกรอง" : "Clear filters", exact: true });
+      const searches: Array<string | null> = [];
+      page.on("request", (request) => {
+        const url = new URL(request.url());
+        if (url.pathname.endsWith("/inventory")) searches.push(url.searchParams.get("search"));
+      });
+      // Freeze timers to prove dropdown commits and Enter do not wait for debounce.
+      await page.clock.install();
+      for (const [name, value] of [["branch_id", branch], ["location_id", loc], ["sort", "available_asc"]]) {
+        const control = workspace.locator(`select[name="${name}"]`);
+        const request = page.waitForRequest((req) => {
+          const url = new URL(req.url());
+          return url.pathname.endsWith("/inventory") && url.searchParams.get(name) === value;
+        });
+        await control.click();
+        const label = name === "branch_id" ? "Central branch (C)" : name === "location_id" ? "Main backroom" : locale === "th" ? "พร้อมใช้: น้อยไปมาก" : "Available: low to high";
+        await page.locator(".ss-select-popup").getByRole("option", { name: label, exact: true }).click();
+        await request;
+        await expect(control).toBeFocused();
+      }
+      const enterRequest = page.waitForRequest((req) => {
+        const url = new URL(req.url());
+        return url.pathname.endsWith("/inventory") && url.searchParams.get("search") === "ข้าว_%"
+          && url.searchParams.get("branch_id") === branch && url.searchParams.get("location_id") === loc
+          && url.searchParams.get("sort") === "available_asc" && url.searchParams.get("offset") === "0";
+      });
+      await search.fill("ข้าว_%");
+      await search.press("Enter");
+      await enterRequest;
+      await expect(search).toBeFocused();
+      await search.fill("pending");
+      await clear.click();
+      await page.clock.runFor(1000);
+      await expect(search).toHaveValue("");
+      await expect(workspace.locator('select[name="branch_id"]')).toHaveValue("");
+      await expect(workspace.locator('select[name="location_id"]')).toHaveValue("");
+      await expect(workspace.locator('select[name="sort"]')).toHaveValue("sku");
+      await expect(workspace.getByRole("table")).toBeVisible();
+      expect(searches).not.toContain("pending");
     });
   }
 

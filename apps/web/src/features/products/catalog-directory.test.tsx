@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
-import { Catalog, OrganizationContext, useOrganization } from "../../app";
+import { OrganizationContext, useOrganization } from "../../app";
+import { Catalog } from "./catalog-page";
 import { I18nProvider } from "../../i18n/provider";
 import { LanguageSelect } from "../../i18n/language-select";
 import { CatalogDirectory } from "./catalog-directory";
@@ -42,6 +43,47 @@ function mount(reply: (resource: Resource, offset: number, options?: RequestInit
 function directory(resource: Resource) { return within(screen.getByRole("region", { name: `${titles[resource]} directory` })); }
 
 const categoryRow = (index = 1, org = organization) => ({ id: `20000000-0000-4000-8000-${String(index).padStart(12, "0")}`, organization_id: org, name: `Category ${index}` });
+it.each(["products", "suppliers"] as const)("automatically searches %s after typing and resets paging without Apply", async (resource) => {
+  const { fetcher } = mount(async (kind, offset, _options, search) => json({ items: search ? [row(kind, 99)] : offset ? [row(kind, 21)] : rows(kind) }));
+  const view = directory(resource);
+  await view.findByText(`${titles[resource]} 1–20`);
+  fireEvent.click(view.getByRole("button", { name: `Next ${resource} page` }));
+  await view.findByText(`${titles[resource]} 21–21`);
+  const input = view.getByRole("searchbox");
+  input.focus();
+  fireEvent.change(input, { target: { value: "old" } });
+  fireEvent.change(input, { target: { value: "ไทย_%" } });
+  expect(fetcher.mock.calls.some(([url]) => String(url).includes("search="))).toBe(false);
+  await view.findByText(`${titles[resource]} saved 99`);
+  const calls = fetcher.mock.calls.filter(([url]) => String(url).includes(`/${resource}?`) && String(url).includes("search="));
+  expect(calls).toHaveLength(1);
+  const params = new URL(String(calls[0][0]), "http://localhost").searchParams;
+  expect(params.get("search")).toBe("ไทย_%");
+  expect(params.get("offset")).toBe("0");
+  expect(input).toHaveFocus();
+  expect(view.queryByRole("button", { name: "Apply filters" })).not.toBeInTheDocument();
+});
+
+it("commits category and status immediately with pending text and cancels it on clear", async () => {
+  const { fetcher } = mount(async (resource, _offset, _options, _search, category, status) => json({ items: [{ ...row(resource), category_id: category || null, archived_at: status === "archived" ? "2026-10-22T09:00:00Z" : null }] }), organization, false, async () => json({ items: [categoryRow()] }));
+  const view = directory("products");
+  await view.findByRole("option", { name: "Category 1" });
+  fireEvent.change(view.getByRole("searchbox"), { target: { value: "pending" } });
+  fireEvent.change(view.getByLabelText("Filter products by category"), { target: { value: categoryRow().id } });
+  await waitFor(() => expect(fetcher.mock.calls.some(([url]) => {
+    const params = new URL(String(url), "http://localhost").searchParams;
+    return params.get("search") === "pending" && params.get("category_id") === categoryRow().id;
+  })).toBe(true));
+  fireEvent.change(view.getByLabelText("Catalog status"), { target: { value: "archived" } });
+  await view.findByText("Archived");
+  fireEvent.change(view.getByRole("searchbox"), { target: { value: "discarded" } });
+  fireEvent.click(view.getByRole("button", { name: "Clear filters" }));
+  await view.findByText("Products 1–1");
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)); });
+  expect(fetcher.mock.calls.some(([url]) => String(url).includes("discarded"))).toBe(false);
+  expect(view.getByLabelText("Catalog status")).toHaveValue("active");
+});
+
 it("uses the shared field, action and help structure for directory filters", async () => {
   mount();
   const view = directory("products");
@@ -124,7 +166,7 @@ it("applies supplier search and clearing on explicit submission", async () => {
   await waitFor(() => expect(view.queryByText('Search results for “Vendor”')).not.toBeInTheDocument());
   expect(input).toHaveValue("");
   expect(view.getByRole("button", { name: "Refresh suppliers directory" })).toBeVisible();
-  expect(view.getByRole("button", { name: "Apply filters" })).toBeVisible();
+  expect(view.queryByRole("button", { name: "Apply filters" })).not.toBeInTheDocument();
 });
 
 it("preserves product search across pages/category/locale and resets it for a different tenant", async () => {
@@ -379,6 +421,7 @@ it("preserves supplier search while switching locale and clears it on tenant cha
 
 it("wires both paginated directories into the catalog without replacing creation or metadata flows", async () => {
   mount(undefined, organization, true);
+  await screen.findByRole("heading", { name: "Products directory" });
   await directory("products").findByText("Products 1–20");
   await directory("suppliers").findByText("Suppliers 1–20");
   expect(screen.getByRole("heading", { name: "Product metadata" })).toBeVisible();

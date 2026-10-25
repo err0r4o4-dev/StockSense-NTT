@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
-import { Catalog, OrganizationContext } from "../../app";
+import { OrganizationContext } from "../../app";
+import { Catalog } from "./catalog-page";
 import { I18nProvider } from "../../i18n/provider";
 
 const org = "00000000-0000-4000-8000-000000000001";
@@ -26,20 +27,19 @@ function mount(resource: "products" | "suppliers", denied = false) {
   return fetcher;
 }
 
-it("applies draft search and status together only on submit", async () => {
+it("applies status immediately with the current search and cancels the pending debounce", async () => {
   const fetcher = mount("products");
   const directory = within(screen.getByRole("region", { name: "Products directory" }));
   await directory.findByText("Saved product");
   const before = fetcher.mock.calls.length;
   fireEvent.change(directory.getByLabelText("Search product SKU or name"), { target: { value: "  SKU_ %  " } });
   fireEvent.change(directory.getByLabelText("Catalog status"), { target: { value: "all" } });
-  await new Promise((resolve) => setTimeout(resolve, 400));
-  expect(fetcher.mock.calls).toHaveLength(before);
-  fireEvent.click(directory.getByRole("button", { name: "Apply filters" }));
   await waitFor(() => expect(fetcher.mock.calls.some(([input]) => {
     const url = new URL(String(input), "http://localhost");
     return url.searchParams.get("search") === "  SKU_ %  " && url.searchParams.get("status") === "all";
   })).toBe(true));
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)); });
+  expect(fetcher.mock.calls).toHaveLength(before + 1);
   fireEvent.click(directory.getByRole("button", { name: "Clear filters" }));
   expect(directory.getByLabelText("Catalog status")).toHaveValue("active");
   expect(directory.getByLabelText("Search product SKU or name")).toHaveValue("");

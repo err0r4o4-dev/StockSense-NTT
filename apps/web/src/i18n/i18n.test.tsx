@@ -3,7 +3,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
-import { Catalog, OrganizationContext, Shell } from "../app";
+import { OrganizationContext, Shell } from "../app";
+import { Catalog } from "../features/products/catalog-page";
 import { I18nProvider } from "./provider";
 import { detectLocale, createTranslator, formatDate, formatNumber, formatMoney } from "./core";
 import { LanguageSelect } from "./language-select";
@@ -35,7 +36,7 @@ it("switches shell and validation immediately while preserving draft and organiz
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<I18nProvider initialLocale="en"><QueryClientProvider client={client}><OrganizationContext><MemoryRouter initialEntries={["/catalog"]}><Shell><Catalog /></Shell></MemoryRouter></OrganizationContext></QueryClientProvider></I18nProvider>);
   await screen.findByRole("option", { name: /Original organization/ });
-  await userEvent.click(screen.getByRole("button", { name: "Add product" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Add product" }));
   await userEvent.type(screen.getByLabelText("Product name"), "Original product ไทย");
   const safety = screen.getByLabelText("Safety stock (thousandths)");
   await userEvent.type(safety, "1.2");

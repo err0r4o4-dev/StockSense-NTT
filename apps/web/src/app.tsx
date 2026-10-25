@@ -11,7 +11,7 @@ import { WorkspaceAccount } from "./workspace-account";
 import { ErrorText } from "./i18n/error-text";
 import { useI18n } from "./i18n/provider";
 import { Text } from "./i18n/text";
-import { cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -19,14 +19,9 @@ import { Bell, Boxes, Building2, LoaderCircle, Menu, PlusCircle, RotateCcw, Sear
 import { Link, useNavigate } from "react-router-dom";
 import { TaskNavigation, RouteContext } from "./task-navigation";
 import { navigation } from "./navigation";
-import { CatalogTasks } from "./features/products/catalog-tasks";
 import { z } from "zod";
 import { SalesTrend } from "./features/dashboard/sales-trend";
 import { ApiError, apiRequest, list } from "./lib/api";
-import { CatalogCreation } from "./features/products/catalog-create";
-import { CatalogDirectory } from "./features/products/catalog-directory";
-import { ProductMetadata } from "./features/products/product-metadata";
-import { SupplierCatalog } from "./features/products/supplier-catalog";
 import { LiveDataBoundary, LiveDataProvider, LiveDataStatus } from "./features/realtime/live-data";
 
 type Item = Record<string, unknown> & { id?: string; name?: string; code?: string; created_at?: string };
@@ -255,18 +250,7 @@ export function Page({ title, description, actions, children }: { title: string;
   </section></PageActionProvider>;
 }
 
-function OrganizationCatalog() {
-  const { t: tr } = useI18n();
-  return <Page title={tr("Catalog")} description={tr("Define products and suppliers before stocking or purchasing.")}>
-    <CatalogCreation />
-    <ProductMetadata />
-    <SupplierCatalog />
-    <CatalogDirectory resource="products" />
-    <CatalogDirectory resource="suppliers" />
-  </Page>;
-}
-
+const DeferredCatalog = lazy(() => import("./features/products/catalog-page").then((module) => ({ default: module.Catalog })));
 export function Catalog({ view }: { view?: string } = {}) {
-  const { organizationId } = useOrganization();
-  return view ? <CatalogTasks key={`${organizationId}:${view}`} view={view} /> : <OrganizationCatalog key={organizationId} />;
+  return <Suspense fallback={<div className="state" role="status"><LoaderCircle className="loading-icon" aria-hidden="true" /><Text value="Loading page…" /></div>}><DeferredCatalog view={view} /></Suspense>;
 }

@@ -43,6 +43,26 @@ function mount(reply: (resource: Resource, offset: number, init?: RequestInit) =
 const directory = (resource: Resource) => within(screen.getByRole("region", { name: resource === "branches" ? "Branches directory" : "Locations directory" }));
 const key = (resource: Resource) => [resource, organization, "directory", 0];
 
+it("automatically searches locations and commits kind with the current text without clearing a creation draft", async () => {
+  const { fetcher } = mount();
+  const view = directory("locations");
+  await view.findByText("locations saved 1");
+  fireEvent.change(screen.getByLabelText("Location name"), { target: { value: "Unsaved shelf" } });
+  const input = view.getByRole("searchbox");
+  input.focus();
+  fireEvent.change(input, { target: { value: " ไทย_% " } });
+  await waitFor(() => expect(fetcher.mock.calls.some(([url]) => new URL(String(url), "http://localhost").searchParams.get("search") === "ไทย_%")).toBe(true));
+  expect(input).toHaveFocus();
+  fireEvent.change(input, { target: { value: "current" } });
+  fireEvent.change(view.getByLabelText("Location kind"), { target: { value: "backroom" } });
+  await waitFor(() => expect(fetcher.mock.calls.some(([url]) => {
+    const params = new URL(String(url), "http://localhost").searchParams;
+    return params.get("kind") === "backroom" && params.get("search") === "current" && params.get("offset") === "0";
+  })).toBe(true));
+  expect(screen.getByLabelText("Location name")).toHaveValue("Unsaved shelf");
+  expect(view.queryByRole("button", { name: "Apply filters" })).not.toBeInTheDocument();
+});
+
 it.each(["branches", "locations"] as const)("navigates %s with a 21-row lookahead, independently of the other directory and creation drafts", async (resource) => {
   const { fetcher } = mount();
   const next = await screen.findByRole("button", { name: `Next ${resource} page` });

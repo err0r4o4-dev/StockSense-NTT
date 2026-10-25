@@ -1,7 +1,8 @@
+import { ProductIdentity } from "./products/product-identity";
 import { LiveRefresh } from "./realtime/live-data";
 import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
-import { CopyValue, DetailFields, RecordDetails, ShortReference, TableIdentity } from "../ui/table-content";
+import { CopyValue, DetailFields, RecordDetails } from "../ui/table-content";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
@@ -36,6 +37,7 @@ function ReceiptHistory({ organizationId, documentType }: { organizationId: stri
   const { t: tr, locale } = useI18n();
   const client = useQueryClient();
   const [offset, setOffset] = useState(0);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const queryKey = documentType ? ["receipts", organizationId, documentType, offset] : ["receipts", organizationId, offset];
   const query = useQuery({
     queryKey, enabled: Boolean(organizationId), retry: false,
@@ -72,12 +74,12 @@ function ReceiptHistory({ organizationId, documentType }: { organizationId: stri
           : <>
             {!query.data?.items.length ? <p><Text value="No saved receipts on this page." /></p> : <>
               <p aria-live="polite"><Text value="Receipts" />{" "}{formatNumber(offset + 1, locale)}–{formatNumber(offset + query.data.items.length, locale)} {" "}<Text value="in server order. No total count is provided." /></p>
-              {query.data.items.map((receipt) => <details key={receipt.id}>
+              {query.data.items.map((receipt) => <details key={receipt.id} onToggle={(event) => { const open = event.currentTarget.open; setExpanded((current) => ({ ...current, [receipt.id]: open })); }}>
                 <summary><Text value="Receipt" />{" "}{receipt.id}</summary>
                 <dl><dt><Text value="Document type" /></dt><dd>{receipt.document_type === "purchase" ? tr("Purchase") : tr("Transfer")}</dd><dt><Text value="Document ID" /></dt><dd>{receipt.document_id}</dd><dt><Text value="Receiver" /></dt><dd>{receipt.actor}</dd><dt><Text value="Saved at (server timestamp)" /></dt><dd><time dateTime={receipt.created_at}>{formatDate(receipt.created_at, locale)}</time></dd></dl>
                 {!receipt.items.length ? <p><Text value="No saved receipt lines were returned." /></p> : <div className="table-wrap" role="region" tabIndex={0} aria-label={tr("Scroll saved lines for receipt {p0}", { p0: receipt.id })}><table aria-label={tr("Saved lines for receipt {p0}", { p0: receipt.id })}>
                   <thead><tr>{["Product ID", "Accepted (thousandths)", "Rejected (thousandths)", "Saved rejection reason", "Details"].map((label) => <th scope="col" key={label}>{tr(label)}</th>)}</tr></thead>
-                  <tbody>{receipt.items.map((item, index) => <tr key={item.id ?? index}><td><TableIdentity primary={<ShortReference value={item.product_id} />} /></td><td className="numeric-cell">{formatNumber(item.accepted_milli, locale)}</td><td className="numeric-cell">{formatNumber(item.rejected_milli, locale)}</td><td><span className="table-summary">{item.rejection_reason ?? tr("No saved rejection reason")}</span></td><td><RecordDetails title="Receipt line details"><DetailFields fields={[["Product ID", <CopyValue value={item.product_id} label="Product ID" />], ["Accepted (thousandths)", formatNumber(item.accepted_milli, locale)], ["Rejected (thousandths)", formatNumber(item.rejected_milli, locale)], ["Saved rejection reason", item.rejection_reason ?? tr("No saved rejection reason")]]} /></RecordDetails></td></tr>)}</tbody>
+                  <tbody>{receipt.items.map((item, index) => <tr key={item.id ?? index}><td>{expanded[receipt.id] && <ProductIdentity id={item.product_id} />}</td><td className="numeric-cell">{formatNumber(item.accepted_milli, locale)}</td><td className="numeric-cell">{formatNumber(item.rejected_milli, locale)}</td><td><span className="table-summary">{item.rejection_reason ?? tr("No saved rejection reason")}</span></td><td><RecordDetails title="Receipt line details"><DetailFields fields={[["Product ID", <CopyValue value={item.product_id} label="Product ID" />], ["Accepted (thousandths)", formatNumber(item.accepted_milli, locale)], ["Rejected (thousandths)", formatNumber(item.rejected_milli, locale)], ["Saved rejection reason", item.rejection_reason ?? tr("No saved rejection reason")]]} /></RecordDetails></td></tr>)}</tbody>
                 </table></div>}
               </details>)}
             </>}

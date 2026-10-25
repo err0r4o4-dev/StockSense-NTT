@@ -10,10 +10,11 @@ import { FormActions, PaginationBar, SectionHeader } from "../../ui/operational-
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
 import { ApiError, apiRequest } from "../../lib/api";
-import { RefreshCw, Search, RotateCcw } from "lucide-react";
+import { RefreshCw, RotateCcw } from "lucide-react";
 import { CatalogCategoryFilter } from "./catalog-category-filter";
 import { CatalogLifecycleAction } from "./catalog-lifecycle-recovery";
 import "./catalog-directory.css";
+import { useLiveSearch } from "../../lib/use-live-search";
 
 type Resource = "products" | "suppliers";
 type CatalogStatus = "active" | "archived" | "all";
@@ -70,12 +71,13 @@ function Directory({ organizationId, resource, onSelect, selectedID }: { organiz
   const items = query.data?.items.slice(0, pageSize) ?? [];
   const more = query.data?.items.length === pageSize + 1 && offset < maximumOffset;
   const denied = query.error instanceof ApiError && (query.error.status === 401 || query.error.status === 403);
-  const applySearch = () => {
+  const applySearch = (next: { category?: string; status?: CatalogStatus } = {}) => {
     // Product search preserves the existing server pattern, including spaces.
     const term = resource === "suppliers" ? draftSearch.trim() : draftSearch;
     if (resource === "suppliers" && Array.from(term).length > 200) { setSearchError(true); return; }
-    setSearchError(false); setSearch(term); setCategory(draftCategory); setStatus(draftStatus); setOffset(0);
+    setSearchError(false); setSearch(term); setCategory(next.category ?? draftCategory); setStatus(next.status ?? draftStatus); setOffset(0);
   };
+  const liveSearch = useLiveSearch(() => applySearch());
   const refresh = () => {
     setOffset(0);
     void client.invalidateQueries({ queryKey: [resource, organizationId, "directory", 0, search, category, status], exact: true, refetchType: "all" });
@@ -86,25 +88,24 @@ function Directory({ organizationId, resource, onSelect, selectedID }: { organiz
       <RefreshCw size={16} aria-hidden="true" />{tr(label.refresh)}
     </LiveRefresh>} />
     {!organizationId ? <p><Text value="Select an organization to browse the catalog directory." /></p> : <>
-      <form data-navigation-safe className="inventory-filter-form catalog-directory-search collection-tools" noValidate onSubmit={(event) => { event.preventDefault(); applySearch(); }}>
+      <form data-navigation-safe className="inventory-filter-form catalog-directory-search collection-tools" noValidate onSubmit={(event) => { event.preventDefault(); liveSearch.apply(); }}>
         <div className="collection-search">
         <Field label={tr(resource === "products" ? "Search product SKU or name" : "Search supplier names")} error={searchError ? tr("Use at most 200 characters for supplier search.") : undefined}>
-          <input id={searchID} className="input" type="search" value={draftSearch} aria-invalid={searchError} aria-describedby={`${searchID}-help`} onChange={(event) => { setDraftSearch(event.target.value); setSearchError(false); }} />
+          <input id={searchID} className="input" type="search" value={draftSearch} aria-invalid={searchError} aria-describedby={`${searchID}-help`} {...liveSearch.inputProps} onChange={(event) => { setDraftSearch(event.target.value); setSearchError(false); liveSearch.schedule(); }} />
         </Field>
         </div>
         <Field label={tr("Catalog status")}>
-          <Select id={`${searchID}-status`} className="input" value={draftStatus} onChange={(event) => setDraftStatus(event.target.value as CatalogStatus)}>
+          <Select id={`${searchID}-status`} className="input" value={draftStatus} onChange={(event) => { const status = event.target.value as CatalogStatus; setDraftStatus(status); liveSearch.cancel(); applySearch({ status }); }}>
             <option value="active">{tr("Active records")}</option><option value="archived">{tr("Archived records")}</option><option value="all">{tr("All records")}</option>
           </Select>
         </Field>
-        {resource === "products" && <CatalogCategoryFilter organizationId={organizationId} value={draftCategory} onChange={setDraftCategory} />}
+        {resource === "products" && <CatalogCategoryFilter organizationId={organizationId} value={draftCategory} onChange={(category) => { setDraftCategory(category); liveSearch.cancel(); applySearch({ category }); }} />}
         <div className="collection-footer">
           <FormActions className="collection-submit">
-            <button type="submit" className="button"><Search size={16} aria-hidden="true" />{tr("Apply filters")}</button>
-            <button type="button" className="secondary-button" disabled={!draftSearch && !search && !draftCategory && !category && draftStatus === "active" && status === "active"} onClick={() => { setDraftSearch(""); setSearch(""); setDraftCategory(""); setCategory(""); setDraftStatus("active"); setStatus("active"); setSearchError(false); setOffset(0); }}><RotateCcw size={16} aria-hidden="true" />{tr("Clear filters")}</button>
+            <button type="button" className="secondary-button" disabled={!draftSearch && !search && !draftCategory && !category && draftStatus === "active" && status === "active"} onClick={() => { liveSearch.cancel(); setDraftSearch(""); setSearch(""); setDraftCategory(""); setCategory(""); setDraftStatus("active"); setStatus("active"); setSearchError(false); setOffset(0); }}><RotateCcw size={16} aria-hidden="true" />{tr("Clear filters")}</button>
           </FormActions>
           <div className="collection-footer-copy">
-            <p id={`${searchID}-help`} className="field-help filter-help collection-help">{tr("Press Enter or Search to apply all filters.")}</p>
+            <p id={`${searchID}-help`} className="field-help filter-help collection-help">{tr("Search updates as you type. Filters apply when selected. Press Enter to search now.")}</p>
           </div>
         </div>
       </form>

@@ -6,6 +6,7 @@ import { Component, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrganizationContext, useOrganization } from "../app";
 import { ReferenceSelect } from "./reference-selects";
+import { readBranchChoicePage } from "./locations/branch-choice-contract";
 
 const orgA = "00000000-0000-4000-8000-000000000001";
 const orgB = "00000000-0000-4000-8000-000000000002";
@@ -108,6 +109,42 @@ afterEach(() => {
 });
 
 describe("ReferenceSelect", () => {
+  it("loads later supplier choices in operational forms without requiring a UUID", async () => {
+    const choices = Array.from({ length: 101 }, (_, index) => ({ id: `supplier-${index}`, name: `Supplier ${index + 1}` }));
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "http://localhost");
+      const offset = Number(url.searchParams.get("offset") ?? 0);
+      return jsonResponse({ items: choices.slice(offset, offset + 21) });
+    }));
+    function OperationalChoice() {
+      const { register } = useForm<{ supplier_id: string }>();
+      return <ReferenceSelect resource="suppliers" label="Supplier" name="supplier_id" register={register} paginated />;
+    }
+    renderWithClient(<OperationalChoice />);
+    await screen.findByRole("option", { name: "Supplier 1" });
+    await userEvent.click(screen.getByRole("button", { name: "Load more suppliers" }));
+    expect(await screen.findByRole("option", { name: "Supplier 21" })).toBeInTheDocument();
+  });
+
+  it("loads generic and validated branch choices together without sharing observer contracts", async () => {
+    const branch = { id: "10000000-0000-4000-8000-000000000001", name: "Main branch", code: "MAIN" };
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ items: [branch] })));
+    function BothChoices() {
+      const { register } = useForm<{ filter: string; creation: string }>();
+      return <>
+        <ReferenceSelect resource="branches" label="Creation branch" name="creation" register={register} paginated validatePage={readBranchChoicePage} />
+        <ReferenceSelect resource="branches" label="Filter branch" name="filter" register={register} paginated />
+      </>;
+    }
+    const client = renderWithClient(<BothChoices />);
+    await waitFor(() => expect(screen.getAllByRole("option", { name: "Main branch (MAIN)" })).toHaveLength(2));
+    expect(screen.getByLabelText("Filter branch")).toBeEnabled();
+    expect(screen.getByLabelText("Creation branch")).toBeEnabled();
+    await act(async () => { await client.invalidateQueries({ queryKey: ["branches", orgA] }); });
+    await waitFor(() => expect(screen.getAllByRole("option", { name: "Main branch (MAIN)" })).toHaveLength(2));
+    expect(screen.queryByText("Choice rendering crashed")).not.toBeInTheDocument();
+  });
+
   it.each([false, true])("conceals cached and saved choice labels after denied refresh (paginated=%s)", async (paginated) => {
     let denied = false;
     vi.stubGlobal("fetch", vi.fn(async () => denied ? jsonResponse({ error: { code: "forbidden", message: "Private detail" } }, 403) : jsonResponse({ items: all101Branches.slice(0, 1) })));

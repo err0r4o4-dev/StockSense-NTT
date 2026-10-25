@@ -131,8 +131,8 @@ describe("transfer approvals UI", () => {
   it("renders transfer cards with status pills and approval step badges in Transfers view", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
       const url = String(input);
-      if (url.endsWith("/locations")) return respond({ items: [] });
-      if (url.endsWith("/products")) return respond({ items: [] });
+      if (new URL(url, "http://localhost").pathname.endsWith("/locations")) return respond({ items: [] });
+      if (new URL(url, "http://localhost").pathname.endsWith("/products")) return respond({ items: [] });
       if (url.includes("/receipts")) return respond({ items: [] });
       if (url.endsWith("/transfers")) {
         return respond({
@@ -156,8 +156,8 @@ describe("transfer approvals UI", () => {
   it("sends transfer decisions to the approval inbox instead of exposing raw approve or reject forms", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
       const url = String(input);
-      if (url.endsWith("/locations")) return respond({ items: [] });
-      if (url.endsWith("/products")) return respond({ items: [] });
+      if (new URL(url, "http://localhost").pathname.endsWith("/locations")) return respond({ items: [] });
+      if (new URL(url, "http://localhost").pathname.endsWith("/products")) return respond({ items: [] });
       if (url.includes("/receipts") || url.endsWith("/transfers")) return respond({ items: [] });
       return respond({ items: [] });
     }));
@@ -174,8 +174,8 @@ describe("transfer approvals UI", () => {
     const user = userEvent.setup();
     const fetcher = vi.fn(async (input: string | URL | Request, options?: RequestInit) => {
       const url = String(input);
-      if (url.endsWith("/locations")) return respond({ items: [{ id: sourceId, name: "Central Warehouse" }, { id: destId, name: "Branch 1 Shelf" }] });
-      if (url.endsWith("/products")) return respond({ items: [{ id: productId, name: "Product A" }] });
+      if (new URL(url, "http://localhost").pathname.endsWith("/locations")) return respond({ items: [{ id: sourceId, name: "Central Warehouse" }, { id: destId, name: "Branch 1 Shelf" }] });
+      if (new URL(url, "http://localhost").pathname.endsWith("/products")) return respond({ items: [{ id: productId, name: "Product A" }] });
       if (url.includes("/receipts") || url.endsWith("/transfers")) {
         if (options?.method === "POST") return respond({ id: transferId, status: "draft" });
         return respond({ items: [] });

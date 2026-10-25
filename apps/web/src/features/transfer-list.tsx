@@ -1,3 +1,4 @@
+import { ProductIdentity } from "./products/product-identity";
 import { Select } from "../ui/select";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -37,7 +38,7 @@ export function TransferList() {
     <Field label="Status"><Select className="input" value={status} onChange={(event) => { setStatus(event.target.value); setOffset(0); setSelectedID(""); }}><option value="">{t("All")}</option>{statuses.map((value) => <option key={value} value={value}>{t(value)}</option>)}</Select></Field>
     {query.isFetching ? <p role="status"><Text value="Loading operational data…" /></p> : <CollectionState query={query} empty="No transfers">{(items) => <ul className="approval-order-list">{items.map((item) => <li key={item.id}><div><strong>{item.source_name} → {item.destination_name}</strong><p><StatusBadge value={item.status} /></p><p className="resource-id">{item.id}</p></div><button className="secondary-button" onClick={() => setSelectedID(item.id)}>{t("Open document")}</button></li>)}</ul>}</CollectionState>}
     {query.isSuccess && <Pagination label={t("Transfer list")} offset={offset} next={query.data.next_offset} busy={query.isFetching} onChange={(value) => { setOffset(value); setSelectedID(""); }} />}
-    {selected && <section className="document-detail"><h2>{selected.source_name} → {selected.destination_name}</h2><DocumentProgress kind="transfer" status={selected.status} /><ul>{selected.items.map((item) => <li key={item.product_id}>{item.product_id} · {formatQuantity(item.quantity_milli, locale)} {t("product units")}</li>)}</ul>
+    {selected && <section className="document-detail"><h2>{selected.source_name} → {selected.destination_name}</h2><DocumentProgress kind="transfer" status={selected.status} /><ul>{selected.items.map((item) => <li key={item.product_id}><ProductIdentity id={item.product_id} /> · {formatQuantity(item.quantity_milli, locale)} {t("product units")}</li>)}</ul>
       {selected.status === "draft" && <WorkflowSubmit key={`submit:${selected.id}`} noun="transfers" documentId={selected.id} />}
       {["draft", "pending_approval", "approved"].includes(selected.status) && <WorkflowCancel key={`cancel:${selected.id}`} noun="transfers" documentId={selected.id} />}
     </section>}

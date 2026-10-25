@@ -50,9 +50,10 @@ function apiMock(handle?: (url: string, options?: RequestInit) => Response | und
     if (url.includes("/approval-policies?")) return respond({ items: [], next_offset: null });
     if (url.includes("/approvals?")) return respond({ items: [], next_offset: null });
     if (url.includes("/branches")) return respond({ items: [] });
+    if (url.includes("/products?")) return respond({ items: [{ id: productId, name: "Rice", sku: "RICE" }, { id: supplierId, name: "Second product" }] });
     if (url.includes("/product-categories")) return respond({ items: [] });
-    if (url.endsWith("/suppliers")) return respond({ items: [{ id: supplierId, name: "North Foods" }] });
-    if (url.endsWith("/locations")) return respond({ items: [{ id: locationId, name: "Central backroom" }] });
+    if (new URL(url, "http://localhost").pathname.endsWith("/suppliers")) return respond({ items: [{ id: supplierId, name: "North Foods" }] });
+    if (new URL(url, "http://localhost").pathname.endsWith("/locations")) return respond({ items: [{ id: locationId, name: "Central backroom" }] });
     throw new Error(`Unexpected request ${options?.method ?? "GET"} ${url}`);
   });
   vi.stubGlobal("fetch", fetcher);
@@ -188,7 +189,8 @@ it("prepopulates saved draft items and PATCHes the current version without clien
   await userEvent.click(await screen.findByRole("button", { name: "Edit North Foods" }));
   expect(screen.getByRole("dialog", { name: "Edit draft" })).toBeVisible();
   expect(active().getByLabelText("Revision expected date")).toHaveValue("2026-11-20");
-  expect(active().getByLabelText("Product ID 1")).toHaveValue(productId);
+  expect(await active().findByRole("option", { name: "Rice (RICE)" })).toBeInTheDocument();
+  expect(active().getByLabelText("Product 1")).toHaveValue(productId);
   expect(active().getByLabelText("Quantity 1 (thousandths)")).toHaveValue("2000");
   await userEvent.clear(active().getByLabelText("Quantity 1 (thousandths)"));
   await userEvent.type(active().getByLabelText("Quantity 1 (thousandths)"), "3000");
@@ -200,6 +202,23 @@ it("prepopulates saved draft items and PATCHes the current version without clien
     version: 4, supplier_id: supplierId, location_id: locationId, expected_date: "2026-11-20",
     items: [{ product_id: productId, quantity_milli: 3000 }],
   });
+  expect(active().getByLabelText("Quantity 1 (thousandths)")).toHaveValue("3000");
+});
+
+it("retains an unloaded saved product after removing an earlier draft line", async () => {
+  apiMock((url) => {
+    if (url.includes("/products?")) return respond({ items: [], next_offset: null });
+    if (url.includes("/purchase-orders?")) return respond({ items: [{ ...order, status: "draft", items: [
+      ...order.items, { product_id: supplierId, quantity_milli: 3000, unit_cost_minor: 250 },
+    ] }], next_offset: null });
+  });
+  mount(<PurchaseRevisions />);
+  await userEvent.click(await screen.findByRole("button", { name: "Edit North Foods" }));
+  expect(active().getByLabelText("Product 1")).toHaveValue(productId);
+  expect(active().getByLabelText("Product 2")).toHaveValue(supplierId);
+  await userEvent.click(active().getByRole("button", { name: "Remove item 1" }));
+  expect(active().getByLabelText("Product 1")).toHaveValue(supplierId);
+  expect(within(active().getByLabelText("Product 1")).getByRole("option", { name: "Saved product (saved)" })).toHaveValue(supplierId);
   expect(active().getByLabelText("Quantity 1 (thousandths)")).toHaveValue("3000");
 });
 
@@ -242,7 +261,8 @@ it("validates added revision lines without truncating or renumbering their quant
   fireEvent.click(await screen.findByRole("button", { name: "Edit North Foods" }));
   fireEvent.click(screen.getByRole("button", { name: "Add line item" }));
   expect(active().getByLabelText("Quantity 2 (thousandths)")).toHaveValue("1000");
-  fireEvent.change(active().getByLabelText("Product ID 2"), { target: { value: supplierId } });
+  await active().findAllByRole("option", { name: "Second product" });
+  fireEvent.change(active().getByLabelText("Product 2"), { target: { value: supplierId } });
   const second = active().getByLabelText("Quantity 2 (thousandths)");
   const oversized = "000000000000000000000000000000001";
   fireEvent.change(second, { target: { value: oversized } });

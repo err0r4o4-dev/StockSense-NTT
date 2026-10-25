@@ -1211,5 +1211,41 @@
     "saved_uuid_resolution": "SKIP: no approved saved tenant/catalog/branch context",
     "status": "PASS",
     "validator": ".local/datasets/validate-parser-bounded.mjs"
+  },
+  "aws_s3": {
+    "status": "UPLOADED_VERIFIED",
+    "bucket": "stocksense-retail-datasets-163362228763-ap-southeast-1",
+    "region": "ap-southeast-1",
+    "prepared": {
+      "favorita": {"files": 31394, "bytes": 23811176641},
+      "m5": {"files": 14807, "bytes": 14697802297},
+      "uci": {"files": 137, "bytes": 169916601}
+    },
+    "security": ["BlockPublicAccess", "BucketOwnerEnforced", "SSE-S3", "Versioning", "AbortIncompleteMultipartAfterOneDay"],
+    "demo": {"files": 5, "bytes": 452469, "anonymous_head_status": 403},
+    "raw_uploaded": false,
+    "operational_import": false,
+    "evidence": ".local/datasets/s3-prepared-verification-20261025.json",
+    "all_artifact_verification": {
+      "status": "PASS",
+      "files": 46338,
+      "bytes": 38678895539,
+      "multipart_files": 5,
+      "evidence": ".local/datasets/s3-artifacts-verified-20261025.json",
+      "s3_evidence_key": "stocksense/retail/provenance/s3-artifacts-verified-20261025-0e671541bae6.json",
+      "evidence_sha256": "0e671541bae69781dbcda7de3f0cf6c92df2eb0a16861aad45cc8eefb69e377c"
+    },
+    "demo_readback_parser": {
+      "status": "PASS", "observations": 4366, "products": 3,
+      "max_csv_bytes": 401025, "max_estimated_api_body_bytes": 953213,
+      "evidence": ".local/datasets/s3-demo-readback-v1/parser.json"
+    },
+    "offline_favorita_replay": {
+      "status": "PASS", "actual_worker_series": 3, "previous_metrics_reproduced": true,
+      "aws_compute_used": false,
+      "evidence": ".local/datasets/favorita/s3-demo-offline-replay-20261025.json"
+    },
+    "selected_regressions": {"retail": 12, "s3_integrity": 4, "status": "PASS"},
+    "guide": "docs/data/retail-s3-demo.md"
   }
 }

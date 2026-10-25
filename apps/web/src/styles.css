@@ -1,6 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap');
 * { box-sizing: border-box; }
-html { background: var(--ss-canvas); color: var(--ss-ink); font-family: Inter, "Noto Sans Thai", sans-serif; }
+html { background: var(--ss-canvas); color: var(--ss-ink); font-family: "StockSense Thai", "Segoe UI", sans-serif; }
 body { margin: 0; min-width: 320px; }
 button, input, select, textarea { font: inherit; }
 button, .button { min-height: 42px; border-radius: 9px; border: 0; cursor: pointer; font-weight: 700; }

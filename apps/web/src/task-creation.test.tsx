@@ -3,7 +3,8 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
-import { Catalog, OrganizationContext } from "./app";
+import { OrganizationContext } from "./app";
+import { Catalog } from "./features/products/catalog-page";
 import { Locations } from "./features/operations";
 import { I18nProvider } from "./i18n/provider";
 

@@ -2,7 +2,7 @@
 
 The signed-in workspace now uses one page-level action area beside every page heading. Create and task launchers use a primary button with a semantic icon; contextual record actions remain with their selected record. At narrow widths the action area stacks below the heading and controls can wrap without horizontal overflow.
 
-List tools share a compact collection toolbar. Catalog search, status, and category are draft controls and apply together with Enter or Search. Clear resets both draft and applied values. Inventory filters already use the same explicit Apply/Clear pattern. Read-only and history surfaces keep their live data controls and do not receive an artificial create action.
+List tools share a compact collection toolbar. Inventory, catalog products/suppliers, supplier-term lookup and storage-location search apply after a 350 ms typing pause; Enter applies immediately. Committed dropdown filters apply immediately, including movement and count history. Clear resets draft and applied values and cancels pending search. Selected records and unsaved detail forms remain feature-owned. Read-only and history surfaces keep their live data controls and do not receive an artificial create action. See [live-search behavior and verification](../workflows/live-search.md).
 
 Catalog products and suppliers can be selected directly from the directory. The selected record opens a validated detail workspace using the existing tenant and permission readers; the old second picker is not rendered. A denied or stale detail read conceals dependent fields and writes until the current read is valid again. Existing dirty form, retained request, idempotency, and realtime behavior stays feature-owned.
 

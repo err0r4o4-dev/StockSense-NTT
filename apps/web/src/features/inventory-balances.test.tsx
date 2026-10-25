@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { OrganizationContext, useOrganization } from "../app";
@@ -45,19 +45,19 @@ it("searches the server across pages with literal Thai and symbols, and resets p
   });
   await screen.findByRole("table", { name: "Saved inventory balances" });
   await userEvent.click(within(region()).getByRole("button", { name: "Older balances" }));
-  await userEvent.type(screen.getByRole("searchbox", { name: "Search stock" }), "ข้าว_%");
-  await userEvent.selectOptions(screen.getByLabelText("Sort stock"), "available_asc");
-  await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+  await userEvent.type(within(region()).getByRole("searchbox", { name: "Search stock" }), "ข้าว_%");
   expect(await screen.findByText("Match beyond the first page")).toBeVisible();
-  const call = fetcher.mock.calls.find(([url]) => String(url).includes("search="));
+  await userEvent.selectOptions(within(region()).getByLabelText("Sort stock"), "available_asc");
+  await waitFor(() => expect(fetcher.mock.calls.some(([url]) => String(url).includes("sort=available_asc"))).toBe(true));
+  const call = fetcher.mock.calls.find(([url]) => String(url).includes("sort=available_asc"));
   const params = new URL(String(call?.[0]), "http://localhost").searchParams;
   expect(params.get("search")).toBe("ข้าว_%");
   expect(params.get("sort")).toBe("available_asc");
   expect(params.get("offset")).toBe("0");
   expect(within(region()).getByRole("button", { name: "Newer balances" })).toBeDisabled();
-  await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
-  expect(screen.getByRole("searchbox", { name: "Search stock" })).toHaveValue("");
-  expect(screen.getByLabelText("Sort stock")).toHaveValue("sku");
+  await userEvent.click(within(region()).getByRole("button", { name: "Clear filters" }));
+  expect(within(region()).getByRole("searchbox", { name: "Search stock" })).toHaveValue("");
+  expect(within(region()).getByLabelText("Sort stock")).toHaveValue("sku");
 });
 
 it("applies authorized branch and location selections and rejects a response ignoring their scope", async () => {
@@ -66,9 +66,8 @@ it("applies authorized branch and location selections and rejects a response ign
     "/api/v1/locations": [{ id: saved.location_id, organization_id: organization, name: "Saved backroom" }],
   });
   await screen.findByRole("option", { name: "Central branch" });
-  await userEvent.selectOptions(screen.getByLabelText("Branch (all by default)"), saved.branch_id);
-  await userEvent.selectOptions(screen.getByLabelText("Location (all by default)"), saved.location_id);
-  await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+  await userEvent.selectOptions(within(region()).getByLabelText("Branch (all by default)"), saved.branch_id);
+  await userEvent.selectOptions(within(region()).getByLabelText("Location (all by default)"), saved.location_id);
   expect(await within(region()).findByRole("alert")).toHaveTextContent("Unable to load saved balances");
   expect(within(region()).queryByRole("table")).not.toBeInTheDocument();
 });
@@ -78,11 +77,34 @@ it("accepts the production branch response shape without organization_id", async
     "/api/v1/branches": [{ id: saved.branch_id, name: "Central branch", code: "CENTRAL" }],
   });
   await screen.findByRole("option", { name: "Central branch (CENTRAL)" });
-  await userEvent.selectOptions(screen.getByLabelText("Branch (all by default)"), saved.branch_id);
-  await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+  await userEvent.selectOptions(within(region()).getByLabelText("Branch (all by default)"), saved.branch_id);
+  await waitFor(() => expect(fetcher.mock.calls.some(([url]) => String(url).includes("branch_id="))).toBe(true));
   await screen.findByRole("table", { name: "Saved inventory balances" });
   const call = fetcher.mock.calls.find(([url]) => String(url).includes("branch_id="));
   expect(new URL(String(call?.[0]), "http://localhost").searchParams.get("branch_id")).toBe(saved.branch_id);
+});
+
+it("aborts an older search and does not let its late response replace the latest matches", async () => {
+  let resolveOld: (response: Response) => void = () => {};
+  let oldSignal: AbortSignal | undefined;
+  mount(async (url, options) => {
+    const search = new URL(url, "http://localhost").searchParams.get("search");
+    if (search === "old") {
+      oldSignal = options?.signal ?? undefined;
+      return new Promise((resolve) => { resolveOld = resolve; });
+    }
+    return response([{ ...saved, product_name: search === "latest" ? "Latest matching balance" : saved.product_name }]);
+  });
+  await screen.findByRole("table", { name: "Saved inventory balances" });
+  const search = within(region()).getByRole("searchbox", { name: "Search stock" });
+  fireEvent.change(search, { target: { value: "old" } });
+  await waitFor(() => expect(oldSignal).toBeDefined());
+  fireEvent.change(search, { target: { value: "latest" } });
+  expect(await screen.findByText("Latest matching balance")).toBeVisible();
+  expect(oldSignal?.aborted).toBe(true);
+  await act(async () => resolveOld(response([{ ...saved, product_name: "Late old search" }])));
+  expect(region()).not.toHaveTextContent("Late old search");
+  expect(region()).toHaveTextContent("Latest matching balance");
 });
 
 it("pages composite product/location balances with a sentinel and no invented total", async () => {

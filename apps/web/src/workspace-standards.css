@@ -43,5 +43,6 @@
   .app-shell .workspace-filter-form { grid-template-columns: minmax(0, 1fr); }
   .app-shell .collection-tools { padding: 12px; }
   .app-shell .collection-tools .collection-footer { align-items: stretch; flex-direction: column; gap: 12px; }
+  .app-shell .collection-tools .collection-footer-copy { flex: 0 1 auto; }
   .app-shell .collection-submit > button { flex: 1 1 100px; }
 }

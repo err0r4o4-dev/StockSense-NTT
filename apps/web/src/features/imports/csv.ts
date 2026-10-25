@@ -1,7 +1,10 @@
+import { quantityText } from "../../lib/decimal-input";
+
 export const MAX_CSV_BYTES = 1_048_576;
 export const salesFields = ["source_id", "product_id", "date", "quantity_milli"] as const;
 export type SalesField = typeof salesFields[number];
 export type SalesMapping = Record<SalesField, number>;
+export type SalesQuantityUnit = "product" | "milli";
 export type ParsedSalesCSV = { headers: string[]; records: string[][] };
 export type SalesRow = { source_id: string; branch_id: string; product_id: string; date: string; quantity_milli: number };
 export type SalesIssue = { row: number; field: SalesField | "mapping" | "branch_id"; message: string };
@@ -62,8 +65,9 @@ export function parseSalesCSV(input: string): ParsedSalesCSV {
 }
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const productQuantity = quantityText();
 
-export function reviewSalesCSV(parsed: ParsedSalesCSV, mapping: SalesMapping, branch: string, today = new Date().toISOString().slice(0, 10)): { rows: SalesRow[]; issues: SalesIssue[] } {
+export function reviewSalesCSV(parsed: ParsedSalesCSV, mapping: SalesMapping, branch: string, today = new Date().toISOString().slice(0, 10), quantityUnit: SalesQuantityUnit = "milli"): { rows: SalesRow[]; issues: SalesIssue[] } {
   const issues: SalesIssue[] = [];
   const rows: SalesRow[] = [];
   const columns = salesFields.map((field) => mapping[field]);
@@ -84,8 +88,13 @@ export function reviewSalesCSV(parsed: ParsedSalesCSV, mapping: SalesMapping, br
     if (!uuid.test(product)) issues.push({ row, field: "product_id", message: "Use a saved product UUID, not a SKU or barcode." });
     const timestamp = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(`${date}T00:00:00Z`) : NaN;
     if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== date || date > today) issues.push({ row, field: "date", message: "Use a real YYYY-MM-DD date no later than today (UTC)." });
-    if (!/^\d+$/.test(quantity) || !Number.isSafeInteger(Number(quantity)) || Number(quantity) > 1_000_000_000_000) issues.push({ row, field: "quantity_milli", message: "Use an explicit whole number from 0 to 1000000000000 in thousandths; fractions and exponents are not accepted." });
-    rows.push({ source_id: source, branch_id: branch, product_id: product, date, quantity_milli: Number(quantity) });
+    let quantityMilli = Number(quantity);
+    if (quantityUnit === "product") {
+      const exact = productQuantity.safeParse(quantity);
+      if (!exact.success) issues.push({ row, field: "quantity_milli", message: "Use a quantity from 0 to 1000000000 with up to 3 decimal places; blanks, signs and exponents are not accepted." });
+      quantityMilli = exact.success ? exact.data : 0;
+    } else if (!/^\d+$/.test(quantity) || !Number.isSafeInteger(quantityMilli) || quantityMilli > 1_000_000_000_000) issues.push({ row, field: "quantity_milli", message: "Use an explicit whole number from 0 to 1000000000000 in thousandths; fractions and exponents are not accepted." });
+    rows.push({ source_id: source, branch_id: branch, product_id: product, date, quantity_milli: quantityMilli });
   }
   return { rows, issues };
 }

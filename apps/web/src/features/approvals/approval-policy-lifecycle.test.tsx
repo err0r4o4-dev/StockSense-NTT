@@ -27,7 +27,7 @@ function SwitchTenant() {
 function mount(role = "organization_admin") {
   sessionStorage.setItem("stocksense.organizationId", organizationId);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } });
-  client.setQueryData(["organizations"], { items: [{ id: organizationId, name: "North", role }] });
+  client.setQueryData(["organizations"], { items: [{ id: organizationId, name: "North", role, currency: "THB" }] });
   render(<QueryClientProvider client={client}><OrganizationContext><SwitchTenant /><Approvals /></OrganizationContext></QueryClientProvider>);
 }
 
@@ -67,17 +67,17 @@ it("retains exact policy edit text and reviewed version across a conflict", asyn
   await openPolicies();
   await userEvent.click(screen.getByRole("button", { name: "Edit Regional review" }));
   const form = screen.getByRole("heading", { name: "Edit Regional review" }).closest("form")!;
-  fireEvent.change(active().getAllByLabelText("Minimum amount (minor units)")[0], { target: { value: "8999999999999999.5" } });
+  fireEvent.change(active().getAllByLabelText("Minimum amount (THB)")[0], { target: { value: "90000000000000.01" } });
   await userEvent.click(screen.getByRole("button", { name: "Save policy changes" }));
-  expect(await screen.findByText("Enter a whole number from 0 to 9000000000000000.")).toBeVisible();
+  expect(await screen.findByText("Enter an exact amount within the supported range.")).toBeVisible();
   expect(fetcher.mock.calls.filter(([, options]) => options?.method === "PATCH")).toHaveLength(0);
-  fireEvent.change(form.querySelector('input[name="min_amount_minor"]')!, { target: { value: "0001800" } });
+  fireEvent.change(form.querySelector('input[name="min_amount_minor"]')!, { target: { value: "00018.00" } });
   fireEvent.change(form.querySelector('input[name="expires_after_hours"]')!, { target: { value: "00072" } });
   await userEvent.click(screen.getByRole("button", { name: "Save policy changes" }));
   expect(await screen.findByText("This record has changed. Refresh its saved state before trying again.")).toBeVisible();
   const request = fetcher.mock.calls.find(([, options]) => options?.method === "PATCH")!;
   expect(JSON.parse(String(request[1]?.body))).toMatchObject({ version: 4, min_amount_minor: 1800, expires_after_hours: 72, branch_id: branchId, steps: policy.steps });
-  expect(form.querySelector('input[name="min_amount_minor"]')).toHaveValue("0001800");
+  expect(form.querySelector('input[name="min_amount_minor"]')).toHaveValue("00018.00");
   expect(form.querySelector('input[name="expires_after_hours"]')).toHaveValue("00072");
 });
 
@@ -88,6 +88,7 @@ it("edits a reviewed policy with its version, ordered steps and saved branch", a
   await userEvent.click(screen.getByRole("button", { name: "Edit Regional review" }));
   expect(active().getByLabelText("Policy name")).toHaveValue("Regional review");
   expect(active().getByLabelText("Branch (optional)")).toHaveValue(branchId);
+  expect(active().getByLabelText("Minimum amount (THB)")).toHaveValue("12");
   expect(active().getByLabelText("Expires after (hours)")).toHaveValue("72");
   await userEvent.clear(active().getByLabelText("Policy name"));
   await userEvent.type(active().getByLabelText("Policy name"), "Warehouse review");
@@ -108,11 +109,11 @@ it("retains a conflicted draft and never retries with an unseen version", async 
   mount();
   await openPolicies();
   await userEvent.click(screen.getByRole("button", { name: "Edit Regional review" }));
-  await userEvent.clear(active().getByLabelText("Minimum amount (minor units)"));
-  await userEvent.type(active().getByLabelText("Minimum amount (minor units)"), "1800");
+  await userEvent.clear(active().getByLabelText("Minimum amount (THB)"));
+  await userEvent.type(active().getByLabelText("Minimum amount (THB)"), "18");
   await userEvent.click(screen.getByRole("button", { name: "Save policy changes" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("This record has changed. Refresh its saved state before trying again.");
-  expect(active().getByLabelText("Minimum amount (minor units)")).toHaveValue("1800");
+  expect(active().getByLabelText("Minimum amount (THB)")).toHaveValue("18");
   expect(fetcher.mock.calls.filter(([, request]) => request?.method === "PATCH")).toHaveLength(1);
   await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
   await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));

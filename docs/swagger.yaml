@@ -3313,6 +3313,8 @@ components:
       operationId: listForecasts
       parameters:
         - $ref: '#/components/parameters/Organization'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
       responses:
         '200':
           description: Forecast run list.
@@ -3323,11 +3325,17 @@ components:
                 additionalProperties: false
                 required:
                   - items
+                  - next_offset
                 properties:
                   items:
                     type: array
                     items:
                       $ref: '#/components/schemas/ForecastRun'
+                  next_offset:
+                    type: integer
+                    minimum: 0
+                    nullable: true
+                    description: Offset to request for the next page; null when no further forecasts remain.
         '401':
           $ref: '#/components/responses/Error'
         '403':

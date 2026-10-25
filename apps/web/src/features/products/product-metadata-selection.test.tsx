@@ -82,7 +82,7 @@ for (const source of ["list", "detail"] as const) {
     fireEvent.change(screen.getByLabelText("Product display name"), { target: { value: "My identity draft" } });
     fireEvent.change(screen.getByLabelText("Barcode"), { target: { value: "000456" } });
     fireEvent.change(screen.getByLabelText("Unit name"), { target: { value: " crate " } });
-    fireEvent.change(screen.getByLabelText("Conversion (thousandths)"), { target: { value: "00024000" } });
+    fireEvent.change(screen.getByLabelText("Conversion (product units)"), { target: { value: "00024" } });
     fireEvent.change(screen.getByLabelText("Category"), { target: { value: category } });
     await act(async () => { client.setQueryData(key, source === "list" ? { items: null } : { ...row, organization_id: foreign }); });
     await retry(source);
@@ -92,7 +92,7 @@ for (const source of ["list", "detail"] as const) {
     expect(await screen.findByLabelText("Product display name")).toHaveValue("My identity draft");
     expect(screen.getByLabelText("Barcode")).toHaveValue("000456");
     expect(screen.getByLabelText("Unit name")).toHaveValue(" crate ");
-    expect(screen.getByLabelText("Conversion (thousandths)")).toHaveValue("00024000");
+    expect(screen.getByLabelText("Conversion (product units)")).toHaveValue("00024");
     expect(screen.getByLabelText("Category")).toHaveValue(category);
   });
 
@@ -148,7 +148,7 @@ for (const source of ["list", "detail"] as const) {
     if (kind === "unit") {
       await openAction("Add unit", "Add unit");
       fireEvent.change(screen.getByLabelText("Unit name"), { target: { value: "crate" } });
-      fireEvent.change(screen.getByLabelText("Conversion (thousandths)"), { target: { value: "24000" } });
+      fireEvent.change(screen.getByLabelText("Conversion (product units)"), { target: { value: "24000" } });
     }
     if (kind === "identity") {
       fireEvent.click(await screen.findByRole("button", { name: "Edit product details" }));

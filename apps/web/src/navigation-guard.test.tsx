@@ -49,7 +49,7 @@ it("protects organization drafts mounted in the shell header", async () => {
   const router = createMemoryRouter([{ path: "*", element: <QueryClientProvider client={client}><OrganizationContext><Shell><OperationalRoutes /></Shell></OrganizationContext></QueryClientProvider> }], { initialEntries: ["/dashboard"] });
   render(<RouterProvider router={router} />);
   await userEvent.click(screen.getByRole("button", { name: "New organization" }));
-  await userEvent.type(screen.getByLabelText("Organization name"), "Unsaved organization");
+  await userEvent.type(await screen.findByLabelText("Organization name"), "Unsaved organization");
   await act(async () => { void router.navigate("/inventory/balances"); });
   expect(await screen.findByRole("dialog", { name: "Unsaved changes" })).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Stay on page" }));

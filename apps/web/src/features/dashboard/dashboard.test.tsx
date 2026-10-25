@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { Dashboard, OrganizationContext, useOrganization } from "../../app";
@@ -13,12 +13,12 @@ it("translates server dashboard metrics when switching to Thai and preserves the
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ total_on_hand_milli: 12000, open_purchase_orders: 0, movement_count: 3, sales_series: [] }), { status: 200 })));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<I18nProvider initialLocale="en"><QueryClientProvider client={client}><OrganizationContext><LanguageSelect /><Dashboard /></OrganizationContext></QueryClientProvider></I18nProvider>);
-  expect(await screen.findByText("total on hand milli")).toBeVisible();
+  expect(await screen.findByText("On hand (product units)")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "TH" }));
-  expect(screen.getByText("สินค้าคงเหลือทั้งหมด (หน่วยย่อย 1/1000)")).toBeVisible();
+  expect(screen.getByText("สินค้าคงเหลือทั้งหมด (หน่วยสินค้า)")).toBeVisible();
   expect(screen.getByText("ใบสั่งซื้อที่ยังเปิดอยู่")).toBeVisible();
   expect(screen.getByText("จำนวนรายการเคลื่อนไหวสินค้า")).toBeVisible();
-  expect(screen.getByText("12,000")).toBeVisible();
+  expect(screen.getByText("12")).toBeVisible();
   expect(screen.getByText("0")).toBeVisible();
   expect(screen.getByText("3")).toBeVisible();
   expect(screen.queryByText("total on hand milli")).not.toBeInTheDocument();
@@ -44,4 +44,35 @@ it("asks for an organization without fetching or showing endless loading, and hi
   await userEvent.click(screen.getByRole("button", { name: "Clear selection" }));
   expect(screen.getByText(/select an organization/i)).toBeVisible();
   expect(screen.queryByText("product count")).not.toBeInTheDocument();
+});
+
+it("distinguishes unavailable sales and profit from actual zero counts and offers a report only after data loads", async () => {
+  sessionStorage.setItem("stocksense.organizationId", "organization-a");
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ product_count: 0, branch_count: 0, total_on_hand_milli: 0, open_purchase_orders: 0, movement_count: 0, evaluated_at: "2026-10-25T00:00:00Z" }))));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><OrganizationContext><Dashboard /></OrganizationContext></QueryClientProvider>);
+  const sales = await screen.findByRole("article", { name: "Total sales" });
+  expect(within(sales).getByText("—")).toBeVisible();
+  expect(within(sales).queryByText("0")).not.toBeInTheDocument();
+  expect(within(screen.getByRole("article", { name: "Gross profit (estimated)" })).getByText("—")).toBeVisible();
+  expect(within(screen.getByRole("article", { name: "product count" })).getByText("0")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Export report" })).toBeEnabled();
+  expect(screen.getByRole("heading", { name: "Sales by category" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Best-selling products" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Sales by branch" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Inventory status" })).toBeVisible();
+});
+
+it("conceals the previous organization's report and metrics while the next organization loads", async () => {
+  sessionStorage.setItem("stocksense.organizationId", "organization-a");
+  const first = { product_count: 7, sales_series: [] };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(first))).mockImplementation(() => new Promise(() => {})));
+  function Switch() { const { setOrganizationId } = useOrganization(); return <button onClick={() => setOrganizationId("organization-b")}>Switch organization</button>; }
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><OrganizationContext><Switch /><Dashboard /></OrganizationContext></QueryClientProvider>);
+  expect(await screen.findByRole("button", { name: "Export report" })).toBeEnabled();
+  await userEvent.click(screen.getByRole("button", { name: "Switch organization" }));
+  expect(screen.queryByText("7")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Export report" })).not.toBeInTheDocument();
+  expect(screen.getByText("Loading dashboard…")).toBeVisible();
 });

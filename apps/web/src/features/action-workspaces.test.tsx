@@ -107,10 +107,10 @@ it.each([
   const router = mount(<Component view="new" />, `${path}/new`);
   const dialog = await screen.findByRole("dialog", { name: title });
   expect((Component === Transfers ? screen.getByLabelText(listHeading) : screen.getByRole("heading", { name: listHeading })).closest("dialog")).toBeNull();
-  await userEvent.type(within(dialog).getByLabelText("Quantity (thousandths)"), "42");
+  await userEvent.type(within(dialog).getByLabelText("Quantity (product units)"), "42");
   await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
   await userEvent.click(screen.getByRole("button", { name: "Keep editing" }));
-  expect(within(dialog).getByLabelText("Quantity (thousandths)")).toHaveValue("42");
+  expect(within(dialog).getByLabelText("Quantity (product units)")).toHaveValue("42");
   await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
   await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
   await waitFor(() => expect(router.state.location.pathname).toBe(`${path}/list`));

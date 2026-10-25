@@ -146,6 +146,14 @@ At 960px and below, the header scrolls with the page, the rail becomes a full-he
 
 The CSS is imported after `styles.css`, so `shell-theme.css` overrides shared presentation under `.app-shell`. Keep `packages/design-tokens/tokens.css` as the base token source and preserve its root values for surfaces outside this scope.
 
+## Dashboard reference composition
+
+The `/dashboard` surface follows the supplied reference within the existing mint workspace: five white summary cards, a wider sales-trend panel beside category sales, then product rankings, branch sales and inventory status. It uses the available content width, 12–14px panel gaps, 17–18px card/panel radii, compact 11–14px supporting text and a 26–34px responsive page title. Dashboard metrics use 25px numerals; chart observations use 27px numerals. The layout reduces to three/two metric columns and then a single column of panels on narrower screens.
+
+Dashboard-specific tones extend the workspace palette: `#415d70` labels, `#607887` supporting text, `#365b50` empty-state emphasis, `#edf4f1` empty rings, `#269d7e` quantity chart lines and `#24816a` active chart intervals. White text on the active interval has a calculated 4.75:1 contrast ratio. These are local presentation choices for the supplied reference.
+
+Only server-provided counts populate summary values. Sales money, profit, low-stock counts, rankings, category shares and stock-health segments remain explicitly unavailable until corresponding data exists; empty rings are neutral and never imply a distribution. Date/branch scope is informational, with no unconnected dropdown affordance. CSV export contains the received supported metrics in their original integer units. The optional sales chart remains lazy-loaded, displays quantity thousandths, supports daily/weekly/monthly presentation and retains the original accessible observations table.
+
 ## Elevation & Depth
 
 Depth is mostly tonal: white panels sit against mint, the rail uses a subtle gradient, and the ribbon backdrop stays low contrast. Shadows are restrained and primarily distinguish the header, the open organization form, and the mobile drawer. The panel's `box-shadow` uses `--ss-shadow`, which resolves to the softer value set on `.app-shell`.

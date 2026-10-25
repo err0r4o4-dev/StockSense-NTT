@@ -50,7 +50,9 @@ it("removes the previous subject's account, role, branch and operational cache b
   client.setQueryData(["account-settings", organization], previous);
   client.setQueryData(["inventory", organization], { items: [{ on_hand_milli: 1000 }] });
   render(<QueryClientProvider client={client}><OrganizationContext><TenantProbe /><SessionGate><Settings /></SessionGate></OrganizationContext></QueryClientProvider>);
-  expect(await screen.findByText("previous-subject")).toBeVisible();
+  expect(await screen.findByText("Previous membership")).toBeVisible();
+  await userEvent.click(screen.getByText("Technical details"));
+  expect(screen.getByText("previous-subject")).toBeVisible();
   await act(() => { client.setQueryData(["me"], { subject: "replacement-subject", memberships: [{ ...previous.memberships[0], role: "viewer", branch_ids: [] }] }); });
   await waitFor(() => expect(screen.queryByText("previous-subject")).not.toBeInTheDocument());
   expect(screen.queryByText("organization_admin")).not.toBeInTheDocument();

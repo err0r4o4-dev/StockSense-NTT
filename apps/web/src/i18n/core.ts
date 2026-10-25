@@ -6,8 +6,10 @@ import workflows from "./workflows.th.json";
 import operationalUI from "./operational-ui.th.json";
 import realtime from "./realtime.th.json";
 import workspace from "./workspace.th.json";
+import dashboard from "./dashboard.th.json";
+import remediation from "./remediation.th.json";
 
-export const thai = { ...workflows, ...operations, ...common, ...workflowActions, ...navigation, ...operationalUI, ...realtime, ...workspace };
+export const thai = { ...workflows, ...operations, ...common, ...workflowActions, ...navigation, ...operationalUI, ...realtime, ...workspace, ...dashboard, ...remediation };
 export type TranslationKey = keyof typeof thai;
 export type Locale = "en" | "th";
 export type Params = Record<string, string | number | undefined>;
@@ -43,9 +45,15 @@ export function formatQuantity(milli: number, locale: Locale): string {
 }
 
 export function formatMoney(minor: number, currency: string, locale: Locale): string {
+  if (!Number.isSafeInteger(minor)) throw new RangeError("Money must be a safe integer.");
   const formatter = new Intl.NumberFormat(locale === "th" ? "th-TH" : "en-US", { style: "currency", currency });
   const digits = formatter.resolvedOptions().maximumFractionDigits ?? 2;
-  return formatter.format(minor / 10 ** digits);
+  const magnitude = BigInt(Math.abs(minor)), scale = 10n ** BigInt(digits);
+  const whole = magnitude / scale;
+  const fraction = (magnitude % scale).toString().padStart(digits, "0");
+  const parts = formatter.formatToParts(minor < 0 ? -whole : whole);
+  if (minor < 0 && whole === 0n && !parts.some((part) => part.type === "minusSign")) parts.unshift({ type: "minusSign", value: "-" });
+  return parts.map((part) => part.type === "fraction" ? fraction : part.value).join("");
 }
 
 export function formatDate(value: string, locale: Locale): string {

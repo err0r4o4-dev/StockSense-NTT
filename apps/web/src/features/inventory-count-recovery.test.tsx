@@ -42,7 +42,7 @@ async function fill() {
   await panel().findByRole("option", { name: "Saved apples" });
   fireEvent.change(panel().getByLabelText("Count location"), { target: { value: location } });
   fireEvent.change(panel().getByLabelText("Counted product"), { target: { value: product } });
-  fireEvent.change(panel().getByLabelText("Counted quantity (thousandths)"), { target: { value: "0" } });
+  fireEvent.change(panel().getByLabelText("Counted quantity (product units)"), { target: { value: "0" } });
   fireEvent.change(panel().getByLabelText("Reconciliation reason"), { target: { value: "Weekly count" } });
   fireEvent.click(panel().getByRole("button", { name: "Save count draft" }));
 }
@@ -54,7 +54,7 @@ it("retries an ambiguous count creation with identical body and logical key", as
   const invalidations = vi.spyOn(client, "invalidateQueries");
   await fill();
   expect(await panel().findByRole("alert")).toHaveTextContent("count outcome is unconfirmed");
-  expect(panel().getByLabelText("Counted quantity (thousandths)")).toBeDisabled();
+  expect(panel().getByLabelText("Counted quantity (product units)")).toBeDisabled();
   expect(panel().queryByText("Private write diagnostic")).not.toBeInTheDocument();
   fireEvent.click(panel().getByRole("button", { name: "Retry same count operation" }));
   await panel().findByText("Count operation accepted by the server. Saved history and inventory are refreshing.");
@@ -62,7 +62,7 @@ it("retries an ambiguous count creation with identical body and logical key", as
   expect(requests).toHaveLength(2);
   expect(requests[0][1]?.body).toBe(requests[1][1]?.body);
   expect(new Headers(requests[0][1]?.headers).get("Idempotency-Key")).toBe(new Headers(requests[1][1]?.headers).get("Idempotency-Key"));
-  expect(panel().getByLabelText("Counted quantity (thousandths)")).toHaveValue("");
+  expect(panel().getByLabelText("Counted quantity (product units)")).toHaveValue("");
   expect(invalidations.mock.calls.every(([options]) => options?.queryKey?.[1] === organization)).toBe(true);
 });
 
@@ -88,7 +88,7 @@ it.each(["foreign tenant", "wrong quantity", "malformed"])("does not accept a mi
   await fill();
   await panel().findByRole("button", { name: "Retry same count operation" });
   expect(panel().queryByText("Count operation accepted by the server. Saved history and inventory are refreshing.")).not.toBeInTheDocument();
-  expect(panel().getByLabelText("Counted quantity (thousandths)")).toHaveValue("0");
+  expect(panel().getByLabelText("Counted quantity (product units)")).toHaveValue("0");
 });
 
 it("recovers an unconfirmed count attempt when returning to its tenant", async () => {
@@ -96,10 +96,10 @@ it("recovers an unconfirmed count attempt when returning to its tenant", async (
   await fill();
   await panel().findByRole("button", { name: "Retry same count operation" });
   fireEvent.click(screen.getByRole("button", { name: "Switch count tenant" }));
-  await waitFor(() => expect(panel().getByLabelText("Counted quantity (thousandths)")).toHaveValue(""));
+  await waitFor(() => expect(panel().getByLabelText("Counted quantity (product units)")).toHaveValue(""));
   fireEvent.click(screen.getByRole("button", { name: "Switch count tenant" }));
   await panel().findByRole("button", { name: "Retry same count operation" });
-  expect(panel().getByLabelText("Counted quantity (thousandths)")).toHaveValue("0");
+  expect(panel().getByLabelText("Counted quantity (product units)")).toHaveValue("0");
   expect(client.getQueryCache().find({ queryKey: ["inventory-count-attempt", organization], exact: true })?.gcTime).toBe(Infinity);
   expect(writes(fetcher)).toHaveLength(1);
 });
@@ -112,7 +112,7 @@ it("does not overlap a recovered pending operation or clear it after a replay co
   await waitFor(() => expect(writes(fetcher)).toHaveLength(1));
   fireEvent.click(screen.getByRole("button", { name: "Switch count tenant" }));
   fireEvent.click(screen.getByRole("button", { name: "Switch count tenant" }));
-  await waitFor(() => expect(panel().getByLabelText("Counted quantity (thousandths)")).toHaveValue("0"));
+  await waitFor(() => expect(panel().getByLabelText("Counted quantity (product units)")).toHaveValue("0"));
   expect(panel().queryByRole("button", { name: "Retry same count operation" })).not.toBeInTheDocument();
   expect(panel().getByText("Saving count operation. Do not submit a replacement until its outcome is known.")).toBeInTheDocument();
   await act(async () => { release(new Response("{}", { status: 503 })); });
@@ -120,14 +120,14 @@ it("does not overlap a recovered pending operation or clear it after a replay co
   await waitFor(() => expect(writes(fetcher)).toHaveLength(2));
   await panel().findByRole("button", { name: "Retry same count operation" });
   expect(client.getQueryData(["inventory-count-attempt", organization])).toBeDefined();
-  expect(panel().getByLabelText("Counted quantity (thousandths)")).toBeDisabled();
+  expect(panel().getByLabelText("Counted quantity (product units)")).toBeDisabled();
 });
 
 it.each([422, 409])("permits correction after an initial definitive %s rejection", async (status) => {
   const { fetcher } = mount(async () => new Response(JSON.stringify({ error: { code: status === 422 ? "validation_error" : "conflict", message: "Private rejection diagnostic" } }), { status }));
   await fill();
   await panel().findByText("The server rejected this count operation. Check quantities, saved counts and references before trying again.");
-  expect(panel().getByLabelText("Counted quantity (thousandths)")).toBeEnabled();
+  expect(panel().getByLabelText("Counted quantity (product units)")).toBeEnabled();
   expect(panel().queryByRole("button", { name: "Retry same count operation" })).not.toBeInTheDocument();
   expect(writes(fetcher)).toHaveLength(1);
 });
@@ -139,7 +139,7 @@ it.each([422, 409])("retains an earlier unknown outcome even when a later retry 
   fireEvent.click(await panel().findByRole("button", { name: "Retry same count operation" }));
   await waitFor(() => expect(writes(fetcher)).toHaveLength(2));
   await panel().findByRole("button", { name: "Retry same count operation" });
-  expect(panel().getByLabelText("Counted quantity (thousandths)")).toBeDisabled();
+  expect(panel().getByLabelText("Counted quantity (product units)")).toBeDisabled();
 });
 
 it("does not retry automatically and blocks duplicate clicks while pending", async () => {
@@ -147,7 +147,7 @@ it("does not retry automatically and blocks duplicate clicks while pending", asy
   const { fetcher } = mount(async () => new Promise<Response>((resolve) => { release = resolve; }));
   await fill();
   await waitFor(() => expect(writes(fetcher)).toHaveLength(1));
-  fireEvent.submit(panel().getByLabelText("Counted quantity (thousandths)").closest("form")!);
+  fireEvent.submit(panel().getByLabelText("Counted quantity (product units)").closest("form")!);
   await act(async () => { release(new Response("{}", { status: 503 })); });
   await panel().findByRole("button", { name: "Retry same count operation" });
   expect(writes(fetcher)).toHaveLength(1);
@@ -211,7 +211,7 @@ it.each([422, 409])("unlocks a remounted draft after an initial definitive %s", 
   fireEvent.click(screen.getByRole("button", { name: "Switch count tenant" }));
   fireEvent.click(screen.getByRole("button", { name: "Switch count tenant" }));
   await act(async () => { release(new Response(JSON.stringify({ error: { code: status === 422 ? "validation_error" : "conflict" } }), { status })); });
-  await waitFor(() => expect(panel().getByLabelText("Counted quantity (thousandths)")).not.toBeDisabled());
+  await waitFor(() => expect(panel().getByLabelText("Counted quantity (product units)")).not.toBeDisabled());
   expect(panel().queryByRole("button", { name: "Retry same count operation" })).not.toBeInTheDocument();
   expect(writes(fetcher)).toHaveLength(1);
 });

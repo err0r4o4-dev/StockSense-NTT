@@ -7,6 +7,7 @@ import { Field, fieldClass, useOrganization } from "../../app";
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
 import { ApiError, apiRequest, list } from "../../lib/api";
+import { quantityText, scaledToInput } from "../../lib/decimal-input";
 import { nonnegativeIntegerText } from "../../lib/integer-text";
 import "./catalog-create.css";
 import { ActionDialog, DialogSubmit, useActionDialog, useDialogForm } from "../../ui/action-dialog";
@@ -18,8 +19,8 @@ const membershipsSchema = z.object({ items: z.array(z.object({ id: z.string().uu
 const definitions: Record<Noun, { title: string; resource: string; schema: z.ZodType<Record<string, unknown>, z.ZodTypeDef, Record<string, string>>; fields: Array<{ name: string; label: string; numeric?: boolean }> }> = {
   product: {
     title: "Create product", resource: "products",
-    schema: z.object({ sku: z.string().min(1), name: z.string().min(1), unit: z.string().min(1), safety_stock_milli: nonnegativeIntegerText(1_000_000_000_000) }),
-    fields: [{ name: "sku", label: "SKU" }, { name: "name", label: "Product name" }, { name: "unit", label: "Unit" }, { name: "safety_stock_milli", label: "Safety stock (thousandths)", numeric: true }],
+    schema: z.object({ sku: z.string().min(1), name: z.string().min(1), unit: z.string().min(1), safety_stock_milli: quantityText() }),
+    fields: [{ name: "sku", label: "SKU" }, { name: "name", label: "Product name" }, { name: "unit", label: "Unit" }, { name: "safety_stock_milli", label: "Safety stock (product units)", numeric: true }],
   },
   supplier: {
     title: "Create supplier", resource: "suppliers",
@@ -85,7 +86,7 @@ function CreationForm({ organizationId, noun, canSubmit, onDenied }: { organizat
   const recovery = useQuery<Attempt | null>({ queryKey: attemptKey, queryFn: () => null, initialData: null, enabled: false, gcTime: Infinity });
   const attempt = recovery.data;
   const blank = Object.fromEntries(definition.fields.map((field) => [field.name, ""]));
-  const form = useForm<Record<string, string>, unknown, Record<string, unknown>>({ resolver: zodResolver(definition.schema), defaultValues: attempt ? Object.fromEntries(Object.entries(attempt.input).map(([key, value]) => [key, String(value)])) : blank });
+  const form = useForm<Record<string, string>, unknown, Record<string, unknown>>({ resolver: zodResolver(definition.schema), defaultValues: attempt ? Object.fromEntries(Object.entries(attempt.input).map(([key, value]) => [key, key === "safety_stock_milli" ? scaledToInput(Number(value)) : String(value)])) : blank });
   const mounted = useRef(true);
   const inFlight = useRef(false);
   const pending = useIsMutating({ mutationKey, exact: true });
@@ -132,7 +133,7 @@ function CreationForm({ organizationId, noun, canSubmit, onDenied }: { organizat
     {!formId && <SectionHeader title={tr(definition.title)} />}
     <fieldset className="catalog-create-fields" aria-label={tr(definition.title)} disabled={Boolean(attempt) || working}>
       {definition.fields.map((field) => <Field key={field.name} label={tr(field.label)} error={form.formState.errors[field.name]?.message as string}>
-        <input className={fieldClass} type="text" inputMode={field.numeric ? "numeric" : undefined} placeholder={field.name === "unit" ? "each" : undefined} {...form.register(field.name)} />
+        <input className={fieldClass} type="text" inputMode={field.numeric ? "decimal" : undefined} placeholder={field.name === "unit" ? "each" : undefined} {...form.register(field.name)} />
       </Field>)}
     </fieldset>
     {working && <p role="status"><Text value="Saving catalog record. Wait for confirmation before creating another." /></p>}

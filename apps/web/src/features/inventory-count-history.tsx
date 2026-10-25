@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { ApiError, apiRequest } from "../lib/api";
 import { countLineSchema, countResourceBase, validateCountResult } from "./inventory-count-result";
-import { formatDate, formatNumber } from "../i18n/core";
+import { formatDate, formatNumber, formatQuantity } from "../i18n/core";
 import "./inventory-count-history.css";
 import { CopyValue, DetailFields, RecordDetails, TableDate, TableIdentity } from "../ui/table-content";
 import { PaginationBar } from "../ui/operational-primitives";
@@ -67,16 +67,16 @@ export function InventoryCountHistory({ organizationId, canManage, isActing, onA
               <div className="count-list">{items.map((count) => <article className="count-row" key={count.id}>
                 <div>
                   <strong>{count.branch_name ? `${count.branch_name} · ` : ""}{count.location_name}</strong><span>{tr(count.status)}</span>
-                  <span><Text value="Count ID:" />{" "}{count.id}</span><span><Text value="Location ID:" />{" "}{count.location_id}</span>
+                  <RecordDetails title="Count technical details"><DetailFields fields={[["Count ID", <CopyValue value={count.id} label="Count ID" />], ["Location ID", <CopyValue value={count.location_id} label="Location ID" />], ["Branch ID", count.branch_id ? <CopyValue value={count.branch_id} label="Branch ID" /> : tr("Not available")], ["Snapshot ID", count.snapshot_id ? <CopyValue value={count.snapshot_id} label="Snapshot ID" /> : tr("Not available")]]} /></RecordDetails>
                   <span>{count.reason}</span><span>{count.actor}</span>
                   <span><Text value="Created:" />{" "}<time dateTime={count.created_at}>{formatDate(count.created_at, locale)}</time></span>
                   {count.applied_at && <span><Text value="Applied:" />{" "}<time dateTime={count.applied_at}>{formatDate(count.applied_at, locale)}</time></span>}
                   {count.observed_at && <span><Text value="Observed:" />{" "}<time dateTime={count.observed_at}>{formatDate(count.observed_at, locale)}</time></span>}
-                  {count.source && <span><Text value="Source:" />{" "}{count.source} {" "}<Text value="· snapshot" />{" "}{count.snapshot_id}</span>}
+                  {count.source && <span><Text value="Source:" />{" "}{count.source} {" "}<Text value="· snapshot" /></span>}
                   <details><summary><Text value="Inspect" />{" "}{formatNumber(count.items.length, locale)} {" "}<Text value="counted products" /></summary>
-                    <div className="table-wrap" role="region" tabIndex={0} aria-label={tr("Scroll counted products for {p0}", { p0: count.id })}>
-                      <table aria-label={tr("Counted products for {p0}", { p0: count.id })}><thead><tr>{["Product SKU / name", "Counted (thousandths)", "Expected on hand", "Expected reserved", "Variance (server thousandths)", "Balance snapshot timestamp", "Details"].map((label) => <th scope="col" key={label}>{tr(label)}</th>)}</tr></thead>
-                        <tbody>{count.items.map((item) => <tr key={item.product_id}><td><TableIdentity primary={`${item.sku} · ${item.product_name}`} /></td><td className="numeric-cell">{formatNumber(item.counted_milli, locale)}</td><td className="numeric-cell">{formatNumber(item.expected_on_hand_milli, locale)}</td><td className="numeric-cell">{formatNumber(item.expected_reserved_milli, locale)}</td><td className="numeric-cell">{formatNumber(item.variance_milli, locale)}</td><td><TableDate value={item.balance_updated_at} /></td><td><RecordDetails title="Count line details"><DetailFields fields={[["Product SKU", item.sku], ["Product name", item.product_name], ["Product ID", <CopyValue value={item.product_id} label="Product ID" />], ["Counted (thousandths)", formatNumber(item.counted_milli, locale)], ["Expected on hand", formatNumber(item.expected_on_hand_milli, locale)], ["Expected reserved", formatNumber(item.expected_reserved_milli, locale)], ["Variance (server thousandths)", formatNumber(item.variance_milli, locale)], ["Balance snapshot timestamp", <TableDate value={item.balance_updated_at} />]]} /></RecordDetails></td></tr>)}</tbody>
+                    <div className="table-wrap" role="region" tabIndex={0} aria-label={`${tr("Scroll counted products")} · ${count.location_name}`}>
+                      <table aria-label={`${tr("Counted products")} · ${count.location_name}`}><thead><tr>{["Product SKU / name", "Counted", "Expected on hand", "Expected reserved", "Variance", "Balance snapshot timestamp", "Details"].map((label) => <th scope="col" key={label}>{tr(label)}</th>)}</tr></thead>
+                        <tbody>{count.items.map((item) => <tr key={item.product_id}><td><TableIdentity primary={`${item.sku} · ${item.product_name}`} /></td><td className="numeric-cell">{formatQuantity(item.counted_milli, locale)} {tr("product units")}</td><td className="numeric-cell">{formatQuantity(item.expected_on_hand_milli, locale)} {tr("product units")}</td><td className="numeric-cell">{formatQuantity(item.expected_reserved_milli, locale)} {tr("product units")}</td><td className="numeric-cell">{formatQuantity(item.variance_milli, locale)} {tr("product units")}</td><td><TableDate value={item.balance_updated_at} /></td><td><RecordDetails title="Count line details"><DetailFields fields={[["Product SKU", item.sku], ["Product name", item.product_name], ["Product ID", <CopyValue value={item.product_id} label="Product ID" />], ["Counted (raw thousandths)", formatNumber(item.counted_milli, locale)], ["Expected on hand (raw thousandths)", formatNumber(item.expected_on_hand_milli, locale)], ["Expected reserved (raw thousandths)", formatNumber(item.expected_reserved_milli, locale)], ["Variance (raw thousandths)", formatNumber(item.variance_milli, locale)], ["Balance snapshot timestamp", <TableDate value={item.balance_updated_at} />]]} /></RecordDetails></td></tr>)}</tbody>
                       </table>
                     </div>
                   </details>

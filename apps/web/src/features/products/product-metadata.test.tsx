@@ -63,7 +63,7 @@ function installApi({ failProducts = false, barcodeItems = [{ id: "40000000-0000
       return response({ items: barcodeItems.filter((item) => item.product_id === query.get("product_id")).slice(offset, offset + limit).map((item) => ({ ...item, organization_id: new Headers(init?.headers).get("X-Organization-ID"), created_at: "2026-10-22T08:00:00Z" })) });
     }
     if (url.includes("/product-units") && init?.method === "POST") return response({ id: "50000000-0000-4000-8000-000000000001", organization_id: new Headers(init.headers).get("X-Organization-ID"), created_at: "2026-10-22T08:00:00Z", ...JSON.parse(String(init.body)) });
-    if (url.includes("/product-units")) return response({ items: url.includes(productA) ? [{ id: "50000000-0000-4000-8000-000000000001", organization_id: new Headers(init?.headers).get("X-Organization-ID"), product_id: productA, name: "carton", conversion_milli: 12000, created_at: "2026-10-22T08:00:00Z" }] : [] });
+    if (url.includes("/product-units")) return response({ items: url.includes(productA) ? [{ id: "50000000-0000-4000-8000-000000000001", organization_id: new Headers(init?.headers).get("X-Organization-ID"), product_id: productA, name: "carton", conversion_milli: 12500, created_at: "2026-10-22T08:00:00Z" }] : [] });
     if (url.includes("/metadata")) return response({ id: productA, organization_id: new Headers(init?.headers).get("X-Organization-ID"), created_at: "2026-10-22T08:00:00Z", sku: "A-1", name: "Apples", unit: "each", safety_stock_milli: 0, ...JSON.parse(String(init?.body)) });
     if (init?.method === "POST") return response({ id: "created" });
     return response({ items: [] });
@@ -106,7 +106,7 @@ describe("ProductMetadata", () => {
     if (resource === "products") expect(screen.getByRole("option", { name: /Apples/ })).toBeInTheDocument();
     if (resource === "product-categories") expect(screen.getByText("Pantry")).toBeVisible();
     if (resource === "product-barcodes") expect(screen.getByText("001234")).toBeVisible();
-    if (resource === "product-units") expect(screen.getByText(/carton: 12,000/)).toBeVisible();
+    if (resource === "product-units") expect(screen.getByText(/carton: 12.5 each/)).toBeVisible();
   });
   it("uses the documented server search parameter", async () => {
     const fetch = installApi();
@@ -136,15 +136,15 @@ describe("ProductMetadata", () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/product-barcodes"), expect.objectContaining({ body: JSON.stringify({ product_id: productA, barcode: "000123" }) })));
   });
 
-  it("validates a descriptive unit as an integer within the API range", async () => {
-    installApi();
+  it("accepts decimal descriptive unit quantities and serializes exact thousandths", async () => {
+    const fetch = installApi();
     renderMetadata();
     await selectApples();
     await userEvent.click(screen.getByRole("button", { name: "Add unit" }));
     await userEvent.type(screen.getByLabelText("Unit name"), "case");
-    await userEvent.type(screen.getByLabelText("Conversion (thousandths)"), "1.5");
+    await userEvent.type(screen.getByLabelText("Conversion (product units)"), "12.5");
     await userEvent.click(screen.getByRole("button", { name: "Add unit" }));
-    expect(await screen.findByText("Enter an integer from 1 to 1000000000000.")).toBeVisible();
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/product-units"), expect.objectContaining({ body: JSON.stringify({ product_id: productA, name: "case", conversion_milli: 12500 }) })));
   });
 
   it.each(["999999999999.99999", "1e3", " ", "0", "1000000000001", "9007199254740993", "000000000000000000000000000000001"])("rejects raw unit conversion %s before sending", async (value) => {
@@ -153,27 +153,27 @@ describe("ProductMetadata", () => {
     await selectApples();
     await userEvent.click(screen.getByRole("button", { name: "Add unit" }));
     await userEvent.type(screen.getByLabelText("Unit name"), "case");
-    fireEvent.change(screen.getByLabelText("Conversion (thousandths)"), { target: { value } });
+    fireEvent.change(screen.getByLabelText("Conversion (product units)"), { target: { value } });
     await userEvent.click(screen.getByRole("button", { name: "Add unit" }));
-    expect(await screen.findByText("Enter an integer from 1 to 1000000000000.")).toBeVisible();
-    expect(screen.getByLabelText("Conversion (thousandths)")).toHaveValue(value);
+    expect(await screen.findByText("Enter an exact amount within the supported range.")).toBeVisible();
+    expect(screen.getByLabelText("Conversion (product units)")).toHaveValue(value);
     expect(fetch.mock.calls.filter(([input, init]) => String(input).includes("/product-units") && init?.method === "POST")).toHaveLength(0);
   });
 
-  it.each(["1", "1000000000000", "00012000"])("serializes exact unit conversion %s and resets to blank", async (value) => {
+  it.each([["0.001", 1], ["1000000000", 1_000_000_000_000], ["12.5", 12500]])("serializes unit conversion %s as exact API thousandths and resets to blank", async (value, expected) => {
     const fetch = installApi();
     renderMetadata();
     await selectApples();
     const dialog = openDialog("Add unit", "Add unit");
     await userEvent.type(screen.getByLabelText("Unit name"), "case");
-    fireEvent.change(screen.getByLabelText("Conversion (thousandths)"), { target: { value } });
+    fireEvent.change(screen.getByLabelText("Conversion (product units)"), { target: { value } });
     await userEvent.click(dialog.getByRole("button", { name: "Add unit" }));
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/product-units"), expect.objectContaining({ body: JSON.stringify({ product_id: productA, name: "case", conversion_milli: Number(value) }) })));
-    await waitFor(() => expect(screen.getByLabelText("Conversion (thousandths)")).toHaveValue(""));
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/product-units"), expect.objectContaining({ body: JSON.stringify({ product_id: productA, name: "case", conversion_milli: expected }) })));
+    await waitFor(() => expect(screen.getByLabelText("Conversion (product units)")).toHaveValue(""));
     const reopened = openDialog("Add unit", "Add unit");
     await userEvent.type(screen.getByLabelText("Unit name"), "another");
     await userEvent.click(reopened.getByRole("button", { name: "Add unit" }));
-    expect(await screen.findByText("Enter an integer from 1 to 1000000000000.")).toBeVisible();
+    expect(await screen.findByText("Enter an exact amount within the supported range.")).toBeVisible();
     expect(fetch.mock.calls.filter(([input, init]) => String(input).includes("/product-units") && init?.method === "POST")).toHaveLength(1);
   });
 

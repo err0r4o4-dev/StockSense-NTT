@@ -58,7 +58,7 @@ function fill(def: Definition) {
   const trigger = def.kind === "category" ? "Assign category" : def.button;
   if (!screen.queryByRole("dialog", { name: title })?.hasAttribute("open")) fireEvent.click(screen.getByRole("button", { name: trigger }));
   fireEvent.change(screen.getByLabelText(def.label), { target: { value: def.input } });
-  if (def.kind === "unit") fireEvent.change(screen.getByLabelText("Conversion (thousandths)"), { target: { value: "00012000" } });
+  if (def.kind === "unit") fireEvent.change(screen.getByLabelText("Conversion (product units)"), { target: { value: "00012" } });
 }
 function dialogFor(def: Definition) { return within(screen.getByRole("dialog", { name: def.kind === "category" ? "Category assignment" : def.button })); }
 

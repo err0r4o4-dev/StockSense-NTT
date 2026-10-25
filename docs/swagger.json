@@ -4819,6 +4819,12 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/Organization"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Offset"
           }
         ],
         "responses": {
@@ -4830,7 +4836,8 @@
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
-                    "items"
+                    "items",
+                    "next_offset"
                   ],
                   "properties": {
                     "items": {
@@ -4838,6 +4845,12 @@
                       "items": {
                         "$ref": "#/components/schemas/ForecastRun"
                       }
+                    },
+                    "next_offset": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true,
+                      "description": "Offset to request for the next page; null when no further forecasts remain."
                     }
                   }
                 }

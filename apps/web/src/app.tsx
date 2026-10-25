@@ -1,10 +1,9 @@
 import { RecordTable } from "./ui/record-table";
 import { Select } from "./ui/select";
-import { ActionDialog, DialogSubmit, useActionDialog, useDialogForm } from "./ui/action-dialog";
+import { ActionDialog } from "./ui/action-dialog";
 import { PageActionProvider, PageActionSlot } from "./ui/page-actions";
 import { useNavigationDrawer } from "./use-navigation-drawer";
 import { NavigationGuard, useUnsavedChanges } from "./navigation-guard";
-import { formatNumber } from "./i18n/core";
 import { LanguageSelect } from "./i18n/language-select";
 import { WorkspaceHelp } from "./workspace-help";
 import { WorkspaceAccount } from "./workspace-account";
@@ -12,15 +11,13 @@ import { ErrorText } from "./i18n/error-text";
 import { useI18n } from "./i18n/provider";
 import { Text } from "./i18n/text";
 import { lazy, Suspense, cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, Boxes, Building2, LoaderCircle, Menu, PlusCircle, RotateCcw, Search, ShieldAlert, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { TaskNavigation, RouteContext } from "./task-navigation";
 import { navigation } from "./navigation";
-import { z } from "zod";
-import { SalesTrend } from "./features/dashboard/sales-trend";
+const DashboardOverview = lazy(() => import("./features/dashboard/dashboard-overview").then((module) => ({ default: module.DashboardOverview })));
+const CreateOrganizationForm = lazy(() => import("./features/organizations/create-organization"));
 import { ApiError, apiRequest, list } from "./lib/api";
 import { LiveDataBoundary, LiveDataProvider, LiveDataStatus } from "./features/realtime/live-data";
 
@@ -50,17 +47,6 @@ export function Field({ label, error, children }: { label: string; error?: strin
 }
 
 export { RecordTable } from "./ui/record-table";
-
-function CreateForm({ title, action, schema, children, onSuccess }: { title: string; action: string; schema: z.ZodObject<z.ZodRawShape>; children: (register: ReturnType<typeof useForm>["register"], errors: ReturnType<typeof useForm>["formState"]["errors"]) => ReactNode; onSuccess?: () => void }) {
-  const { t: tr } = useI18n();
-  const dialog = useActionDialog();
-  const { organizationId } = useOrganization(); const queryClient = useQueryClient();
-  const form = useForm({ resolver: zodResolver(schema), defaultValues: Object.fromEntries(Object.keys(schema.shape).map((name) => [name, ""])) });
-  const [attempt, setAttempt] = useState<{ values: Record<string, unknown>; key: string; uncertain?: boolean } | null>(null);
-  const mutation = useMutation({ mutationFn: (current: NonNullable<typeof attempt>) => apiRequest(action, { method: "POST", body: current.values, idempotencyKey: current.key, organizationId: action === "/organizations" ? undefined : organizationId }), onSuccess: () => { setAttempt(null); form.reset(); queryClient.invalidateQueries(); dialog.complete("Changes saved."); onSuccess?.(); }, onError: (error, original) => { if (!original.uncertain && error instanceof ApiError && [409, 422].includes(error.status)) setAttempt(null); else setAttempt({ ...original, uncertain: true }); } });
-  useDialogForm({ dirty: form.formState.isDirty, busy: mutation.isPending || form.formState.isSubmitting, uncertain: Boolean(attempt) && !mutation.isPending, onDiscard: () => form.reset() });
-  return <form id={dialog.formId} data-navigation-dirty={form.formState.isDirty} className="panel form-panel" noValidate onSubmit={form.handleSubmit((values) => { if (attempt || mutation.isPending) return; const current = { values, key: crypto.randomUUID() }; setAttempt(current); mutation.mutate(current); })}><fieldset disabled={Boolean(attempt)}>{children(form.register, form.formState.errors)}</fieldset>{mutation.isError && <p className="form-error" role="alert">{<ErrorText error={(mutation.error as Error)} />}</p>}{attempt && !mutation.isPending && <p role="status"><Text value="The original request is retained. Retry it to confirm the outcome." /></p>}{attempt ? <DialogSubmit type="button" className="button" disabled={mutation.isPending} onClick={() => mutation.mutate(attempt)}>{mutation.isPending ? tr("Saving…") : tr("Retry original request")}</DialogSubmit> : <DialogSubmit className="button" disabled={mutation.isPending}>{title}</DialogSubmit>}</form>;
-}
 
 const organizationStorageKey = "stocksense.organizationId";
 export function OrganizationContext({ children }: { children: ReactNode }) {
@@ -98,9 +84,7 @@ function OrganizationPicker() {
     </div>
     {orgs.isError && <button type="button" className="icon-button" aria-label={tr("Retry loading choices")} title={tr("Retry loading choices")} onClick={() => void orgs.refetch()}><RotateCcw size={18} aria-hidden="true" /></button>}
     <button className="organization-toggle" aria-label={tr("New organization")} title={tr("New organization")} aria-expanded={creating} aria-controls="organization-create" onClick={() => setCreating(!creating)}><PlusCircle aria-hidden="true" size={21} /></button>
-    <ActionDialog id="organization-create" title="Create organization" open={creating} onOpenChange={setCreating}><CreateForm title={tr("Create organization")} action="/organizations" onSuccess={() => setCreating(false)} schema={z.object({ name: z.string().min(2, "Enter an organization name."), currency: z.string().length(3, "Use a 3-letter currency code.") })}>
-      {(register, errors) => <><Field label={tr("Organization name")} error={errors.name?.message as string}><input className={fieldClass} {...register("name")} /></Field><Field label={tr("Currency")} error={errors.currency?.message as string}><input className={fieldClass} placeholder="THB" {...register("currency")} /></Field></>}
-    </CreateForm></ActionDialog>
+    <ActionDialog id="organization-create" title="Create organization" open={creating} onOpenChange={setCreating}>{creating && <Suspense fallback={<p role="status"><Text value="Loading page…" /></p>}><CreateOrganizationForm onSuccess={() => setCreating(false)} /></Suspense>}</ActionDialog>
   </section>;
 }
 
@@ -237,12 +221,20 @@ export function Shell({ children }: { children: ReactNode }) {
 }
 
 export function Dashboard() {
-  const { t: tr, locale } = useI18n(); const { organizationId } = useOrganization(); const query = useQuery({ queryKey: ["dashboard", organizationId], enabled: Boolean(organizationId), queryFn: () => apiRequest<Item>("/dashboard", { organizationId }) }); if (!organizationId) return <Page title={tr("Dashboard")}><p role="status"><Text value="Select an organization to view its dashboard." /></p></Page>; if (query.isPending) return <Page title={tr("Dashboard")}><div className="state"><LoaderCircle className="loading-icon" aria-hidden="true" size={20} /><Text value="Loading dashboard…" /></div></Page>; if (query.isError) return <Page title={tr("Dashboard")}><ErrorState error={query.error} retry={() => void query.refetch()} /></Page>; const data = query.data; const metrics = Object.entries(data).filter(([, value]) => typeof value === "number"); const series = Array.isArray(data.sales_series) ? data.sales_series as Array<Record<string, unknown>> : []; return <Page title={tr("Dashboard")} description={tr("Monitor inventory, outstanding work and sales trends for your organization.")}><div className="metrics">{metrics.length ? metrics.map(([key, value]) => <article className="metric" key={key}><span>{tr(key.replaceAll("_", " "))}</span><strong>{formatNumber(value as number, locale)}</strong></article>) : <EmptyState title={tr("No dashboard metrics yet")}><Text value="Your organization metrics will appear here when data is available." /></EmptyState>}</div><SalesTrend series={series} /></Page>; }
+  const { organizationId } = useOrganization();
+  const query = useQuery({ queryKey: ["dashboard", organizationId], enabled: Boolean(organizationId), queryFn: () => apiRequest<Item>("/dashboard", { organizationId }) });
+  return <Page className="dashboard-page" title="Dashboard" description="A real-time overview of sales, inventory and branch operations.">
+    {!organizationId ? <p role="status"><Text value="Select an organization to view its dashboard." /></p>
+      : query.isPending ? <div className="state" role="status"><LoaderCircle className="loading-icon" aria-hidden="true" size={20} /><Text value="Loading dashboard…" /></div>
+      : query.isError ? <ErrorState error={query.error} retry={() => void query.refetch()} />
+      : <Suspense fallback={<p role="status"><Text value="Loading page…" /></p>}><DashboardOverview key={organizationId} data={query.data} /></Suspense>}
+  </Page>;
+}
 
-export function Page({ title, description, actions, children }: { title: string; description?: string; actions?: ReactNode; children: ReactNode }) {
+export function Page({ title, description, actions, className = "", children }: { title: string; description?: string; actions?: ReactNode; className?: string; children: ReactNode }) {
   const { t: tr } = useI18n();
   const heading = <><h1 tabIndex={-1}>{tr(title)}</h1>{description && <p>{tr(description)}</p>}</>;
-  return <PageActionProvider><section className="page">
+  return <PageActionProvider><section className={`page ${className}`.trim()}>
     <div className="page-title page-title-with-actions">
       <div className="page-title-copy">{heading}</div><PageActionSlot>{actions}</PageActionSlot>
     </div>

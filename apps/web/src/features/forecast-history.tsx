@@ -1,0 +1,47 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { z } from "zod";
+import { ApiError, apiRequest } from "../lib/api";
+import { useI18n } from "../i18n/provider";
+import { Text } from "../i18n/text";
+import { formatNumber } from "../i18n/core";
+import { PaginationBar } from "../ui/operational-primitives";
+import { ForecastRows } from "./intelligence-results";
+
+const pageSize = 20;
+const maximumOffset = 100_000;
+const forecastSchema = z.object({
+  id: z.string().uuid(), organization_id: z.string().uuid(), branch_id: z.string().uuid(), product_id: z.string().uuid(),
+  branch_name: z.string().min(1).max(500), product_name: z.string().min(1).max(500), result: z.record(z.string(), z.unknown()),
+});
+const pageSchema = z.object({ items: z.array(forecastSchema).max(pageSize), next_offset: z.number().int().safe().min(0).max(maximumOffset + pageSize).nullable() });
+
+export function ForecastHistory({ organizationId }: { organizationId: string }) {
+  const { t, locale } = useI18n();
+  const [offset, setOffset] = useState(0);
+  const query = useQuery({
+    queryKey: ["forecasts", organizationId, offset], enabled: Boolean(organizationId), retry: false,
+    queryFn: async ({ signal }) => {
+      const parsed = pageSchema.safeParse(await apiRequest<unknown>(`/forecasts?limit=${pageSize}&offset=${offset}`, { organizationId, signal }));
+      if (!parsed.success || parsed.data.items.some((item) => item.organization_id !== organizationId)
+        || new Set(parsed.data.items.map((item) => item.id)).size !== parsed.data.items.length
+        || (parsed.data.next_offset !== null && (offset >= maximumOffset || parsed.data.next_offset !== offset + pageSize || parsed.data.items.length !== pageSize))
+        || (parsed.data.next_offset === null && parsed.data.items.length > pageSize)) throw new Error("Invalid forecast history page.");
+      return parsed.data;
+    },
+  });
+  const denied = query.error instanceof ApiError && query.error.status === 403;
+  return <section className="panel" aria-label={t("Forecast history")}>
+    <h2><Text value="Forecasts" /></h2>
+    {!organizationId ? <p><Text value="Select an organization to review forecasts." /></p>
+      : query.isPending || query.isFetching ? <p role="status"><Text value="Loading forecast history…" /></p>
+        : query.isError ? <div className="form-error" role="alert"><p>{denied ? t("Forecast history is not permitted for your current membership.") : t("Unable to load forecast history. Try again or contact your administrator.")}</p><button type="button" className="secondary-button" onClick={() => void query.refetch()}><Text value="Retry forecast history" /></button></div>
+          : <>
+            {!query.data.items.length ? <p><Text value="No forecast available" /></p> : <>
+              <p aria-live="polite">{t("Forecasts")} {formatNumber(offset + 1, locale)}–{formatNumber(offset + query.data.items.length, locale)} {t("in server order. No total count is provided.")}</p>
+              <ForecastRows items={query.data.items} />
+            </>}
+            <PaginationBar label={t("Forecast history pages")} page={Math.floor(offset / pageSize) + 1} previousDisabled={query.isFetching || offset === 0} nextDisabled={query.isFetching || query.data.next_offset === null} onPrevious={() => setOffset(Math.max(0, offset - pageSize))} onNext={() => { if (query.data.next_offset !== null) setOffset(query.data.next_offset); }} previousLabel={<Text value="Previous page" />} nextLabel={<Text value="Next page" />} pageLabel={<Text value="Page" />} />
+          </>}
+  </section>;
+}

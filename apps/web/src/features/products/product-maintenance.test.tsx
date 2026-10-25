@@ -32,7 +32,7 @@ it("saves exact product values and original snapshot without changing the base u
   const { fetch, saved } = mount();
   await edit();
   expect(screen.getByText(/Base unit: each/)).toBeVisible();
-  for (const [label, value] of [["Product SKU", "NEW"], ["Product display name", "Fresh apples"], ["Product safety stock (thousandths)", "2500"]]) {
+  for (const [label, value] of [["Product SKU", "NEW"], ["Product display name", "Fresh apples"], ["Product safety stock (product units)", "2.5"]]) {
     await userEvent.clear(screen.getByLabelText(label));
     await userEvent.type(screen.getByLabelText(label), value);
   }
@@ -55,13 +55,13 @@ it("retains conflicting edits until explicitly reloading current details", async
   expect(screen.queryByLabelText("Product display name")).not.toBeInTheDocument();
 });
 
-it.each(["", "1.5", "1000000000001"])("rejects invalid safety stock %s before sending an update", async (value) => {
+it.each(["", "1.0001", "1000000000.001"])("rejects invalid safety stock %s before sending an update", async (value) => {
   const { fetch } = mount();
   await edit();
-  await userEvent.clear(screen.getByLabelText("Product safety stock (thousandths)"));
-  if (value) await userEvent.type(screen.getByLabelText("Product safety stock (thousandths)"), value);
+  await userEvent.clear(screen.getByLabelText("Product safety stock (product units)"));
+  if (value) await userEvent.type(screen.getByLabelText("Product safety stock (product units)"), value);
   await userEvent.click(screen.getByRole("button", { name: "Save product details" }));
-  await waitFor(() => expect(screen.getByLabelText("Product safety stock (thousandths)")).toHaveAttribute("aria-invalid", "true"));
+  await waitFor(() => expect(screen.getByLabelText("Product safety stock (product units)")).toHaveAttribute("aria-invalid", "true"));
   expect(fetch.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
 });
 
@@ -74,7 +74,7 @@ it("exposes read-only details without product mutation controls", async () => {
 it.each(["1e", "000000000000000000000000000000001"])("retains and rejects raw safety text %s", async (value) => {
   const { fetch } = mount();
   await edit();
-  const input = screen.getByLabelText("Product safety stock (thousandths)");
+  const input = screen.getByLabelText("Product safety stock (product units)");
   fireEvent.change(input, { target: { value } });
   await userEvent.click(screen.getByRole("button", { name: "Save product details" }));
   await waitFor(() => expect(input).toHaveAttribute("aria-invalid", "true"));
@@ -82,16 +82,16 @@ it.each(["1e", "000000000000000000000000000000001"])("retains and rejects raw sa
   expect(fetch.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
 });
 
-it.each(["0", "1000000000000", "0002500"])("sends exact safety stock %s with its original snapshot", async (value) => {
+it.each([["0", 0], ["1000000000", 1_000_000_000_000], ["2.5", 2500]])("sends exact safety stock %s with its original snapshot", async (value, expected) => {
   const { fetch } = mount(true, true);
   await edit();
-  const input = screen.getByLabelText("Product safety stock (thousandths)");
+  const input = screen.getByLabelText("Product safety stock (product units)");
   fireEvent.change(input, { target: { value } });
   await userEvent.click(screen.getByRole("button", { name: "Save product details" }));
   await screen.findByRole("alert");
   expect(input).toHaveValue(value);
   const request = fetch.mock.calls.find(([, init]) => init?.method === "PATCH")!;
-  expect(JSON.parse(String(request[1]?.body))).toEqual({ sku: original.sku, name: original.name, safety_stock_milli: Number(value), expected_sku: original.sku, expected_name: original.name, expected_safety_stock_milli: original.safety_stock_milli });
+  expect(JSON.parse(String(request[1]?.body))).toEqual({ sku: original.sku, name: original.name, safety_stock_milli: expected, expected_sku: original.sku, expected_name: original.name, expected_safety_stock_milli: original.safety_stock_milli });
 });
 
 it("locks pending controls and isolates a late save from another tenant's draft", async () => {

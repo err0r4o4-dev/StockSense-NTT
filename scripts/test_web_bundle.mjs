@@ -41,7 +41,8 @@ test("production chart remains dynamically reachable with its rendering dependen
 
 test("production entry defers operational route implementations", () => {
   const entry = chunks.find((chunk) => chunk.isEntry);
-  const deferred = ["/features/products/catalog-tasks.tsx", "/features/products/catalog-directory.tsx", "/features/operations.tsx", "/features/workflows.tsx", "/features/approvals/approvals.tsx", "/features/imports/sales-import.tsx", "/features/settings/account-settings.tsx", "/features/audit/audit-trail.tsx"];
+  const deferred = ["/features/dashboard/dashboard-overview.tsx", "/features/organizations/create-organization.tsx", "/features/products/catalog-tasks.tsx", "/features/products/catalog-directory.tsx", "/features/operations.tsx", "/features/workflows.tsx", "/features/approvals/approvals.tsx", "/features/imports/sales-import.tsx", "/features/settings/account-settings.tsx", "/features/audit/audit-trail.tsx"];
+  console.info(`Initial JavaScript: ${reachable(entry).reduce((total, chunk) => total + Buffer.byteLength(chunk.code), 0)} bytes`);
   const initialModules = reachable(entry).flatMap((chunk) => Object.keys(chunk.modules));
   const allModules = reachable(entry, true).flatMap((chunk) => Object.keys(chunk.modules));
   for (const feature of deferred) {

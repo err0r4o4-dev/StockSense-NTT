@@ -3,6 +3,7 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { OrganizationContext, useOrganization } from "../app";
+import { formatQuantity } from "../i18n/core";
 import { Inventory } from "./operations";
 
 const organization = "00000000-0000-4000-8000-000000000001";
@@ -39,14 +40,14 @@ function mount(movements: (url: string, options?: RequestInit) => Promise<Respon
 it("exposes exact signed quantity, saved reason and actor instead of depending on generic property order", async () => {
   const { fetcher } = mount(async () => response([saved]));
   const table = await screen.findByRole("table", { name: "Saved inventory movements" });
-  expect(table).toHaveTextContent("-1,250");
+  expect(table).toHaveTextContent("-1.25 product units");
   expect(table).toHaveTextContent("Saved count correction");
   expect(table).toHaveTextContent("saved-ledger-actor");
   expect(table).toHaveTextContent("00001");
   expect(table).toHaveTextContent("Rice");
   expect(table).toHaveTextContent("Backroom");
   expect(table).toHaveTextContent("Oct 20, 2026");
-  expect(within(table).getByRole("columnheader", { name: "Signed quantity (thousandths)" })).toBeVisible();
+  expect(within(table).getByRole("columnheader", { name: "Signed quantity" })).toBeVisible();
   await userEvent.click(screen.getByText("About stock movements"));
   expect(screen.getByText(/not a balance/i)).toBeVisible();
   const call = fetcher.mock.calls.find(([url]) => String(url).includes("/inventory/movements"));
@@ -83,7 +84,7 @@ it.each([
 
 it.each([-9007199254740991, 9007199254740991])("preserves the exact signed safe-integer boundary %s", async (quantity) => {
   mount(async () => response([{ ...saved, quantity_milli: quantity }]));
-  expect(await screen.findByRole("cell", { name: `${quantity > 0 ? "+" : ""}${new Intl.NumberFormat("en-US").format(quantity)}` })).toBeVisible();
+  expect(await screen.findByRole("cell", { name: `${quantity > 0 ? "+" : ""}${formatQuantity(quantity, "en")} product units` })).toBeVisible();
 });
 
 it("refetches the ledger after a successful existing inventory-adjustment response", async () => {
@@ -115,7 +116,7 @@ it("refetches the ledger after a successful existing inventory-adjustment respon
   await within(selectProduct).findByRole("option", { name: "Saved product" });
   await userEvent.selectOptions(selectLocation, saved.location_id);
   await userEvent.selectOptions(selectProduct, saved.product_id);
-  await userEvent.type(clientFields.getByLabelText("Signed quantity (thousandths)"), "1250");
+  await userEvent.type(clientFields.getByLabelText("Signed quantity (product units)"), "1.25");
   await userEvent.type(clientFields.getByLabelText("Reason"), "Fixture adjustment");
   await userEvent.click(clientFields.getByRole("button", { name: "Record inventory adjustment" }));
   expect(await screen.findByText("Refetched committed movement")).toBeVisible();

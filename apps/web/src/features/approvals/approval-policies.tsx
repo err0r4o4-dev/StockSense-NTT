@@ -3,24 +3,27 @@ import { ActionDialog, DialogForm, DialogLifecycle, DialogSubmit } from "../../u
 import { useRetainedRequest } from "../../lib/use-retained-request";
 import { Select } from "../../ui/select";
 import { useI18n } from "../../i18n/provider";
-import { formatNumber } from "../../i18n/core";
+import { formatMoney, type Locale } from "../../i18n/core";
 import { Text } from "../../i18n/text";
 import { InfoDetails } from "../../ui/info-details";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { Field, fieldClass, useOrganization } from "../../app";
-import { nonnegativeIntegerText } from "../../lib/integer-text";
+import { currencyDecimals, moneyText, scaledToInput } from "../../lib/decimal-input";
+import { list } from "../../lib/api";
+import { CopyValue, DetailFields, RecordDetails } from "../../ui/table-content";
 import { ReferenceSelect } from "../reference-selects";
 import { CollectionState, MutationError, Pagination, useCollection, useRefreshApprovals } from "./shared";
 import { SectionHeader } from "../../ui/operational-primitives";
 
 const expiryMessage = "Enter a whole number from 1 to 720.";
-const policySchema = z.object({
+const policySchema = (currency?: string) => z.object({
   name: z.string().trim().min(1, "Enter a policy name."),
-  min_amount_minor: nonnegativeIntegerText(9_000_000_000_000_000),
+  min_amount_minor: moneyText(currency, 0, 9_000_000_000_000_000),
   branch_id: z.union([z.literal(""), z.string().uuid("Enter a UUID from a saved resource.")]),
   category_id: z.union([z.literal(""), z.string().uuid("Enter a UUID from a saved resource.")]),
   risk_level: z.union([z.literal(""), z.enum(["healthy", "warning", "critical"])]),
@@ -28,7 +31,7 @@ const policySchema = z.object({
   require_distinct_approvers: z.boolean(),
   steps: z.array(z.object({ approver_role: z.enum(["branch_manager", "purchasing_manager", "organization_admin"]), allow_self_approval: z.boolean() })).min(1).max(10),
 });
-type PolicyValues = z.infer<typeof policySchema>;
+type PolicyValues = z.infer<ReturnType<typeof policySchema>>;
 type Policy = Omit<PolicyValues, "branch_id" | "category_id" | "risk_level"> & {
   id: string;
   version: number;
@@ -41,6 +44,13 @@ type Policy = Omit<PolicyValues, "branch_id" | "category_id" | "risk_level"> & {
 };
 type PolicySelection = { policy: Policy; action: "edit" | "deactivate" | "reactivate" };
 const defaultStep = { approver_role: "branch_manager" as const, allow_self_approval: false };
+function usePolicyCurrency() {
+  const { organizationId } = useOrganization();
+  const organizations = useQuery({ queryKey: ["organizations"], queryFn: () => list<{ id: string; currency?: string }>("/organizations", ""), retry: false });
+  const candidate = organizations.data?.items.find((item) => item.id === organizationId)?.currency;
+  try { if (candidate) { currencyDecimals(candidate); return candidate; } } catch { /* Unknown currency does not define a reliable minor-unit scale. */ }
+  return undefined;
+}
 
 function PolicyForm({ policy, onSaved, onBusy }: {
   policy?: Policy;
@@ -50,12 +60,20 @@ function PolicyForm({ policy, onSaved, onBusy }: {
 }) {
   const { t: tr } = useI18n();
   const { organizationId } = useOrganization();
+  const currency = usePolicyCurrency();
+  const schema = policySchema(currency);
   const refresh = useRefreshApprovals();
-  const form = useForm<z.input<typeof policySchema>, unknown, PolicyValues>({ resolver: zodResolver(policySchema), defaultValues: policy ? {
-    name: policy.name, min_amount_minor: String(policy.min_amount_minor), branch_id: policy.branch_id ?? "", category_id: policy.category_id ?? "", risk_level: policy.risk_level ?? "",
+  const form = useForm<z.input<typeof schema>, unknown, PolicyValues>({ resolver: zodResolver(schema), defaultValues: policy ? {
+    name: policy.name, min_amount_minor: currency ? scaledToInput(policy.min_amount_minor, currencyDecimals(currency)) : "", branch_id: policy.branch_id ?? "", category_id: policy.category_id ?? "", risk_level: policy.risk_level ?? "",
     expires_after_hours: String(policy.expires_after_hours), require_distinct_approvers: policy.require_distinct_approvers,
     steps: policy.steps?.length ? policy.steps : [{ approver_role: policy.approver_role, allow_self_approval: policy.allow_self_approval }],
-  } : { name: "", min_amount_minor: "0", branch_id: "", category_id: "", risk_level: "", expires_after_hours: "24", require_distinct_approvers: true, steps: [{ ...defaultStep }] } });
+  } : { name: "", min_amount_minor: currency ? "0" : "", branch_id: "", category_id: "", risk_level: "", expires_after_hours: "24", require_distinct_approvers: true, steps: [{ ...defaultStep }] } });
+  const { formState: { isDirty }, getValues, setValue } = form;
+  useEffect(() => {
+    if (!currency || isDirty) return;
+    if (policy) setValue("min_amount_minor", scaledToInput(policy.min_amount_minor, currencyDecimals(currency)), { shouldDirty: false });
+    else if (!getValues("min_amount_minor")) setValue("min_amount_minor", "0", { shouldDirty: false });
+  }, [currency, getValues, isDirty, policy, setValue]);
   const retained = useRetainedRequest([organizationId, "policy", policy?.id ?? "create"]);
   const steps = useFieldArray({ control: form.control, name: "steps" });
   const mutation = useMutation({
@@ -80,7 +98,7 @@ function PolicyForm({ policy, onSaved, onBusy }: {
     <fieldset className="approval-policy-fields" disabled={mutation.isPending || retained.locked}>
     <Field label={tr("Policy name")} error={errors.name?.message}><input className={fieldClass} {...form.register("name")} /></Field>
     <div className="two-col">
-      <Field label={tr("Minimum amount (minor units)")} error={errors.min_amount_minor?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("min_amount_minor")} /></Field>
+      <Field label={tr("Minimum amount ({p0})", { p0: currency ?? tr("Currency unavailable") })} error={errors.min_amount_minor?.message}><input className={fieldClass} type="text" inputMode="decimal" disabled={!currency || retained.locked} {...form.register("min_amount_minor")} /></Field>
       <Field label={tr("Expires after (hours)")} error={errors.expires_after_hours?.message}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("expires_after_hours")} /></Field>
     </div>
     <div className="two-col">
@@ -107,8 +125,8 @@ function PolicyForm({ policy, onSaved, onBusy }: {
       <button type="button" className="secondary-button" disabled={steps.fields.length === 1 || mutation.isPending} onClick={() => steps.remove(index)}><Text value="Remove step" />{" "}{index + 1}</button>
     </fieldset>)}
     <button type="button" className="secondary-button" disabled={steps.fields.length >= 10 || mutation.isPending} onClick={() => steps.append({ ...defaultStep })}><Text value="Add approval step" /></button>
-    </fieldset><MutationError error={mutation.error} />
-    <DialogSubmit className="button" type={retained.locked ? "button" : "submit"} onClick={retained.locked ? () => mutation.mutate(form.getValues() as never) : undefined} disabled={mutation.isPending || retained.pending}>{mutation.isPending ? policy ? tr("Saving…") : tr("Creating…") : retained.locked ? tr("Retry original request") : policy ? tr("Save policy changes") : tr("Create approval policy")}</DialogSubmit>
+    </fieldset>{!currency && <p role="alert">{tr("Set an organization currency before saving approval policies. Currency unavailable.")}</p>}<MutationError error={mutation.error} />
+    <DialogSubmit className="button" type={retained.locked ? "button" : "submit"} onClick={retained.locked ? () => mutation.mutate(form.getValues() as never) : undefined} disabled={mutation.isPending || retained.pending || (!currency && !retained.locked)}>{mutation.isPending ? policy ? tr("Saving…") : tr("Creating…") : retained.locked ? tr("Retry original request") : policy ? tr("Save policy changes") : tr("Create approval policy")}</DialogSubmit>
   </DialogForm>;
 }
 
@@ -146,6 +164,7 @@ function PolicyStateForm({ selection, onSaved, onBusy }: {
 
 export function ApprovalPolicies({ canManage }: { canManage: boolean }) {
   const { t: tr, locale } = useI18n();
+  const currency = usePolicyCurrency();
   const [offset, setOffset] = useState(0);
   const [selection, setSelection] = useState<PolicySelection | null>(null);
   const [saved, setSaved] = useState("");
@@ -161,8 +180,9 @@ export function ApprovalPolicies({ canManage }: { canManage: boolean }) {
       <CollectionState query={policies} empty={tr("No approval policies configured.")}>{(items) => <ul className="approval-policy-list">{items.map((policy) => <li key={policy.id}>
         <h3>{policy.name}</h3>
         <p>{policy.active ? tr("Active") : tr("Inactive")} {" "}<Text value="· Policy version" />{" "}{policy.version}</p>
-        <p><Text value="From" />{" "}{formatNumber(policy.min_amount_minor, locale)} {" "}<Text value="minor units ·" />{" "}{policy.expires_after_hours} {" "}<Text value="hours ·" />{" "}{policy.require_distinct_approvers ? tr("Distinct approvers") : tr("Repeated approvers allowed")}</p>
-        <p className="resource-id">{policy.branch_id ? tr("Branch {p0}", { p0: policy.branch_id }) : "Organization-wide"}{policy.category_id ? ` · Category ${policy.category_id}` : ""}{policy.risk_level ? ` · ${tr(({ healthy: "Healthy (routine stock)", warning: "Warning (below safety stock)", critical: "Critical (projected stockout)" } as Record<string, string>)[policy.risk_level])}` : ""}</p>
+        <p><Text value="From" />{" "}{currency ? formatMoney(policy.min_amount_minor, currency, locale as Locale) : tr("Currency unavailable")} {" "}· {tr("Expires after")} {policy.expires_after_hours} {" "}<Text value="hours ·" />{" "}{policy.require_distinct_approvers ? tr("Distinct approvers") : tr("Repeated approvers allowed")}</p>
+        <p>{policy.branch_id ? tr("Branch-specific") : tr("Organization-wide")}{policy.category_id ? ` · ${tr("Category-specific")}` : ""}{policy.risk_level ? ` · ${tr(({ healthy: "Healthy (routine stock)", warning: "Warning (below safety stock)", critical: "Critical (projected stockout)" } as Record<string, string>)[policy.risk_level])}` : ""}</p>
+        {(policy.branch_id || policy.category_id) && <RecordDetails title={tr("Technical details")}><DetailFields fields={[...(policy.branch_id ? [["Branch ID", <CopyValue value={policy.branch_id} label="Branch ID" />] as [string, ReactNode]] : []), ...(policy.category_id ? [["Category ID", <CopyValue value={policy.category_id} label="Category ID" />] as [string, ReactNode]] : [])]} /></RecordDetails>}
         <ol>{(policy.steps?.length ? policy.steps : [{ approver_role: policy.approver_role, allow_self_approval: policy.allow_self_approval }]).map((step, index) => <li key={index}>{tr(step.approver_role)} · {step.allow_self_approval ? tr("Creator may approve") : tr("Creator cannot approve")}</li>)}</ol>
         {canManage && <div className="approval-sections">
           <button className="secondary-button" disabled={busy || !Number.isInteger(policy.version)} aria-label={tr("Edit {p0}", { p0: policy.name })} onClick={() => select(policy, "edit")}><Text value="Edit policy" /></button>

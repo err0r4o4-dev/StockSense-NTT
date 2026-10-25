@@ -19,7 +19,7 @@ afterEach(() => { cleanup(); onlineManager.setOnline(true); vi.unstubAllGlobals(
 async function mount(write: () => Promise<Response>, productRead?: () => Promise<Response>) {
   sessionStorage.setItem("stocksense.organizationId", org);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } });
-  client.setQueryData(["organizations"], { items: [{ id: org, role: "organization_admin" }] });
+  client.setQueryData(["organizations"], { items: [{ id: org, role: "organization_admin", currency: "THB" }] });
   if (!productRead) client.setQueryData(["product", org, product], records.product);
   const current: Record<Noun, object> = { ...records };
   const fetcher = vi.fn<typeof fetch>(async (input, init) => {
@@ -54,7 +54,7 @@ async function mount(write: () => Promise<Response>, productRead?: () => Promise
 }
 function fill() {
   fireEvent.change(screen.getByLabelText("Catalog product"), { target: { value: product } });
-  for (const [label, value] of [["Unit cost (minor units)", "000175"], ["Minimum order (thousandths)", "2000"], ["Pack multiple (thousandths)", "1000"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  for (const [label, value] of [["Unit cost (THB per product unit)", "0001.75"], ["Minimum order (product units)", "2"], ["Pack multiple (product units)", "1"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
 const submit = () => fireEvent.submit(screen.getByRole("form", { name: "Save supplier terms" }));
 
@@ -69,7 +69,7 @@ for (const noun of ["supplier", "product"] as const) {
     expect(fixture.client.getQueryData(supplierTermAttemptKey(org, supplier))).toBeNull();
     await act(async () => { fixture.transition(noun, false); });
     await waitFor(() => expect(screen.getByRole("button", { name: "Save supplier terms" })).toBeEnabled());
-    expect(screen.getByLabelText("Unit cost (minor units)")).toHaveValue("000175");
+    expect(screen.getByLabelText("Unit cost (THB per product unit)")).toHaveValue("0001.75");
   });
 
   it(`does not freeze a new terms attempt if ${noun} archive reaches live cache before render`, async () => {
@@ -139,7 +139,7 @@ it("requires current product detail for a saved pair absent from active product 
   const fixture = await mount(async () => json(saved));
   await act(async () => { fixture.transition("product", true); fixture.client.setQueryData(["products", org, "paginated"], { pages: [{ items: [] }], pageParams: [0] }); });
   fireEvent.click(screen.getByRole("button", { name: "Edit terms for Apple" }));
-  expect(screen.getByLabelText("Unit cost (minor units)")).toHaveValue("125");
+  expect(screen.getByLabelText("Unit cost (THB per product unit)")).toHaveValue("1.25");
   await waitFor(() => expect(screen.getByRole("button", { name: "Save supplier terms" })).toBeDisabled());
   submit();
   expect(fixture.posts()).toHaveLength(0);
@@ -163,7 +163,7 @@ it.each([false, true])("does not queue new terms while product detail is fetchin
   await act(async () => { finish(json(records.product)); await refresh; });
   await waitFor(() => expect(screen.getByRole("button", { name: "Save supplier terms" })).toBeEnabled());
   expect(fixture.posts()).toHaveLength(0);
-  expect(screen.getByLabelText("Unit cost (minor units)")).toHaveValue("000175");
+  expect(screen.getByLabelText("Unit cost (THB per product unit)")).toHaveValue("0001.75");
   submit();
   await screen.findByText("Supplier terms saved.");
 });

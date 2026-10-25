@@ -13,17 +13,14 @@ import { stockAccess } from "./inventory-access";
 import { InventoryCountHistory } from "./inventory-count-history";
 import { countResultSchema } from "./inventory-count-result";
 import { SectionHeader } from "../ui/operational-primitives";
+import { quantityText, scaledToInput } from "../lib/decimal-input";
 
 const schema = z.object({
   location_id: z.string().uuid("Choose a saved location."),
   reason: z.string().min(3),
   items: z.array(z.object({
     product_id: z.string().uuid("Choose a saved product."),
-    counted_milli: z.string()
-      .max(32, "Enter a whole number of thousandths from 0 to 1000000000000.")
-      .regex(/^\d+$/, "Enter a whole number of thousandths from 0 to 1000000000000.")
-      .transform(Number)
-      .refine((value) => Number.isSafeInteger(value) && value >= 0 && value <= 1_000_000_000_000, "Enter a whole number of thousandths from 0 to 1000000000000."),
+    counted_milli: quantityText(),
   })).min(1),
 });
 type CountInput = z.output<typeof schema>;
@@ -70,7 +67,7 @@ function CountWorkspace({ organizationId, view }: { organizationId: string; view
   };
   const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
-    defaultValues: attempt?.operation === "create" ? { ...attempt.input, items: attempt.input.items.map((item) => ({ ...item, counted_milli: String(item.counted_milli) })) } : blank,
+    defaultValues: attempt?.operation === "create" ? { ...attempt.input, items: attempt.input.items.map((item) => ({ ...item, counted_milli: scaledToInput(item.counted_milli) })) } : blank,
   });
   const clearAttempt = (current: CountAttempt) => {
     if (client.getQueryData<CountAttempt>(attemptKey)?.key === current.key) client.removeQueries({ queryKey: attemptKey, exact: true });
@@ -143,7 +140,7 @@ function CountWorkspace({ organizationId, view }: { organizationId: string; view
       <fieldset className="inventory-count-inputs" disabled={Boolean(attempt)} aria-label={tr("Count draft inputs")}>
       <ReferenceSelect resource="locations" label={tr("Count location")} name="location_id" register={form.register} error={form.formState.errors.location_id?.message as string} />
       <ReferenceSelect resource="products" label={tr("Counted product")} name="items.0.product_id" register={form.register} error={form.formState.errors.items?.[0]?.product_id?.message as string} />
-      <Field label={tr("Counted quantity (thousandths)")} error={form.formState.errors.items?.[0]?.counted_milli?.message as string}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("items.0.counted_milli")} /></Field>
+      <Field label={tr("Counted quantity (product units)")} error={form.formState.errors.items?.[0]?.counted_milli?.message as string}><input className={fieldClass} type="text" inputMode="decimal" {...form.register("items.0.counted_milli")} /></Field>
       <Field label={tr("Reconciliation reason")} error={form.formState.errors.reason?.message as string}><input className={fieldClass} {...form.register("reason")} /></Field>
       </fieldset>
       <DialogSubmit className="button" disabled={working || Boolean(attempt)}>{working ? tr("Saving count…") : tr("Save count draft")}</DialogSubmit>
@@ -152,7 +149,7 @@ function CountWorkspace({ organizationId, view }: { organizationId: string; view
     </DialogForm></ActionDialog>}
     {canManage && (selection || attempt && attempt.operation !== "create") && <ActionDialog title={selection?.operation === "cancel" || attempt?.operation === "cancel" ? "Cancel draft" : "Apply snapshot"} triggerLabel={uncertain ? "Retry same count operation" : undefined} size="small" open={confirming} onOpenChange={setConfirming}>
       <DialogLifecycle dirty={false} busy={working} uncertain={uncertain} success={mutation.isSuccess && mutation.variables?.operation !== "create"} successMessage="" />
-      <p className="resource-id">{attempt && attempt.operation !== "create" ? attempt.id : selection?.id}</p>
+      <details><summary>{tr("Count technical details")}</summary><p className="resource-id">{attempt && attempt.operation !== "create" ? attempt.id : selection?.id}</p></details>
       <p><Text value="A count records the observed snapshot. Applying it is never additive and succeeds only while the server confirms balances are unchanged." /></p>
       {uncertain ? <p className="form-error" role="alert"><Text value="The count outcome is unconfirmed. Retry the same operation to reconcile it; do not create a replacement. Details remain in this session only; after a reload, inspect saved history before submitting again." /></p> : mutation.isError && <p className="form-error" role="alert"><Text value="The server rejected this count operation. Check quantities, saved counts and references before trying again." /></p>}
       <DialogSubmit type="button" className={selection?.operation === "cancel" || attempt?.operation === "cancel" ? "button button-danger" : "button"} disabled={working} onClick={() => { if (attempt) send(attempt); else if (selection && currentStockAccess()) send({ ...selection, key: crypto.randomUUID() }); else setAccessError(true); }}>{tr(uncertain ? "Retry same count operation" : selection?.operation === "cancel" ? "Cancel draft" : "Apply snapshot")}</DialogSubmit>

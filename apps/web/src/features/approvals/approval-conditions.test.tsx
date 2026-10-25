@@ -43,7 +43,7 @@ function mount(role = "organization_admin") {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } },
   });
-  client.setQueryData(["organizations"], { items: [{ id: organizationId, name: "North", role }] });
+  client.setQueryData(["organizations"], { items: [{ id: organizationId, name: "North", role, currency: "THB" }] });
   render(
     <QueryClientProvider client={client}>
       <OrganizationContext>
@@ -93,13 +93,16 @@ it("displays category and risk conditions in policy card and creates policy with
   await screen.findByRole("heading", { name: "Critical Produce Review" });
 
   // Policy card shows conditions
-  expect(screen.getByText(/Organization-wide · Category 00000000-0000-4000-8000-000000000010 · Critical \(projected stockout\)/)).toBeInTheDocument();
+  expect(screen.getByText(/Organization-wide · Category-specific · Critical \(projected stockout\)/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "View details" }));
+  expect(await screen.findByRole("dialog", { name: "Technical details" })).toHaveTextContent(categoryId);
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
 
   // Create a new conditioned policy
   await userEvent.click(screen.getByRole("button", { name: "Create approval policy" }));
   await userEvent.type(active().getByLabelText("Policy name"), "Bakery Warning Policy");
-  await userEvent.clear(active().getByLabelText("Minimum amount (minor units)"));
-  await userEvent.type(active().getByLabelText("Minimum amount (minor units)"), "2500");
+  await userEvent.clear(active().getByLabelText("Minimum amount (THB)"));
+  await userEvent.type(active().getByLabelText("Minimum amount (THB)"), "25");
 
   // Select category
   const categorySelect = active().getByLabelText("Product category (optional)");

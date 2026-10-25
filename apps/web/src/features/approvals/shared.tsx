@@ -8,6 +8,7 @@ import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-q
 import { ApiError, apiRequest } from "../../lib/api";
 import { useOrganization } from "../../app";
 import { AsyncState, PaginationBar } from "../../ui/operational-primitives";
+import { CopyValue, DetailFields, RecordDetails } from "../../ui/table-content";
 
 export const pageSize = 20;
 export type Collection<T> = { items: T[]; next_offset: number | null };
@@ -90,5 +91,6 @@ export function OrderFacts({ order }: { order: PurchaseOrder }) {
     <div><dt><Text value="Order total" /></dt><dd>{formatMoney(order.total_minor, order.currency, locale)}</dd></div>
     <div><dt><Text value="Document" /></dt><dd><Text value="Version" />{" "}{order.version} · <StatusBadge value={order.status} /></dd></div>
     <div><dt><Text value="Expected date" /></dt><dd>{order.expected_date ? formatDate(order.expected_date.slice(0, 10), locale) : tr("Not set")}</dd></div>
+    <div><dt>{tr("Technical details")}</dt><dd><RecordDetails title={tr("Order technical details")}><DetailFields fields={[["Order ID", <CopyValue value={order.id} label="Order ID" />], ["Supplier ID", <CopyValue value={order.supplier_id} label="Supplier ID" />], ["Receiving location ID", <CopyValue value={order.location_id} label="Location ID" />]]} /></RecordDetails></dd></div>
   </dl>;
 }

@@ -13,6 +13,7 @@ import { WorkflowCancel } from "./workflow-cancel";
 import { CollectionState, Pagination } from "./approvals/shared";
 import { StatusBadge } from "../ui/status-badge";
 import { DocumentProgress } from "../ui/document-progress";
+import { CopyValue, DetailFields, RecordDetails } from "../ui/table-content";
 
 const statuses = ["draft", "pending_approval", "approved", "rejected", "reserved", "in_transit", "partially_received", "completed", "cancelled"] as const;
 const document = z.object({ id: z.string().uuid(), organization_id: z.string().uuid(), status: z.enum(statuses), source_name: z.string(), destination_name: z.string(), items: z.array(z.object({ product_id: z.string().uuid(), quantity_milli: z.number().int().safe().positive() })).max(100) });
@@ -36,9 +37,9 @@ export function TransferList() {
   if (!organizationId) return <p role="status"><Text value="Choose an organization" /></p>;
   return <section className="panel">
     <Field label="Status"><Select className="input" value={status} onChange={(event) => { setStatus(event.target.value); setOffset(0); setSelectedID(""); }}><option value="">{t("All")}</option>{statuses.map((value) => <option key={value} value={value}>{t(value)}</option>)}</Select></Field>
-    {query.isFetching ? <p role="status"><Text value="Loading operational data…" /></p> : <CollectionState query={query} empty="No transfers">{(items) => <ul className="approval-order-list">{items.map((item) => <li key={item.id}><div><strong>{item.source_name} → {item.destination_name}</strong><p><StatusBadge value={item.status} /></p><p className="resource-id">{item.id}</p></div><button className="secondary-button" onClick={() => setSelectedID(item.id)}>{t("Open document")}</button></li>)}</ul>}</CollectionState>}
+    {query.isFetching ? <p role="status"><Text value="Loading operational data…" /></p> : <CollectionState query={query} empty="No transfers">{(items) => <ul className="approval-order-list">{items.map((item) => { const source = item.source_name.trim() || t("Branch context unavailable"); const destination = item.destination_name.trim() || t("Branch context unavailable"); return <li key={item.id}><div><strong>{source} → {destination}</strong><p><StatusBadge value={item.status} /></p></div><button className="secondary-button" aria-label={`${t("Open document")}: ${source} → ${destination}`} onClick={() => setSelectedID(item.id)}>{t("Open document")}</button></li>; })}</ul>}</CollectionState>}
     {query.isSuccess && <Pagination label={t("Transfer list")} offset={offset} next={query.data.next_offset} busy={query.isFetching} onChange={(value) => { setOffset(value); setSelectedID(""); }} />}
-    {selected && <section className="document-detail"><h2>{selected.source_name} → {selected.destination_name}</h2><DocumentProgress kind="transfer" status={selected.status} /><ul>{selected.items.map((item) => <li key={item.product_id}><ProductIdentity id={item.product_id} /> · {formatQuantity(item.quantity_milli, locale)} {t("product units")}</li>)}</ul>
+    {selected && <section className="document-detail"><h2>{selected.source_name.trim() || t("Branch context unavailable")} → {selected.destination_name.trim() || t("Branch context unavailable")}</h2><DocumentProgress kind="transfer" status={selected.status} /><RecordDetails title="Transfer technical details"><DetailFields fields={[["Transfer ID", <CopyValue value={selected.id} label="Transfer ID" />]]} /></RecordDetails><ul>{selected.items.map((item) => <li key={item.product_id}><ProductIdentity id={item.product_id} /> · {formatQuantity(item.quantity_milli, locale)} {t("product units")}</li>)}</ul>
       {selected.status === "draft" && <WorkflowSubmit key={`submit:${selected.id}`} noun="transfers" documentId={selected.id} />}
       {["draft", "pending_approval", "approved"].includes(selected.status) && <WorkflowCancel key={`cancel:${selected.id}`} noun="transfers" documentId={selected.id} />}
     </section>}

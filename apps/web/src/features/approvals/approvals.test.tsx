@@ -29,13 +29,14 @@ function SwitchTenant() {
   return <button onClick={() => setOrganizationId("00000000-0000-4000-8000-000000000099")}>Switch tenant</button>;
 }
 
-function mount(content = <Approvals />, role = "organization_admin") {
+function mount(content = <Approvals />, role = "organization_admin", currency?: string) {
   sessionStorage.setItem("stocksense.organizationId", organization);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } });
-  client.setQueryData(["organizations"], { items: [{ id: organization, name: "North", role }] });
+  client.setQueryData(["organizations"], { items: [{ id: organization, name: "North", role, ...(currency ? { currency } : {}) }] });
   render(<QueryClientProvider client={client}><OrganizationContext><SwitchTenant />{content}</OrganizationContext></QueryClientProvider>);
   return client;
 }
+function mountPolicies(role = "organization_admin") { return mount(<Approvals />, role, "THB"); }
 
 function respond(value: unknown, status = 200) {
   return new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
@@ -111,12 +112,12 @@ it("shows order-specific history including version, actor and reason without mix
 
 it("creates an ordered policy with explicit self-approval settings and server monetary units", async () => {
   const fetcher = apiMock((url, options) => url.endsWith("/approval-policies") && options?.method === "POST" ? respond({ id: "policy" }) : undefined);
-  mount();
+  mountPolicies();
   await userEvent.click(screen.getByRole("button", { name: "Policies" }));
   await userEvent.click(screen.getByRole("button", { name: "Create approval policy" }));
   await userEvent.type(active().getByLabelText("Policy name"), "Branch review then purchasing");
-  await userEvent.clear(active().getByLabelText("Minimum amount (minor units)"));
-  await userEvent.type(active().getByLabelText("Minimum amount (minor units)"), "12500");
+  await userEvent.clear(active().getByLabelText("Minimum amount (THB)"));
+  await userEvent.type(active().getByLabelText("Minimum amount (THB)"), "125");
   await userEvent.click(screen.getByRole("button", { name: "Add approval step" }));
   await userEvent.selectOptions(active().getByLabelText("Approver role 2"), "purchasing_manager");
   await userEvent.click(screen.getByRole("button", { name: "Create approval policy" }));
@@ -131,13 +132,14 @@ it("creates an ordered policy with explicit self-approval settings and server mo
 });
 
 it.each([
-  ["Minimum amount (minor units)", "8999999999999999.5", "Enter a whole number from 0 to 9000000000000000."],
-  ["Minimum amount (minor units)", "1e3", "Enter a whole number from 0 to 9000000000000000."],
-  ["Minimum amount (minor units)", "", "Enter a whole number from 0 to 9000000000000000."],
-  ["Minimum amount (minor units)", "000000000000000000000000000000001", "Enter a whole number from 0 to 9000000000000000."],
-  ["Minimum amount (minor units)", "9000000000000001", "Enter a whole number from 0 to 9000000000000000."],
-  ["Minimum amount (minor units)", "9007199254740993", "Enter a whole number from 0 to 9000000000000000."],
-  ["Minimum amount (minor units)", "-1", "Enter a whole number from 0 to 9000000000000000."],
+  ["Minimum amount (THB)", "90000000000000.01", "Enter an exact amount within the supported range."],
+  ["Minimum amount (THB)", "1e3", "Enter an exact amount within the supported range."],
+  ["Minimum amount (THB)", "", "Enter an exact amount within the supported range."],
+  ["Minimum amount (THB)", "000000000000000000000000000000001", "Enter an exact amount within the supported range."],
+  ["Minimum amount (THB)", "9000000000000001", "Enter an exact amount within the supported range."],
+  ["Minimum amount (THB)", "9007199254740993", "Enter an exact amount within the supported range."],
+  ["Minimum amount (THB)", "-1", "Enter an exact amount within the supported range."],
+  ["Minimum amount (THB)", "1.001", "Enter an exact amount within the supported range."],
   ["Expires after (hours)", "719.99999999999999", "Enter a whole number from 1 to 720."],
   ["Expires after (hours)", "1e2", "Enter a whole number from 1 to 720."],
   ["Expires after (hours)", "0", "Enter a whole number from 1 to 720."],
@@ -146,7 +148,7 @@ it.each([
   ["Expires after (hours)", "000000000000000000000000000000001", "Enter a whole number from 1 to 720."],
 ])("rejects raw policy field %s value %s before sending", async (label, value, message) => {
   const fetcher = apiMock((url, options) => url.endsWith("/approval-policies") && options?.method === "POST" ? respond({ error: { code: "validation_error", message: "No policy saved" } }, 422) : undefined);
-  mount();
+  mountPolicies();
   await userEvent.click(screen.getByRole("button", { name: "Policies" }));
   await userEvent.click(screen.getByRole("button", { name: "Create approval policy" }));
   await userEvent.type(active().getByLabelText("Policy name"), "Exact policy");
@@ -157,24 +159,24 @@ it.each([
   expect(fetcher.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
 });
 
-it.each([["0", "1"], ["9000000000000000", "720"], ["00012500", "00024"]])("sends exact policy bounds %s and %s", async (amount, hours) => {
+it.each([["0", "1", 0], ["90000000000000", "720", 9000000000000000], ["000125.00", "00024", 12500]])("sends exact policy bounds %s and %s", async (amount, hours, expectedAmount) => {
   const fetcher = apiMock((url, options) => url.endsWith("/approval-policies") && options?.method === "POST" ? respond({ error: { code: "validation_error", message: "No policy saved" } }, 422) : undefined);
-  mount();
+  mountPolicies();
   await userEvent.click(screen.getByRole("button", { name: "Policies" }));
   await userEvent.click(screen.getByRole("button", { name: "Create approval policy" }));
   await userEvent.type(active().getByLabelText("Policy name"), "Exact policy");
-  fireEvent.change(active().getByLabelText("Minimum amount (minor units)"), { target: { value: amount } });
+  fireEvent.change(active().getByLabelText("Minimum amount (THB)"), { target: { value: amount } });
   fireEvent.change(active().getByLabelText("Expires after (hours)"), { target: { value: hours } });
   await userEvent.click(screen.getByRole("button", { name: "Create approval policy" }));
   expect(await screen.findByText("Check the entered values and saved references before trying again.")).toBeVisible();
   const request = fetcher.mock.calls.find(([, options]) => options?.method === "POST")!;
-  expect(JSON.parse(String(request[1]?.body))).toMatchObject({ min_amount_minor: Number(amount), expires_after_hours: Number(hours) });
+  expect(JSON.parse(String(request[1]?.body))).toMatchObject({ min_amount_minor: expectedAmount, expires_after_hours: Number(hours) });
   expect(new Headers(request[1]?.headers).get("X-Organization-ID")).toBe(organization);
 });
 
 it("does not expose policy creation to viewers and displays API permission failures", async () => {
   apiMock((url) => url.includes("/approval-policies?") ? respond({ error: { code: "forbidden", message: "Policy access denied" } }, 403) : undefined);
-  mount(<Approvals />, "viewer");
+  mountPolicies("viewer");
   await userEvent.click(screen.getByRole("button", { name: "Policies" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Permission required");
   expect(screen.queryByRole("button", { name: "Create approval policy" })).not.toBeInTheDocument();
@@ -191,9 +193,9 @@ it("prepopulates saved draft items and PATCHes the current version without clien
   expect(active().getByLabelText("Revision expected date")).toHaveValue("2026-11-20");
   expect(await active().findByRole("option", { name: "Rice (RICE)" })).toBeInTheDocument();
   expect(active().getByLabelText("Product 1")).toHaveValue(productId);
-  expect(active().getByLabelText("Quantity 1 (thousandths)")).toHaveValue("2000");
-  await userEvent.clear(active().getByLabelText("Quantity 1 (thousandths)"));
-  await userEvent.type(active().getByLabelText("Quantity 1 (thousandths)"), "3000");
+  expect(active().getByLabelText("Quantity 1 (product units)")).toHaveValue("2");
+  await userEvent.clear(active().getByLabelText("Quantity 1 (product units)"));
+  await userEvent.type(active().getByLabelText("Quantity 1 (product units)"), "3");
   await userEvent.click(screen.getByRole("button", { name: "Save draft revision" }));
   expect(await screen.findByText("This record has changed. Refresh its saved state before trying again.")).toBeVisible();
   const request = fetcher.mock.calls.find(([, options]) => options?.method === "PATCH")!;
@@ -202,7 +204,7 @@ it("prepopulates saved draft items and PATCHes the current version without clien
     version: 4, supplier_id: supplierId, location_id: locationId, expected_date: "2026-11-20",
     items: [{ product_id: productId, quantity_milli: 3000 }],
   });
-  expect(active().getByLabelText("Quantity 1 (thousandths)")).toHaveValue("3000");
+  expect(active().getByLabelText("Quantity 1 (product units)")).toHaveValue("3");
 });
 
 it("retains an unloaded saved product after removing an earlier draft line", async () => {
@@ -219,7 +221,7 @@ it("retains an unloaded saved product after removing an earlier draft line", asy
   await userEvent.click(active().getByRole("button", { name: "Remove item 1" }));
   expect(active().getByLabelText("Product 1")).toHaveValue(supplierId);
   expect(within(active().getByLabelText("Product 1")).getByRole("option", { name: "Saved product (saved)" })).toHaveValue(supplierId);
-  expect(active().getByLabelText("Quantity 1 (thousandths)")).toHaveValue("3000");
+  expect(active().getByLabelText("Quantity 1 (product units)")).toHaveValue("3");
 });
 
 it.each(["999999999999.99999", "1000000000001", "9007199254740993", "1e3", "", "0", "-1", "000000000000000000000000000000001"])("rejects raw draft revision quantity %s before PATCH", async (quantity) => {
@@ -229,26 +231,26 @@ it.each(["999999999999.99999", "1000000000001", "9007199254740993", "1e3", "", "
   });
   mount(<PurchaseRevisions />);
   fireEvent.click(await screen.findByRole("button", { name: "Edit North Foods" }));
-  const input = active().getByLabelText("Quantity 1 (thousandths)");
+  const input = active().getByLabelText("Quantity 1 (product units)");
   fireEvent.change(input, { target: { value: quantity } });
   fireEvent.submit(input.closest("form")!);
   await screen.findByRole("alert");
   expect(fetcher.mock.calls.filter(([, options]) => options?.method === "PATCH")).toHaveLength(0);
 });
 
-it.each(["1", "1000000000000", "0001250"])("preserves exact draft revision quantity %s with the expected version", async (quantity) => {
+it.each([["0.001", 1], ["1000000000", 1000000000000], ["0001.250", 1250]])("preserves exact draft revision quantity %s with the expected version", async (quantity, expected) => {
   const fetcher = apiMock((url, options) => {
     if (url.includes("/purchase-orders?")) return respond({ items: [{ ...order, status: "draft", version: 4 }], next_offset: null });
     if (options?.method === "PATCH") return respond({ error: { code: "conflict", message: "Reload the changed draft." } }, 409);
   });
   mount(<PurchaseRevisions />);
   fireEvent.click(await screen.findByRole("button", { name: "Edit North Foods" }));
-  const input = active().getByLabelText("Quantity 1 (thousandths)");
+  const input = active().getByLabelText("Quantity 1 (product units)");
   fireEvent.change(input, { target: { value: quantity } });
   fireEvent.submit(input.closest("form")!);
   await screen.findByText("This record has changed. Refresh its saved state before trying again.");
   const request = fetcher.mock.calls.find(([, options]) => options?.method === "PATCH")!;
-  expect(JSON.parse(String(request[1]?.body))).toEqual({ version: 4, supplier_id: supplierId, location_id: locationId, expected_date: "2026-11-20", items: [{ product_id: productId, quantity_milli: Number(quantity) }] });
+  expect(JSON.parse(String(request[1]?.body))).toEqual({ version: 4, supplier_id: supplierId, location_id: locationId, expected_date: "2026-11-20", items: [{ product_id: productId, quantity_milli: expected }] });
   expect(new Headers(request[1]?.headers).get("X-Organization-ID")).toBe(organization);
 });
 
@@ -260,20 +262,20 @@ it("validates added revision lines without truncating or renumbering their quant
   mount(<PurchaseRevisions />);
   fireEvent.click(await screen.findByRole("button", { name: "Edit North Foods" }));
   fireEvent.click(screen.getByRole("button", { name: "Add line item" }));
-  expect(active().getByLabelText("Quantity 2 (thousandths)")).toHaveValue("1000");
+  expect(active().getByLabelText("Quantity 2 (product units)")).toHaveValue("1");
   await active().findAllByRole("option", { name: "Second product" });
   fireEvent.change(active().getByLabelText("Product 2"), { target: { value: supplierId } });
-  const second = active().getByLabelText("Quantity 2 (thousandths)");
+  const second = active().getByLabelText("Quantity 2 (product units)");
   const oversized = "000000000000000000000000000000001";
   fireEvent.change(second, { target: { value: oversized } });
   expect(second).toHaveValue(oversized);
   fireEvent.submit(second.closest("form")!);
   await screen.findByRole("alert");
   expect(fetcher.mock.calls.filter(([, options]) => options?.method === "PATCH")).toHaveLength(0);
-  fireEvent.change(second, { target: { value: "0001250" } });
+  fireEvent.change(second, { target: { value: "0001.250" } });
   fireEvent.click(screen.getByRole("button", { name: "Remove item 1" }));
-  expect(active().getByLabelText("Quantity 1 (thousandths)")).toHaveValue("0001250");
-  fireEvent.submit(active().getByLabelText("Quantity 1 (thousandths)").closest("form")!);
+  expect(active().getByLabelText("Quantity 1 (product units)")).toHaveValue("0001.250");
+  fireEvent.submit(active().getByLabelText("Quantity 1 (product units)").closest("form")!);
   await screen.findByText("This record has changed. Refresh its saved state before trying again.");
   const request = fetcher.mock.calls.find(([, options]) => options?.method === "PATCH")!;
   expect(JSON.parse(String(request[1]?.body)).items).toEqual([{ product_id: supplierId, quantity_milli: 1250 }]);

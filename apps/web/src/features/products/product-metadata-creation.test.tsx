@@ -44,7 +44,7 @@ async function mount(write: (init: RequestInit) => Promise<Response>) {
 function submit(def: Definition) {
   if (!screen.getByLabelText(def.label).closest("dialog")?.hasAttribute("open")) fireEvent.click(screen.getByRole("button", { name: def.button }));
   fireEvent.change(screen.getByLabelText(def.label), { target: { value: def.kind === "barcode" ? "000123" : " case " } });
-  if (def.kind === "unit") fireEvent.change(screen.getByLabelText("Conversion (thousandths)"), { target: { value: "00012000" } });
+  if (def.kind === "unit") fireEvent.change(screen.getByLabelText("Conversion (product units)"), { target: { value: "00012" } });
   fireEvent.submit(screen.getByRole("form", { name: def.button }));
 }
 const posts = (fetcher: ReturnType<typeof vi.fn<typeof fetch>>) => fetcher.mock.calls.filter(([, init]) => init?.method === "POST");

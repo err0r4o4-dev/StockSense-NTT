@@ -39,7 +39,7 @@ for (const flow of [{ Component: PurchaseOrders, noun: "purchase-orders", headin
     await waitFor(() => expect(scope.getByLabelText("Received product")).not.toBeDisabled());
     fireEvent.change(scope.getByLabelText(flow.idLabel), { target: { value: documentId } });
     fireEvent.change(scope.getByLabelText("Received product"), { target: { value: productId } });
-    fireEvent.change(scope.getByLabelText("Accepted quantity (thousandths)"), { target: { value: "0001250" } });
+    fireEvent.change(scope.getByLabelText("Accepted quantity (product units)"), { target: { value: "0001.250" } });
     await userEvent.click(scope.getByRole("button", { name: flow.heading }));
     return scope;
   }
@@ -51,7 +51,7 @@ for (const flow of [{ Component: PurchaseOrders, noun: "purchase-orders", headin
     const scope = await submit();
     expect(await scope.findByRole("alert")).toHaveTextContent("outcome is unconfirmed");
     expect(scope.getByLabelText(flow.idLabel)).toBeDisabled();
-    expect(scope.getByLabelText("Accepted quantity (thousandths)")).toHaveValue("0001250");
+    expect(scope.getByLabelText("Accepted quantity (product units)")).toHaveValue("0001.250");
     await userEvent.click(scope.getByRole("button", { name: "Retry same receipt" }));
     await waitFor(() => expect(posts(fetcher)).toHaveLength(2));
     expect(await scope.findByRole("alert")).toHaveTextContent("outcome is unconfirmed");
@@ -68,8 +68,8 @@ for (const flow of [{ Component: PurchaseOrders, noun: "purchase-orders", headin
     const { fetcher } = mount(async () => rejection(status, status === 422 ? "validation_error" : "conflict"));
     const scope = await submit();
     expect(await scope.findByRole("alert")).toHaveTextContent("server rejected this receipt");
-    expect(scope.getByLabelText("Accepted quantity (thousandths)")).not.toBeDisabled();
-    fireEvent.change(scope.getByLabelText("Accepted quantity (thousandths)"), { target: { value: "1500" } });
+    expect(scope.getByLabelText("Accepted quantity (product units)")).not.toBeDisabled();
+    fireEvent.change(scope.getByLabelText("Accepted quantity (product units)"), { target: { value: "1.5" } });
     await userEvent.click(scope.getByRole("button", { name: flow.heading }));
     await waitFor(() => expect(posts(fetcher)).toHaveLength(2));
     const attempts = posts(fetcher);

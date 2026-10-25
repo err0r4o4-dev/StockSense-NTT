@@ -25,10 +25,10 @@ it("selects a saved receivable document and restricts product choices to its lin
   await userEvent.selectOptions(screen.getByLabelText("Purchase order ID"), option);
   await userEvent.selectOptions(screen.getByLabelText("Received product"), product);
   expect(screen.getByLabelText("Received product")).toHaveValue(product);
-  expect(screen.getByRole("table", { name: "Saved document quantities" })).toHaveTextContent("5,000");
-  expect(screen.getByRole("table", { name: "Saved document quantities" })).toHaveTextContent("1,000");
+  expect(screen.getByRole("table", { name: "Saved document quantities" })).toHaveTextContent("5 product units");
+  expect(screen.getByRole("table", { name: "Saved document quantities" })).toHaveTextContent("1 product units");
   expect(screen.queryByRole("option", { name: "Unrelated product" })).not.toBeInTheDocument();
-  await userEvent.type(screen.getByLabelText("Accepted quantity (thousandths)"), "1250");
+  await userEvent.type(screen.getByLabelText("Accepted quantity (product units)"), "1.25");
   await act(async () => { client.setQueryData(["purchase-orders", organization, "receiving", "released", 0], { items: [], next_offset: null }); });
   await waitFor(() => expect(screen.getByRole("button", { name: "Receive order" })).toBeDisabled());
   await act(async () => { fireEvent.submit(screen.getByLabelText("Purchase order ID").closest("form")!); });

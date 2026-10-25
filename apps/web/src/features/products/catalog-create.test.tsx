@@ -45,7 +45,7 @@ function dialogFor(noun: Noun) {
 function formFor(noun: Noun) { const dialog = dialogFor(noun); return within(dialog.getByRole("form", { name: `Create ${noun}` })); }
 function fill(noun: Noun) {
   const form = formFor(noun);
-  const values = noun === "product" ? [["SKU", "APPLE"], ["Product name", "Apples"], ["Unit", "each"], ["Safety stock (thousandths)", "0001250"]] : [["Supplier name", "Saved supplier"], ["Lead time (days)", "0"]];
+  const values = noun === "product" ? [["SKU", "APPLE"], ["Product name", "Apples"], ["Unit", "each"], ["Safety stock (product units)", "1.25"]] : [["Supplier name", "Saved supplier"], ["Lead time (days)", "0"]];
   for (const [label, value] of values) fireEvent.change(form.getByLabelText(label), { target: { value } });
   return form;
 }
@@ -95,7 +95,7 @@ it.each<Noun>(["product", "supplier"])("confirms validated %s responses and rese
   const { fetcher } = mount({ role: "purchasing_manager", write: async () => json(noun === "product" ? product : supplier) });
   const form = fill(noun); submit(noun);
   await form.findByText("Creation confirmed by the server.");
-  expect(form.getByLabelText(noun === "product" ? "Safety stock (thousandths)" : "Lead time (days)")).toHaveValue("");
+  expect(form.getByLabelText(noun === "product" ? "Safety stock (product units)" : "Lead time (days)")).toHaveValue("");
   expect(writes(fetcher)).toHaveLength(1);
 });
 

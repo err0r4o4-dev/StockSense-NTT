@@ -8,12 +8,12 @@ import { ErrorText } from "../../i18n/error-text";
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
 import { ApiError, apiRequest } from "../../lib/api";
+import { quantityText } from "../../lib/decimal-input";
 import { useCatalogEditAccess } from "./catalog-edit-recovery";
 import { ActionDialog, DialogForm, DialogSubmit } from "../../ui/action-dialog";
 
 type Kind = "barcode" | "unit";
 type Attempt = { input: Record<string, string>; body: Record<string, unknown>; key: string; uncertain: boolean };
-const conversionMessage = "Enter an integer from 1 to 1000000000000.";
 const definitions: Record<Kind, { resource: "product-barcodes" | "product-units"; schema: z.ZodType<Record<string, unknown>, z.ZodTypeDef, Record<string, string>>; fields: { name: string; label: string; numeric?: boolean }[]; button: string; retry: string; refresh: string }> = {
   barcode: {
     resource: "product-barcodes",
@@ -22,8 +22,8 @@ const definitions: Record<Kind, { resource: "product-barcodes" | "product-units"
   },
   unit: {
     resource: "product-units",
-    schema: z.object({ name: z.string().trim().min(1, "Enter a unit name.").max(30), conversion: z.string().max(32, conversionMessage).regex(/^\d+$/, conversionMessage).transform(Number).refine((value) => Number.isSafeInteger(value) && value >= 1 && value <= 1000000000000, conversionMessage) }),
-    fields: [{ name: "name", label: "Unit name" }, { name: "conversion", label: "Conversion (thousandths)", numeric: true }], button: "Add unit", retry: "Retry same unit creation", refresh: "Refresh unit creation access",
+    schema: z.object({ name: z.string().trim().min(1, "Enter a unit name.").max(30), conversion: quantityText(1) }),
+    fields: [{ name: "name", label: "Unit name" }, { name: "conversion", label: "Conversion (product units)", numeric: true }], button: "Add unit", retry: "Retry same unit creation", refresh: "Refresh unit creation access",
   },
 };
 const persisted = z.object({ id: z.string().uuid(), organization_id: z.string().uuid(), product_id: z.string().uuid(), created_at: z.string().datetime({ offset: true }) });

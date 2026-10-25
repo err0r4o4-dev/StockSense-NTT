@@ -12,12 +12,13 @@ import { Field, fieldClass, useOrganization } from "../app";
 import { ApiError, apiRequest, list } from "../lib/api";
 import { ReferenceSelect } from "./reference-selects";
 import { stockAccess } from "./inventory-access";
+import { decimalText, scaledToInput } from "../lib/decimal-input";
 import "./inventory-adjustment.css";
 
 const schema = z.object({
   location_id: z.string().uuid("Choose a saved location."),
   product_id: z.string().uuid("Choose a saved product."),
-  quantity_milli: z.string().max(32, "Enter a nonzero whole number between -1000000000000 and 1000000000000.").regex(/^[+-]?\d+$/, "Enter a nonzero whole number between -1000000000000 and 1000000000000.").transform(Number).refine((quantity) => Number.isSafeInteger(quantity) && quantity !== 0 && Math.abs(quantity) <= 1_000_000_000_000, "Enter a nonzero whole number between -1000000000000 and 1000000000000."),
+  quantity_milli: decimalText({ decimals: 3, minimum: -1_000_000_000_000, maximum: 1_000_000_000_000, signed: true }).refine((quantity) => quantity !== 0, "Enter an exact amount within the supported range."),
   reason: z.string().trim().min(3, "Enter a reason of 3 to 500 characters.").max(500, "Enter a reason of 3 to 500 characters."),
 });
 const balanceSchema = z.object({
@@ -66,7 +67,7 @@ function AdjustmentForm({ organizationId, canSubmit, onDenied }: { organizationI
     return recovered ? { ...recovered, uncertain: true } : null;
   });
   const pendingWrites = useIsMutating({ mutationKey: ["inventory-adjustment", organizationId], exact: true });
-  const form = useForm<z.input<typeof schema>, unknown, Input>({ resolver: zodResolver(schema), defaultValues: attempt ? { ...attempt.input, quantity_milli: String(attempt.input.quantity_milli) } : { location_id: "", product_id: "", quantity_milli: "", reason: "" } });
+  const form = useForm<z.input<typeof schema>, unknown, Input>({ resolver: zodResolver(schema), defaultValues: attempt ? { ...attempt.input, quantity_milli: scaledToInput(attempt.input.quantity_milli) } : { location_id: "", product_id: "", quantity_milli: "", reason: "" } });
   const inFlight = useRef(false);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -129,7 +130,7 @@ function AdjustmentForm({ organizationId, canSubmit, onDenied }: { organizationI
     <fieldset className="inventory-adjustment-inputs" aria-label={tr("Adjustment inputs")} disabled={Boolean(attempt)}>
       <ReferenceSelect resource="locations" label={tr("Location")} name="location_id" register={form.register} error={form.formState.errors.location_id?.message} />
       <ReferenceSelect resource="products" label={tr("Product")} name="product_id" register={form.register} error={form.formState.errors.product_id?.message} />
-      <Field label={tr("Signed quantity (thousandths)")} error={form.formState.errors.quantity_milli?.message}><input className={fieldClass} type="text" inputMode="decimal" autoComplete="off" {...form.register("quantity_milli")} /></Field>
+      <Field label={tr("Signed quantity (product units)")} error={form.formState.errors.quantity_milli?.message}><input className={fieldClass} type="text" inputMode="decimal" autoComplete="off" {...form.register("quantity_milli")} /></Field>
       <Field label={tr("Reason")} error={form.formState.errors.reason?.message}><input className={fieldClass} maxLength={500} {...form.register("reason")} /></Field>
     </fieldset>
     {working && <p role="status"><Text value="Saving the adjustment. Do not submit a replacement or navigate away until its outcome is known." /></p>}

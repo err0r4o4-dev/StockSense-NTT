@@ -14,7 +14,7 @@ const identity = { id: "20000000-0000-4000-8000-000000000001", organization_id: 
 const productRow = { id: product, organization_id: org, created_at: timestamp, name: "Apple", sku: "APPLE", unit: "each", safety_stock_milli: 0, category_id: null };
 const definitions = [
   { kind: "barcode", noun: "barcodes", label: "Barcode", add: "Add barcode", retry: "Retry same barcode creation", row: { ...identity, barcode: "000123" }, text: "000123" },
-  { kind: "unit", noun: "units", label: "Unit name", add: "Add unit", retry: "Retry same unit creation", row: { ...identity, name: "case", conversion_milli: 12000 }, text: "case: 12,000 thousandths" },
+  { kind: "unit", noun: "units", label: "Unit name", add: "Add unit", retry: "Retry same unit creation", row: { ...identity, name: "case", conversion_milli: 12000 }, text: "case: 12 each" },
 ] as const;
 type Definition = typeof definitions[number];
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
@@ -44,7 +44,7 @@ async function mount(def: Definition, read: () => Promise<Response> = async () =
 function draft(def: Definition) {
   if (!screen.queryByRole("dialog", { name: def.add })?.hasAttribute("open")) fireEvent.click(screen.getByRole("button", { name: def.add }));
   fireEvent.change(screen.getByLabelText(def.label), { target: { value: def.kind === "barcode" ? "000456" : " crate " } });
-  if (def.kind === "unit") fireEvent.change(screen.getByLabelText("Conversion (thousandths)"), { target: { value: "00024000" } });
+  if (def.kind === "unit") fireEvent.change(screen.getByLabelText("Conversion (product units)"), { target: { value: "00024" } });
 }
 const retryRead = (def: Definition) => screen.findByRole("button", { name: `Retry ${def.noun}` });
 
@@ -78,7 +78,7 @@ for (const def of definitions) {
     expect(screen.queryByLabelText(def.label)).not.toBeInTheDocument();
     fireEvent.click(await retryRead(def));
     expect(await screen.findByLabelText(def.label)).toHaveValue(def.kind === "barcode" ? "000456" : " crate ");
-    if (def.kind === "unit") expect(screen.getByLabelText("Conversion (thousandths)")).toHaveValue("00024000");
+    if (def.kind === "unit") expect(screen.getByLabelText("Conversion (product units)")).toHaveValue("00024");
   });
 
   it.each([false, true])(`conceals ${def.noun} during actual pending/paused reads and restores the draft (%s)`, async (offline) => {

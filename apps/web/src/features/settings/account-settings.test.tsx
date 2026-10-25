@@ -13,8 +13,8 @@ const response = (value: unknown, status = 200) => new Response(JSON.stringify(v
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-function mount(fetcher: typeof fetch, tenant = organization) {
-  vi.stubGlobal("fetch", fetcher);
+function mount(fetcher: typeof fetch, tenant = organization, branchResponse = response({ items: [{ id: branch, name: "North branch", code: "N" }] })) {
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>((input, options) => String(input).includes("/branches?") ? Promise.resolve(branchResponse) : fetcher(input, options)));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const content = (id: string) => <QueryClientProvider client={client}><AccountSettings key={id} organizationId={id} /></QueryClientProvider>;
   const view = render(content(tenant));
@@ -22,15 +22,20 @@ function mount(fetcher: typeof fetch, tenant = organization) {
 }
 
 it("shows the persisted subject and only the selected membership without mutation controls", async () => {
-  const fetcher = vi.fn<typeof fetch>(async () => response({ ...snapshot, memberships: [...snapshot.memberships, { ...membership, id: other, organization_id: other, name: "Other private organization" }] }));
+  const fetcher = vi.fn<typeof fetch>(async (input) => String(input).includes("/branches?") ? response({ items: [{ id: branch, name: "North branch", code: "N" }] }) : response({ ...snapshot, memberships: [...snapshot.memberships, { ...membership, id: other, organization_id: other, name: "Other private organization" }] }));
   mount(fetcher);
-  expect(await screen.findByText("saved-subject")).toBeVisible();
+  expect(await screen.findByText("Saved organization")).toBeVisible();
+  expect(screen.getByText("saved-subject")).not.toBeVisible();
+  expect(screen.getByText(branch)).not.toBeVisible();
+  await userEvent.click(screen.getByText("Technical details"));
+  expect(screen.getByText("saved-subject")).toBeVisible();
   expect(screen.getByText("Saved organization")).toBeVisible();
   expect(screen.getByText("viewer")).toBeVisible();
+  expect(await screen.findByText("North branch")).toBeVisible();
   expect(screen.getByText(branch)).toBeVisible();
   expect(screen.queryByText("Other private organization")).not.toBeInTheDocument();
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-  expect(screen.getAllByRole("button")).toHaveLength(2);
+  expect(screen.getByRole("button", { name: "Copy Signed-in subject" })).toBeVisible();
   const [url, options] = fetcher.mock.calls[0];
   expect(url).toBe("/api/v1/me");
   expect(options?.method).toBe("GET");
@@ -52,6 +57,16 @@ it("does not mistake unrestricted branches for administrator authority", async (
   expect(screen.getByText("viewer")).toBeVisible();
   await userEvent.click(screen.getByText("About account access"));
   expect(screen.getByText(/Each action still requires current role and branch access/i)).toBeVisible();
+});
+
+it("fails closed to a copyable branch ID when branch-name access is denied", async () => {
+  mount(vi.fn<typeof fetch>(async () => response(snapshot)), organization, response({ error: { message: "private" } }, 403));
+  expect(await screen.findByText("Branch names are unavailable for this session.")).toBeVisible();
+  expect(screen.getByText("Branch name unavailable")).toBeVisible();
+  expect(screen.getByText(branch)).not.toBeVisible();
+  await userEvent.click(screen.getByText("Technical details"));
+  expect(screen.getByText(branch)).toBeVisible();
+  expect(screen.queryByText("private")).not.toBeInTheDocument();
 });
 
 it("reports no current membership rather than falling back to another organization", async () => {
@@ -102,7 +117,9 @@ it.each([401, 403, 503])("hides cached details during refresh and after HTTP %s,
   expect(await screen.findByRole("alert")).not.toHaveTextContent("private server error");
   expect(screen.queryByText("Saved organization")).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Retry account details" }));
-  expect(await screen.findByText("refreshed-subject")).toBeVisible();
+  await screen.findByText("refreshed-subject");
+  await userEvent.click(screen.getByText("Technical details"));
+  expect(screen.getByText("refreshed-subject")).toBeVisible();
 });
 
 it("discards a late previous-organization response and cancels its request", async () => {
@@ -115,5 +132,7 @@ it("discards a late previous-organization response and cancels its request", asy
   await act(async () => finish(response(snapshot)));
   expect(fetcher.mock.calls[0][1]?.signal?.aborted).toBe(true);
   expect(screen.queryByText("Saved organization")).not.toBeInTheDocument();
+  expect(screen.getByText("current-subject")).not.toBeVisible();
+  await userEvent.click(screen.getByText("Technical details"));
   expect(screen.getByText("current-subject")).toBeVisible();
 });

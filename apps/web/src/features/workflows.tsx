@@ -7,7 +7,7 @@ import { ErrorText } from "../i18n/error-text";
 import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
+import { FormProvider, useForm } from "react-hook-form";
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -25,17 +25,13 @@ import { WorkflowCancel } from "./workflow-cancel";
 import { WorkflowSubmit } from "./workflow-submit";
 import { StatusBadge } from "../ui/status-badge";
 import { PaginationBar } from "../ui/operational-primitives";
+import { documentLinesSchema } from "./document-line-contract";
+import { DocumentLineEditor } from "./document-line-editor";
 
 export { GoodsReceiptsHistory } from "./goods-receipt-history";
 
 type Item = Record<string, unknown> & { id?: string };
 const uuid = z.string().uuid("Enter a UUID from a saved resource.");
-const quantityText = (minimum: number) => z.string()
-  .max(32, "Enter a whole number of thousandths within the supported quantity bounds.")
-  .regex(/^\d+$/, "Enter a whole number of thousandths within the supported quantity bounds.")
-  .transform(Number)
-  .refine((quantity) => Number.isSafeInteger(quantity) && quantity >= minimum && quantity <= 1_000_000_000_000, "Enter a whole number of thousandths within the supported quantity bounds.");
-const line = z.object({ product_id: uuid, quantity_milli: quantityText(1) });
 
 function SubmitButton({ pending, label }: { pending: boolean; label: string }) {
   const { t: tr } = useI18n(); return <DialogSubmit className="button" disabled={pending}>{pending ? tr("Processing…") : tr(label)}</DialogSubmit>; }
@@ -45,7 +41,7 @@ function OrganizationPurchaseOrders({ view }: { view?: string }) {
   const { t: tr } = useI18n();
   const { organizationId } = useOrganization();
   const client = useQueryClient();
-  const schema = z.object({ supplier_id: uuid, location_id: uuid, expected_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD."), items: z.array(line).min(1) });
+  const schema = z.object({ supplier_id: uuid, location_id: uuid, expected_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD."), items: documentLinesSchema });
   const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { supplier_id: "", location_id: "", expected_date: "", items: [{ product_id: "", quantity_milli: "" }] } });
   const retained = useRetainedRequest([organizationId, "create", "purchase-orders"]);
   const create = useMutation({ mutationFn: (values: z.infer<typeof schema>) => retained.request("/purchase-orders", { method: "POST", body: values, organizationId }), onSuccess: () => { form.reset(); client.invalidateQueries(); } });
@@ -58,8 +54,7 @@ function OrganizationPurchaseOrders({ view }: { view?: string }) {
       <ReferenceSelect resource="suppliers" label={tr("Supplier")} name="supplier_id" register={form.register} error={form.formState.errors.supplier_id?.message as string} paginated />
       <ReferenceSelect resource="locations" label={tr("Receiving location")} name="location_id" register={form.register} error={form.formState.errors.location_id?.message as string} paginated />
       <Field label={tr("Expected date")} error={form.formState.errors.expected_date?.message as string}><input className={fieldClass} type="date" {...form.register("expected_date")} /></Field>
-      <ReferenceSelect resource="products" label={tr("Product")} name="items.0.product_id" register={form.register} error={form.formState.errors.items?.[0]?.product_id?.message as string} paginated />
-      <Field label={tr("Quantity (thousandths)")} error={form.formState.errors.items?.[0]?.quantity_milli?.message as string}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("items.0.quantity_milli")} /></Field>
+      <FormProvider {...form}><DocumentLineEditor /></FormProvider>
       </fieldset><FormError error={create.error} />{retained.locked ? <DialogSubmit type="button" className="button" disabled={create.isPending || retained.pending} onClick={() => create.mutate(form.getValues() as never)}><Text value="Retry original request" /></DialogSubmit> : <SubmitButton pending={create.isPending} label={tr("Create purchase order")} />}
     </DialogForm></RoutedActionDialog>}
     {(!view || view === "list" || view === "new") && <PurchaseRevisions actions={Boolean(view)} />}
@@ -79,7 +74,7 @@ function OrganizationTransfers({ view }: { view?: string } = {}) {
   const { organizationId } = useOrganization();
   const client = useQueryClient();
   const transfers = useQuery({ queryKey: ["transfers", organizationId], enabled: Boolean(organizationId) && !view, queryFn: () => list<Item>("/transfers", organizationId) });
-  const schema = z.object({ source_location_id: uuid, destination_location_id: uuid, items: z.array(line).min(1), draft: z.boolean().default(false) });
+  const schema = z.object({ source_location_id: uuid, destination_location_id: uuid, items: documentLinesSchema, draft: z.boolean().default(false) });
   const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { source_location_id: "", destination_location_id: "", items: [{ product_id: "", quantity_milli: "" }], draft: false } });
   const retained = useRetainedRequest([organizationId, "create", "transfers"]);
   const create = useMutation({ mutationFn: (values: z.infer<typeof schema>) => retained.request("/transfers", { method: "POST", body: values, organizationId }), onSuccess: () => { form.reset(); client.invalidateQueries(); } });
@@ -92,8 +87,7 @@ function OrganizationTransfers({ view }: { view?: string } = {}) {
       <fieldset disabled={create.isPending || retained.locked}>
       <ReferenceSelect resource="locations" label={tr("Source location")} name="source_location_id" register={form.register} error={form.formState.errors.source_location_id?.message as string} paginated />
       <ReferenceSelect resource="locations" label={tr("Destination location")} name="destination_location_id" register={form.register} error={form.formState.errors.destination_location_id?.message as string} paginated />
-      <ReferenceSelect resource="products" label={tr("Product")} name="items.0.product_id" register={form.register} error={form.formState.errors.items?.[0]?.product_id?.message as string} paginated />
-      <Field label={tr("Quantity (thousandths)")} error={form.formState.errors.items?.[0]?.quantity_milli?.message as string}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("items.0.quantity_milli")} /></Field>
+      <FormProvider {...form}><DocumentLineEditor /></FormProvider>
       <Field label={tr("Save as draft")}><input type="checkbox" {...form.register("draft")} /></Field>
       <p className="field-help"><Text value="Submitted transfers need a matching approval policy. Drafts do not reserve stock." /></p>
       </fieldset><FormError error={create.error} />{retained.locked ? <DialogSubmit type="button" className="button" disabled={create.isPending || retained.pending} onClick={() => create.mutate(form.getValues() as never)}><Text value="Retry original request" /></DialogSubmit> : <SubmitButton pending={create.isPending} label={saveAsDraft ? tr("Save transfer draft") : tr("Create transfer")} />}
@@ -111,13 +105,13 @@ function OrganizationTransfers({ view }: { view?: string } = {}) {
             <div key={String(t.id)} className="receipt-card">
               <div className="receipt-header">
                 <div>
-                  <strong><Text value="Transfer" />{" "}{String(t.id)}</strong>
+                  <strong><Text value="Transfer" /></strong><details><summary>{tr("Technical details")}</summary><p className="resource-id">{String(t.id)}</p></details>
                   <StatusBadge value={String(t.status)} />
                   {t.status === "pending_approval" && (
                     <span className="step-badge"><Text value="Step" />{" "}{Number(t.approval_step_index ?? 0) + 1}</span>
                   )}
                 </div>
-                <span className="receipt-type">{String(t.source_name ?? t.source_location_id)} → {String(t.destination_name ?? t.destination_location_id)}</span>
+                <span className="receipt-type">{String(t.source_name || tr("Location name unavailable"))} → {String(t.destination_name || tr("Location name unavailable"))}</span>
               </div>
             </div>
           ))}
@@ -134,7 +128,7 @@ function OrganizationReplenishments({ view }: { view?: string } = {}) {
   const client = useQueryClient();
   const [offset, setOffset] = useState(0);
   const rows = useQuery({ queryKey: ["replenishments", organizationId, offset], enabled: Boolean(organizationId) && (!view || view === "list" || view === "new"), queryFn: ({ signal }) => apiRequest<{ items: Item[] }>(`/replenishments?limit=21&offset=${offset}`, { organizationId, signal }) });
-  const schema = z.object({ source_location_id: uuid, destination_location_id: uuid, items: z.array(line).min(1) });
+  const schema = z.object({ source_location_id: uuid, destination_location_id: uuid, items: documentLinesSchema });
   const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { source_location_id: "", destination_location_id: "", items: [{ product_id: "", quantity_milli: "" }] } });
   const retained = useRetainedRequest([organizationId, "create", "replenishments"]);
   const create = useMutation({ mutationFn: (values: z.infer<typeof schema>) => retained.request("/replenishments", { method: "POST", body: values, organizationId }), onSuccess: () => { form.reset(); void client.invalidateQueries(); } });
@@ -145,13 +139,12 @@ function OrganizationReplenishments({ view }: { view?: string } = {}) {
       <fieldset disabled={create.isPending || retained.locked}>
       <ReferenceSelect resource="locations" label={tr("Source location")} name="source_location_id" register={form.register} error={form.formState.errors.source_location_id?.message as string} paginated />
       <ReferenceSelect resource="locations" label={tr("Destination location")} name="destination_location_id" register={form.register} error={form.formState.errors.destination_location_id?.message as string} paginated />
-      <ReferenceSelect resource="products" label={tr("Product")} name="items.0.product_id" register={form.register} error={form.formState.errors.items?.[0]?.product_id?.message as string} paginated />
-      <Field label={tr("Quantity (thousandths)")} error={form.formState.errors.items?.[0]?.quantity_milli?.message as string}><input className={fieldClass} type="text" inputMode="numeric" {...form.register("items.0.quantity_milli")} /></Field>
+        <FormProvider {...form}><DocumentLineEditor /></FormProvider>
       </fieldset><FormError error={create.error} />{retained.locked ? <DialogSubmit type="button" className="button" disabled={create.isPending || retained.pending} onClick={() => create.mutate(form.getValues() as never)}><Text value="Retry original request" /></DialogSubmit> : <SubmitButton pending={create.isPending} label={tr("Create replenishment")} />}
     </DialogForm></RoutedActionDialog>}
     {(!view || view === "list" || view === "new") && <section className="panel"><h2><Text value="Replenishment tasks" /></h2>
       <DataState query={rows} empty={tr("No replenishment tasks")}>{(items) => <div>{items.slice(0, 20).map((row) => <div className="count-row" key={String(row.id)}>
-        <div><strong>{String(row.source_name ?? row.source_location_id)} → {String(row.destination_name ?? row.destination_location_id)}</strong><p className="resource-id">{String(row.id)}</p><StatusBadge value={String(row.status ?? "draft")} /></div>
+        <div><strong>{String(row.source_name || tr("Location name unavailable"))} → {String(row.destination_name || tr("Location name unavailable"))}</strong><details><summary>{tr("Technical details")}</summary><p className="resource-id">{String(row.id)}</p></details><StatusBadge value={String(row.status ?? "draft")} /></div>
         <div className="count-actions"><ReplenishmentAction row={row} operation="confirm" /><ReplenishmentAction row={row} operation="cancel" /></div>
       </div>)}</div>}</DataState>
       {rows.isSuccess && <PaginationBar label={tr("Replenishment tasks")} page={Math.floor(offset / 20) + 1} previousDisabled={rows.isFetching || offset === 0} nextDisabled={rows.isFetching || rows.data.items.length <= 20 || offset >= 100000} onPrevious={() => setOffset(Math.max(0, offset - 20))} onNext={() => setOffset(Math.min(100000, offset + 20))} previousLabel={<Text value="Previous page" />} nextLabel={<Text value="Next page" />} pageLabel={<Text value="Page" />} />}
@@ -169,8 +162,8 @@ function ReplenishmentAction({ row, operation }: { row: Item; operation: "confir
   if (row.status !== "reserved") return <button disabled>{t(label)}</button>;
   return <ActionDialog title={label} triggerLabel={label} triggerIcon={false} size="small">
     <DialogLifecycle dirty={false} busy={mutation.isPending || retained.pending} uncertain={retained.uncertain} success={mutation.isSuccess} />
-    <p>{String(row.source_name ?? row.source_location_id)} → {String(row.destination_name ?? row.destination_location_id)}</p>
-    <p className="resource-id">{String(row.id)}</p>
+    <p>{String(row.source_name || t("Location name unavailable"))} → {String(row.destination_name || t("Location name unavailable"))}</p>
+    <details><summary>{t("Technical details")}</summary><p className="resource-id">{String(row.id)}</p></details>
     <FormError error={mutation.error} />
     <DialogSubmit type="button" className={operation === "cancel" ? "button button-danger" : "button"} disabled={mutation.isPending || retained.pending} onClick={() => mutation.mutate()}>{t(retained.locked ? "Retry original request" : label)}</DialogSubmit>
   </ActionDialog>;

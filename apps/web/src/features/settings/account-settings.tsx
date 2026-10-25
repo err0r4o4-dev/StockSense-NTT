@@ -6,6 +6,8 @@ import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { Page, useOrganization } from "../../app";
 import { ApiError, apiRequest } from "../../lib/api";
+import { CopyValue } from "../../ui/table-content";
+import { resolveAccountBranchNames } from "./account-branch-names";
 import "./account-settings.css";
 
 const snapshotSchema = z.object({
@@ -42,6 +44,12 @@ export function AccountSettings({ organizationId }: { organizationId: string }) 
     },
   });
   const membership = query.data?.memberships.find((item) => item.organization_id === organizationId);
+  const branches = useQuery({
+    queryKey: ["account-settings-branches", organizationId, query.data?.subject, membership?.branch_ids],
+    enabled: Boolean(organizationId && query.isSuccess && membership?.branch_ids.length),
+    retry: false,
+    queryFn: ({ signal }) => resolveAccountBranchNames(organizationId, membership?.branch_ids ?? [], signal),
+  });
   const status = query.error instanceof ApiError ? query.error.status : undefined;
   if (!organizationId) return <section className="panel"><h2><Text value="Current membership" /></h2><p><Text value="Select an organization to inspect your saved account details." /></p></section>;
   return <section className="panel account-settings" aria-label={tr("Saved account details")}>
@@ -54,13 +62,16 @@ export function AccountSettings({ organizationId }: { organizationId: string }) 
         : !membership ? <p><Text value="No current membership was returned for the selected organization. Select another organization or ask an administrator to check your membership." /></p>
           : <>
             <dl className="account-details">
-              <dt><Text value="Signed-in subject" /></dt><dd>{query.data.subject}</dd>
               <dt><Text value="Organization" /></dt><dd>{membership.name}</dd>
-              <dt><Text value="Organization ID" /></dt><dd>{membership.organization_id}</dd>
               <dt><Text value="Stored role" /></dt><dd>{tr(membership.role)}</dd>
             </dl>
+            <details><summary>{tr("Technical details")}</summary><dl className="account-details">
+              <dt><Text value="Signed-in subject" /></dt><dd><CopyValue value={query.data.subject} label="Signed-in subject" /></dd>
+              <dt><Text value="Organization ID" /></dt><dd><CopyValue value={membership.organization_id} label="Organization ID" /></dd>
+              {membership.branch_ids.map((branchId) => <div key={branchId}><dt>{tr("Branch ID")}</dt><dd><CopyValue value={branchId} label="Branch ID" /></dd></div>)}
+            </dl></details>
             <h3><Text value="Branch restrictions" /></h3>
-            {membership.branch_ids.length ? <><p>{membership.branch_ids.length} {" "}<Text value="saved branch restriction(s), shown as IDs. Branch names are not resolved here." /></p><ul className="account-branches">{membership.branch_ids.map((branchId) => <li key={branchId}>{branchId}</li>)}</ul></>
+            {membership.branch_ids.length ? <><p>{membership.branch_ids.length} {tr("saved branch restriction(s).")}</p>{branches.isPending || branches.fetchStatus !== "idle" ? <p role="status">{tr("Loading branch names…")}</p> : branches.isError ? <p role="alert">{tr("Branch names are unavailable for this session.")}</p> : null}<ul className="account-branches">{membership.branch_ids.map((branchId) => <li key={branchId}>{!branches.isError && branches.data?.[branchId] ? branches.data[branchId] : tr("Branch name unavailable")}</li>)}</ul></>
               : <p><Text value="No branch restriction recorded. Your stored role still limits permitted actions." /></p>}
             <p><Text value="Profile edits, membership administration and notification preferences are not available on this read-only screen. No email address or display name is inferred from your subject." /></p>
           </>}

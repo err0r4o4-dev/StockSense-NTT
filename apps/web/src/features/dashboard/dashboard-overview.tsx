@@ -1,0 +1,98 @@
+import { useId, type ReactNode } from "react";
+import { ArrowRight, BarChart3, Box, CalendarDays, ChartNoAxesCombined, CircleHelp, Coins, Download, MapPin, Package, ShoppingCart, Store, Tags, TriangleAlert, type LucideIcon } from "lucide-react";
+import { formatDate, formatNumber, formatQuantity } from "../../i18n/core";
+import { useI18n } from "../../i18n/provider";
+import { PageAction } from "../../ui/page-actions";
+import { SalesTrend, type SalesObservation } from "./sales-trend";
+import { createDashboardReport } from "./dashboard-report";
+import "./dashboard.css";
+
+type Snapshot = Record<string, unknown>;
+const hasNumber = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value);
+
+function Metric({ label, value, Icon, tone = "mint", note }: { label: string; value?: unknown; Icon: LucideIcon; tone?: string; note?: string }) {
+  const { t, locale } = useI18n();
+  return <article className={`dashboard-metric ${hasNumber(value) ? "metric" : ""}`} aria-label={t(label)}>
+    <span className={`dashboard-metric-icon ${tone}`}><Icon size={24} strokeWidth={1.7} aria-hidden="true" /></span>
+    <div className="dashboard-metric-copy"><span className="dashboard-metric-label">{t(label)}</span><strong>{hasNumber(value) ? formatNumber(value, locale) : "—"}</strong>
+      <small>{t(hasNumber(value) ? (note ?? "Current organization") : "Data not available yet")}</small>
+    </div>
+  </article>;
+}
+
+function PanelHeading({ title, Icon, href, children }: { title: string; Icon: LucideIcon; href?: string; children?: ReactNode }) {
+  const { t } = useI18n();
+  return <div className="dashboard-panel-heading"><h2><Icon size={21} strokeWidth={1.8} aria-hidden="true" />{t(title)}</h2>{href && <a className="dashboard-view-all" href={href} aria-label={`${t("View all")}: ${t(title)}`}>{t("View all")}<ArrowRight size={16} aria-hidden="true" /></a>}{children}</div>;
+}
+
+function EmptySalesTrend() {
+  const { t } = useI18n();
+  return <section className="panel dashboard-sales-empty" aria-labelledby="empty-sales-heading">
+    <div className="dashboard-panel-heading"><h2 id="empty-sales-heading"><BarChart3 size={22} strokeWidth={1.8} aria-hidden="true" />{t("Sales trend")}</h2><div className="dashboard-periods" role="group" aria-label={t("Chart interval")}>
+      {["Daily", "Weekly", "Monthly"].map((period) => <button type="button" key={period} disabled title={t("Sales history is not available yet.")}>{t(period)}</button>)}
+    </div></div>
+    <div className="dashboard-chart-caption"><strong>—</strong><span>{t("Sales history is not available yet.")}</span></div>
+    <div className="dashboard-chart-empty"><BarChart3 size={32} strokeWidth={1.2} aria-hidden="true" /><strong>{t("No sales history yet")}</strong><p>{t("Sales observations will appear here when available.")}</p><a href="/sales/history">{t("View sales imports")}<ArrowRight size={16} aria-hidden="true" /></a></div>
+  </section>;
+}
+
+function CategoryPanel() {
+  const { t } = useI18n();
+  return <section className="panel dashboard-category">
+    <PanelHeading title="Sales by category" Icon={Tags}><span className="dashboard-panel-unit">{t("Sales")}</span></PanelHeading>
+    <div className="dashboard-category-content"><div className="dashboard-empty-ring"><div><strong>—</strong><span>{t("Total sales")}</span></div></div>
+      <div className="dashboard-category-note"><span className="dashboard-note-icon"><Tags size={23} strokeWidth={1.5} aria-hidden="true" /></span><strong>{t("No category breakdown yet")}</strong><p>{t("Category sales shares will appear when a breakdown is available.")}</p></div>
+    </div>
+  </section>;
+}
+
+function SalesTable({ branch = false }: { branch?: boolean }) {
+  const { t } = useI18n();
+  const headingId = useId();
+  const title = branch ? "Sales by branch" : "Best-selling products";
+  return <section className="panel dashboard-ranking" aria-label={t(title)}>
+    <PanelHeading title={title} Icon={branch ? MapPin : ChartNoAxesCombined} href={branch ? "/locations/branches" : "/catalog/products"} />
+    <div className="dashboard-table-wrap"><table aria-labelledby={headingId}><caption id={headingId} className="visually-hidden">{t(title)}</caption><thead><tr><th scope="col">#</th><th scope="col">{t(branch ? "Branch" : "Product")}</th><th scope="col">{t("Sales")}</th><th scope="col">{t(branch ? "Share" : "Quantity sold")}</th></tr></thead><tbody><tr><td colSpan={4}>
+      <div className="dashboard-ranking-empty"><span className="dashboard-note-icon">{branch ? <Store size={24} strokeWidth={1.5} aria-hidden="true" /> : <Package size={24} strokeWidth={1.5} aria-hidden="true" />}</span><p>{t(branch ? "Sales by branch are not available yet." : "Product sales rankings are not available yet.")}</p></div>
+    </td></tr></tbody></table></div>
+  </section>;
+}
+
+function InventoryPanel({ data }: { data: Snapshot }) {
+  const { t, locale } = useI18n();
+  return <section className="panel dashboard-inventory">
+    <PanelHeading title="Inventory status" Icon={Box} href="/inventory/balances" />
+    <div className="dashboard-inventory-content"><div className="dashboard-stock-total"><span className="dashboard-stock-icon"><Box size={30} strokeWidth={1.5} aria-hidden="true" /></span><strong>{hasNumber(data.product_count) ? formatNumber(data.product_count, locale) : "—"}</strong><span>{t("Product items")}</span></div>
+      <dl className="dashboard-stock-facts">{["total_on_hand_milli", "open_purchase_orders", "movement_count"].map((key) => <div key={key}><dt>{t(key === "total_on_hand_milli" ? "On hand (product units)" : key.replaceAll("_", " "))}</dt><dd>{hasNumber(data[key]) ? key === "total_on_hand_milli" ? formatQuantity(data[key], locale) : formatNumber(data[key], locale) : "—"}</dd></div>)}</dl>
+    </div>
+    <p className="dashboard-stock-note"><CircleHelp size={14} aria-hidden="true" />{t("Stock health breakdown is not available yet.")}</p>
+  </section>;
+}
+
+export function DashboardOverview({ data }: { data: Snapshot }) {
+  const { t, locale } = useI18n();
+  const series = Array.isArray(data.sales_series) ? data.sales_series as SalesObservation[] : [];
+  function exportReport() {
+    const url = URL.createObjectURL(new Blob([createDashboardReport(data, t)], { type: "text/csv;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "stocksense-dashboard.csv";
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  return <>
+    <PageAction><div className="dashboard-scope" title={t("Dashboard totals cover all available dates and authorized branches.")}><span><CalendarDays size={18} aria-hidden="true" />{t("All time")}</span><span><MapPin size={17} aria-hidden="true" />{t("Accessible branches")}</span></div><button className="button dashboard-export" type="button" onClick={exportReport}><Download size={19} aria-hidden="true" />{t("Export report")}</button></PageAction>
+    <div className="dashboard-metrics">
+      <Metric label="Total sales" Icon={ShoppingCart} />
+      <Metric label="product count" value={data.product_count} Icon={Box} tone="blue" note="Product items" />
+      <Metric label="branch count" value={data.branch_count} Icon={Store} note="Accessible branches" />
+      <Metric label="Gross profit (estimated)" Icon={Coins} />
+      <Metric label="Low-stock products" Icon={TriangleAlert} tone="amber" />
+    </div>
+    <div className="dashboard-charts">{series.length ? <SalesTrend series={series} /> : <EmptySalesTrend />}<CategoryPanel /></div>
+    <div className="dashboard-details"><SalesTable /><SalesTable branch /><InventoryPanel data={data} /></div>
+    <p className="dashboard-data-note">{t("Unavailable metrics are shown as a dash.")}{typeof data.evaluated_at === "string" && <> <span>{t("Updated")}: {formatDate(data.evaluated_at, locale)}</span></>}</p>
+  </>;
+}

@@ -94,8 +94,8 @@ it("preserves old purchase links and translates the new navigation into Thai", a
 
 
 it.each([
-  ["/transfers/new", "Quantity (thousandths)"],
-  ["/replenishments/new", "Quantity (thousandths)"],
+  ["/transfers/new", "Quantity (product units)"],
+  ["/replenishments/new", "Quantity (product units)"],
 ])("conceals the previous organization's draft on %s", async (path, field) => {
   sessionStorage.setItem("stocksense.organizationId", "00000000-0000-4000-8000-000000000001");
   mount(path);

@@ -200,5 +200,15 @@
   "Product SKU": "SKU สินค้า",
   "Product name": "ชื่อสินค้า",
   "Saved reason": "เหตุผลที่บันทึกไว้",
-  "Signed quantity (thousandths)": "จำนวนเปลี่ยนแปลง (หน่วยย่อย 1/1000)"
+  "Signed quantity (thousandths)": "จำนวนเปลี่ยนแปลง (หน่วยย่อย 1/1000)",
+  "Quantity": "ปริมาณ",
+  "Quantity (product units)": "จำนวน (หน่วยสินค้า)",
+  "Quantity values in file": "หน่วยจำนวนในไฟล์",
+  "Product units (1 = one unit)": "หน่วยสินค้า (1 = หนึ่งหน่วย)",
+  "Thousandths (1000 = one unit)": "หน่วยย่อย (1000 = หนึ่งหน่วย)",
+  "Use product quantities such as 1 or 1.25. Review always shows product units.": "ใช้จำนวนสินค้า เช่น 1 หรือ 1.25 ตารางตรวจสอบจะแสดงเป็นหน่วยสินค้าเสมอ",
+  "Enter quantities in product units, for example 1 or 1.25. Up to 3 decimal places are supported.": "ระบุจำนวนเป็นหน่วยสินค้า เช่น 1 หรือ 1.25 รองรับทศนิยมไม่เกิน 3 ตำแหน่ง",
+  "This file uses thousandths: 1000 = 1 product unit. Review converts these values to product units.": "ไฟล์นี้ใช้หน่วยย่อย: 1000 = 1 หน่วยสินค้า ตารางตรวจสอบจะแปลงเป็นหน่วยสินค้าให้",
+  "Column names match your file's header row.": "ชื่อคอลัมน์แสดงตามหัวตารางในไฟล์ของคุณ",
+  "Use a quantity from 0 to 1000000000 with up to 3 decimal places; blanks, signs and exponents are not accepted.": "ระบุจำนวนตั้งแต่ 0 ถึง 1,000,000,000 รองรับทศนิยมไม่เกิน 3 ตำแหน่ง ห้ามเว้นว่าง ใส่เครื่องหมายบวกหรือลบ หรือใช้รูปแบบเลขยกกำลัง"
 }

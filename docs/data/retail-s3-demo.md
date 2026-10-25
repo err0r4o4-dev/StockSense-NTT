@@ -29,6 +29,8 @@ Raw ต้นฉบับยังอยู่ในเครื่อง ข้
 
 ## ตัวอย่าง Favorita ที่ทดสอบจริง
 
+รายงานใหม่ที่ไม่ใช้ Computer Use: [Favorita offline preview](favorita-offline-preview.md) ตรวจ CSV ทั้ง 4,366 แถวและยอดรวม 30,672.000 source units พร้อม HTML ตารางครบทุกแถว, JSON และสรุป CSV โดยไม่มี API/database request; saved UUID resolution ยังไม่ดำเนินการ
+
 ใช้ original store `1`, 3 SKU และ 4,366 observations ในสอง CSV วันที่ `2013-01-02` ถึง `2017-08-15` มีช่องว่างตามข้อมูลต้นฉบับ ไม่มีการเติมวันหรือเลื่อนปี ข้อมูลนี้ซ้ำกับ prepared full ตาม source ID จึงห้ามนำเข้าเป็นยอดขายเพิ่มอีกชุด
 
 | SKU | วันที่ | quantity_milli | จำนวนหน่วยต้นฉบับ |

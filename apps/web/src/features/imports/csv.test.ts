@@ -35,6 +35,17 @@ describe("CSV sales review", () => {
     expect(reviewSalesCSV(parseSalesCSV(csv(quantity)), mapping, branch, "2026-10-20").issues).toEqual(expect.arrayContaining([expect.objectContaining({ row: 2, field: "quantity_milli" })]));
   });
 
+  it.each([["0", 0], ["1", 1000], ["1.001", 1001], ["0.001", 1], ["0001.250", 1250], ["999999999.999", 999999999999], ["1000000000", 1000000000000]])("converts product units %s to exact API thousandths", (quantity, expected) => {
+    const review = reviewSalesCSV(parseSalesCSV(csv(String(quantity))), mapping, branch, "2026-10-20", "product");
+    expect(review.issues).toEqual([]);
+    expect(review.rows[0].quantity_milli).toBe(expected);
+  });
+
+  it.each(["", " ", " 1", "1 ", ".5", "1.", "1.0001", "1e3", "+1", "-1", "1000000000.001", "9007199254740993"])("blocks invalid product units %s without rounding or blank coercion", (quantity) => {
+    const review = reviewSalesCSV(parseSalesCSV(csv(quantity)), mapping, branch, "2026-10-20", "product");
+    expect(review.issues).toEqual(expect.arrayContaining([expect.objectContaining({ row: 2, field: "quantity_milli" })]));
+  });
+
   it.each(["2026-02-30", "2026-10-21", "2026-1-01", "not-a-date"])("rejects invalid or future UTC dates %s", (date) => {
     expect(reviewSalesCSV(parseSalesCSV(csv("0", date)), mapping, branch, "2026-10-20").issues.some((issue) => issue.field === "date")).toBe(true);
   });

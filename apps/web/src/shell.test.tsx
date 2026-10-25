@@ -73,7 +73,7 @@ it("keeps organization creation collapsed until explicitly opened", async () => 
   const toggle = screen.getByRole("button", { name: "New organization" });
   await userEvent.click(toggle);
   expect(toggle).toHaveAttribute("aria-expanded", "true");
-  expect(screen.getByLabelText("Organization name")).toBeVisible();
+  expect(await screen.findByLabelText("Organization name")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(screen.queryByRole("dialog", { name: "Create organization" })).not.toBeInTheDocument();
 });
@@ -108,7 +108,7 @@ it("keeps the keyboard shortcut out of an organization creation field", async ()
   renderSessionShell();
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "New organization" }));
-  const name = screen.getByLabelText("Organization name");
+  const name = await screen.findByLabelText("Organization name");
   await user.click(name);
   await user.keyboard("{Control>}k{/Control}");
   expect(name).toHaveFocus();

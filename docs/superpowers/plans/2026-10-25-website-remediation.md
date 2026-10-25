@@ -2,7 +2,7 @@
 
 > **For agentic workers:** Use `superpowers:executing-plans` task-by-task in the main agent. Preserve concurrent work; do not create commits or branches.
 
-**Goal:** Deliver the first remediation batch for confirmed website audit findings, starting with broken choices and UUID-based workflows. Quantity-input conversion, multi-line creation/receiving, forecast pagination and remaining document/account identities stay explicitly open in `TODO.md`.
+**Goal:** Deliver the confirmed website audit remediation locally, including broken choices, readable UUID-based workflows, exact quantity/money presentation, multi-line creation/receiving, forecast pagination and remaining document/account identities. Production acceptance remains outside this plan.
 
 **Architecture:** Keep data access tenant-scoped and feature-owned. Preserve authoritative Go calculations, integer API contracts, retained requests and server authorization. Reuse existing UI primitives and mint/emerald design.
 
@@ -24,6 +24,7 @@
 - Saved selections beyond the first page must survive editing and uncertain retries.
 - Session outages must hide protected content while permitting recovery without logout.
 - Exact decimals, organization currency and absent reference metadata must remain truthful.
+- Product-unit inputs must round-trip to integer thousandths; money must round-trip to integer minor units without floating-point rounding.
 
 ### Task 1: Reference cache isolation
 
@@ -46,11 +47,11 @@ Interface: UUID remains submitted value; name/SKU is visible when supplied by au
 
 Files: `operations.tsx`, new feature-owned presentation helpers/tests, quantity inputs/formatters, supplier terms.
 Interface: actual forecast points/names and explanation facts; exact display/input conversion preserving integer API values and currency.
-- [x] Add examples for saved forecast points, minor-unit costs and saved explanations; exact decimal input conversion remains open below.
+- [x] Add examples for saved forecast points, minor-unit costs and saved explanations; exact decimal conversion is covered by the numeric-input regressions below.
 - [x] Render real forecast points, names, limitations and recommendation currency; move presentation out of the route adapter.
-- [ ] Convert quantity inputs/displays and supplier prices consistently while preserving exact integer API contracts.
-- [ ] Add multi-line workflow/receipt UX within existing atomic mutation contracts.
-- [ ] Verify boundary values, max limits, duplicate lines and retry preservation.
+- [x] Convert quantity inputs/displays and supplier prices consistently while preserving exact integer API contracts.
+- [x] Add multi-line workflow/receipt UX within existing atomic mutation contracts.
+- [x] Verify boundary values, max limits, duplicate lines and retry preservation.
 
 ### Task 4: Recovery and collection access
 
@@ -59,20 +60,20 @@ Interface: recoverable `/me` errors hide children and preserve context; invalid 
 - [x] Add failing transient-error/retry tests and replenishment page-continuation tests.
 - [x] Implement recoverable session errors and replenishment paging without fake totals.
 - [x] Run authorization, collection and mutation regressions.
-- [ ] Add forecast history pagination across API and UI; existing API still returns latest 100.
+- [x] Add forecast history pagination across API and UI; server scope checks run before continuation and the browser reaches offset 120.
 
 ### Task 5: Mobile, Thai and initial load
 
 Files: `workspace-standards.css`, Thai dictionaries, app route imports/styles and build tests as needed.
 - [x] Verify mobile footer gap and missing static Thai strings from audit; footer copy is 19.19 px at 390 px.
 - [x] Correct flex sizing and audited static translations while preserving concurrent additions.
-- [x] Reduce initial import/font loading overhead and compare built asset sizes; main JS 845.69 → 743.05 kB. Existing >500 kB warning remains.
+- [x] Reduce initial import/font loading overhead and compare built asset sizes; current main JS is 714.29 kB and the existing >500 kB warning remains.
 
 ### Task 6: Acceptance
 
-- [x] Run focused tests, full web suite (1,445/1,445), lint, typecheck/build, contracts and bundle checks (3/3).
-- [x] Inspect EN/TH desktop/mobile behavior with local fixtures and zero unexpected writes: route matrix 128/128 plus 36/36 focused cases.
+- [x] Run focused tests, full web suite (1,533/1,533), lint, typecheck/build, contracts, forecast pagination and bundle checks (3/3).
+- [x] Inspect EN/TH desktop/mobile behavior with local fixtures and zero unexpected writes: route matrix 128/128, first-batch 36/36 and follow-up 24/24 focused cases.
 - [x] Review diff/status and update existing TODO with verified first-batch completion and remaining scope.
 - [x] Report real checks separately from live authentication/database/AI acceptance.
 
-Evidence and batch limitations: `docs/ux/website-remediation.md`. Keep the unfinished tasks above open; this batch does not close all 15 original findings.
+Evidence and limitations: `docs/ux/website-remediation.md`. Remaining production gates (signed Cognito sessions, PostgreSQL integration, deployed workflows, load/CWV data and paid AI acceptance) stay open outside this local plan.

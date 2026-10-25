@@ -19,8 +19,8 @@ afterEach(() => { cleanup(); onlineManager.setOnline(true); vi.unstubAllGlobals(
 async function mount(save: (options: RequestInit) => Promise<Response>, read: () => Promise<Response> = async () => json({ items: [term], next_offset: null })) {
   sessionStorage.setItem("stocksense.organizationId", org);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } });
-  client.setQueryData(["organizations"], { items: [{ id: org, role: "organization_admin" }] });
-  let memberships: unknown = { items: [{ id: org, role: "organization_admin" }] };
+  client.setQueryData(["organizations"], { items: [{ id: org, role: "organization_admin", currency: "THB" }] });
+  let memberships: unknown = { items: [{ id: org, role: "organization_admin", currency: "THB" }] };
   let membershipStatus = 200;
   const fetcher = vi.fn<typeof fetch>(async (input, options) => {
     const url = new URL(String(input), "http://localhost");
@@ -49,7 +49,7 @@ async function fill() {
   if (!screen.queryByRole("dialog", { name: "Save product terms" })?.hasAttribute("open")) fireEvent.click(panel.getByRole("button", { name: "Add supplier terms" }));
   await panel.findByRole("option", { name: "Apple (APPLE)" });
   fireEvent.change(panel.getByLabelText("Catalog product"), { target: { value: product } });
-  for (const [label, value] of [["Unit cost (minor units)", "000175"], ["Minimum order (thousandths)", "2000"], ["Pack multiple (thousandths)", "1000"]]) fireEvent.change(panel.getByLabelText(label), { target: { value } });
+  for (const [label, value] of [["Unit cost (THB per product unit)", "0001.75"], ["Minimum order (product units)", "2"], ["Pack multiple (product units)", "1"]]) fireEvent.change(panel.getByLabelText(label), { target: { value } });
   await waitFor(() => expect(panel.getByRole("button", { name: "Save supplier terms" })).toBeEnabled());
   fireEvent.click(panel.getByRole("button", { name: "Save supplier terms" }));
   return panel;
@@ -74,7 +74,7 @@ it("blocks a batched submit against malformed current terms without losing the n
   fireEvent.click(screen.getByRole("button", { name: "Add supplier terms" }));
   await screen.findByRole("option", { name: "Apple (APPLE)" });
   fireEvent.change(screen.getByLabelText("Catalog product"), { target: { value: product } });
-  for (const [label, value] of [["Unit cost (minor units)", "000175"], ["Minimum order (thousandths)", "2000"], ["Pack multiple (thousandths)", "1000"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  for (const [label, value] of [["Unit cost (THB per product unit)", "0001.75"], ["Minimum order (product units)", "2"], ["Pack multiple (product units)", "1"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
   const form = screen.getByRole("form", { name: "Save supplier terms" });
   await act(async () => {
     client.setQueryData(termsReadKey, { items: null, next_offset: null });
@@ -83,7 +83,7 @@ it("blocks a batched submit against malformed current terms without losing the n
   expect(fetcher.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
   fireEvent.click(await screen.findByRole("button", { name: "Retry saved supplier terms" }));
   await screen.findByRole("cell", { name: "APPLE" });
-  expect(screen.getByLabelText("Unit cost (minor units)")).toHaveValue("000175");
+  expect(screen.getByLabelText("Unit cost (THB per product unit)")).toHaveValue("0001.75");
   fireEvent.submit(screen.getByRole("form", { name: "Save supplier terms" }));
   await screen.findByText("Supplier terms saved.");
 });
@@ -95,7 +95,7 @@ it.each([false, true])("blocks submission while a saved terms refresh is actuall
   fireEvent.click(screen.getByRole("button", { name: "Add supplier terms" }));
   await screen.findByRole("option", { name: "Apple (APPLE)" });
   fireEvent.change(screen.getByLabelText("Catalog product"), { target: { value: product } });
-  for (const [label, value] of [["Unit cost (minor units)", "000175"], ["Minimum order (thousandths)", "2000"], ["Pack multiple (thousandths)", "1000"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  for (const [label, value] of [["Unit cost (THB per product unit)", "0001.75"], ["Minimum order (product units)", "2"], ["Pack multiple (product units)", "1"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
   const form = screen.getByRole("form", { name: "Save supplier terms" });
   held = true;
   if (offline) onlineManager.setOnline(false);
@@ -108,25 +108,25 @@ it.each([false, true])("blocks submission while a saved terms refresh is actuall
   await waitFor(() => expect(finish).toBeDefined());
   await act(async () => { finish(json({ items: [term], next_offset: null })); await refresh; });
   expect(fetcher.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
-  expect(screen.getByLabelText("Unit cost (minor units)")).toHaveValue("000175");
+  expect(screen.getByLabelText("Unit cost (THB per product unit)")).toHaveValue("0001.75");
 });
 
 it("conceals an existing edited snapshot during denied reads and restores its original draft after explicit recovery", async () => {
   let denied = false;
   const { client } = await mount(async () => json(saved), async () => denied ? json({}, 403) : json({ items: [term], next_offset: null }));
   fireEvent.click(screen.getByRole("button", { name: "Edit terms for Apple" }));
-  fireEvent.change(screen.getByLabelText("Unit cost (minor units)"), { target: { value: "000175" } });
+  fireEvent.change(screen.getByLabelText("Unit cost (THB per product unit)"), { target: { value: "0001.75" } });
   denied = true;
   await act(async () => { await client.invalidateQueries({ queryKey: termsReadKey, exact: true }); });
   const readRetry = await screen.findByRole("button", { name: "Retry saved supplier terms" });
   expect(screen.queryByRole("heading", { name: "Edit Apple terms" })).not.toBeInTheDocument();
-  expect(screen.getByLabelText("Unit cost (minor units)")).not.toBeVisible();
+  expect(screen.getByLabelText("Unit cost (THB per product unit)")).not.toBeVisible();
   expect(screen.queryByRole("option", { name: "Apple (APPLE)" })).not.toBeInTheDocument();
   expect(readRetry).toBeEnabled();
   denied = false;
   fireEvent.click(readRetry);
   await screen.findByRole("heading", { name: "Edit Apple terms" });
-  expect(screen.getByLabelText("Unit cost (minor units)")).toHaveValue("000175");
+  expect(screen.getByLabelText("Unit cost (THB per product unit)")).toHaveValue("0001.75");
 });
 
 it("retains an original terms attempt when saved reads become invalid before the late success", async () => {
@@ -146,7 +146,7 @@ it("retains an original terms attempt when saved reads become invalid before the
   broken = false;
   fireEvent.click(screen.getByRole("button", { name: "Retry saved supplier terms" }));
   await screen.findByRole("cell", { name: "APPLE" });
-  expect(screen.getByLabelText("Unit cost (minor units)")).toHaveValue("000175");
+  expect(screen.getByLabelText("Unit cost (THB per product unit)")).toHaveValue("0001.75");
   fireEvent.click(await screen.findByRole("button", { name: "Retry same supplier terms" }));
   await screen.findByText("Supplier terms saved.");
   const posts = fetcher.mock.calls.filter(([, options]) => options?.method === "POST");
@@ -184,8 +184,8 @@ it("locks an uncertain terms replacement and retries the original body/key witho
   const { fetcher } = await mount(async () => ++count === 1 ? json({}, 503) : json(saved));
   const panel = await fill();
   const retry = await panel.findByRole("button", { name: "Retry same supplier terms" });
-  expect(panel.getByLabelText("Unit cost (minor units)")).toBeDisabled();
-  expect(panel.getByLabelText("Unit cost (minor units)")).toHaveValue("000175");
+  expect(panel.getByLabelText("Unit cost (THB per product unit)")).toBeDisabled();
+  expect(panel.getByLabelText("Unit cost (THB per product unit)")).toHaveValue("0001.75");
   expect(panel.getByRole("button", { name: "Edit terms for Apple" })).toBeDisabled();
   expect(panel.getByRole("button", { name: "Previous terms page" })).toBeDisabled();
   fireEvent.click(retry);
@@ -204,15 +204,15 @@ it("keeps the same terms attempt through a workspace remount and subsequent defi
   fireEvent.click(screen.getByRole("button", { name: "Toggle supplier workspace" }));
   fireEvent.click(screen.getByRole("button", { name: "Toggle supplier workspace" }));
   const panel = await open();
-  expect(panel.getByLabelText("Unit cost (minor units)")).toHaveValue("000175");
+  expect(panel.getByLabelText("Unit cost (THB per product unit)")).toHaveValue("0001.75");
   fireEvent.click(panel.getByRole("button", { name: "Retry same supplier terms" }));
   await waitFor(() => expect(fetcher.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(2));
   await waitFor(() => expect(panel.getByRole("button", { name: "Retry same supplier terms" })).toBeEnabled());
-  expect(panel.getByLabelText("Unit cost (minor units)")).toBeDisabled();
+  expect(panel.getByLabelText("Unit cost (THB per product unit)")).toBeDisabled();
   fireEvent.click(panel.getByRole("button", { name: "Retry same supplier terms" }));
   await panel.findByText("Supplier terms saved.");
   expect(new Set(fetcher.mock.calls.filter(([, options]) => options?.method === "POST").map(([, options]) => new Headers(options?.headers).get("Idempotency-Key"))).size).toBe(1);
-  expect(panel.getByLabelText("Unit cost (minor units)")).toHaveValue("");
+  expect(panel.getByLabelText("Unit cost (THB per product unit)")).toHaveValue("");
 });
 
 it("retains an in-flight attempt across remounts, blocks overlap and reconciles late success", async () => {
@@ -224,7 +224,7 @@ it("retains an in-flight attempt across remounts, blocks overlap and reconciles 
   fireEvent.click(screen.getByRole("button", { name: "Toggle supplier workspace" }));
   fireEvent.click(screen.getByRole("button", { name: "Toggle supplier workspace" }));
   const panel = await open();
-  expect(panel.getByLabelText("Unit cost (minor units)")).toBeDisabled();
+  expect(panel.getByLabelText("Unit cost (THB per product unit)")).toBeDisabled();
   fireEvent.submit(panel.getByRole("form", { name: "Save supplier terms" }));
   expect(fetcher.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(1);
   await act(async () => { finish(json(saved)); });
@@ -238,9 +238,9 @@ it("permits correction with a new key after a first definitive rejection", async
   let count = 0;
   const { fetcher } = await mount(async (options) => ++count === 1 ? json({ error: { code: "validation_error" } }, 422) : json({ ...saved, ...JSON.parse(String(options.body)) }));
   const panel = await fill();
-  await waitFor(() => expect(panel.getByLabelText("Unit cost (minor units)")).toBeEnabled());
+  await waitFor(() => expect(panel.getByLabelText("Unit cost (THB per product unit)")).toBeEnabled());
   expect(panel.queryByRole("button", { name: "Retry same supplier terms" })).not.toBeInTheDocument();
-  fireEvent.change(panel.getByLabelText("Unit cost (minor units)"), { target: { value: "190" } });
+  fireEvent.change(panel.getByLabelText("Unit cost (THB per product unit)"), { target: { value: "1.90" } });
   fireEvent.click(panel.getByRole("button", { name: "Save supplier terms" }));
   await panel.findByText("Supplier terms saved.");
   const posts = fetcher.mock.calls.filter(([, options]) => options?.method === "POST");
@@ -254,14 +254,14 @@ it.each([{}, { ...saved, organization_id: "00000000-0000-4000-8000-000000000002"
   const panel = await fill();
   await panel.findByRole("button", { name: "Retry same supplier terms" });
   expect(panel.queryByText("Supplier terms saved.")).not.toBeInTheDocument();
-  expect(panel.getByLabelText("Unit cost (minor units)")).toBeDisabled();
+  expect(panel.getByLabelText("Unit cost (THB per product unit)")).toBeDisabled();
 });
 
 it("blocks retry when catalog membership is unresolved or malformed", async () => {
   const { client, fetcher } = await mount(async () => json({}, 503));
   await fill();
   const retry = await screen.findByRole("button", { name: "Retry same supplier terms" });
-  await act(async () => { client.setQueryData(["organizations"], { items: [{ id: org, role: "organization_admin" }, { id: org, role: "viewer" }] }); });
+  await act(async () => { client.setQueryData(["organizations"], { items: [{ id: org, role: "organization_admin", currency: "THB" }, { id: org, role: "viewer", currency: "THB" }] }); });
   fireEvent.click(retry);
   expect(fetcher.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(1);
 });
@@ -287,11 +287,11 @@ it("retains a late success after authority changes and requires permitted reconc
   const { client, fetcher } = await mount(async () => ++count === 1 ? new Promise<Response>((resolve) => { finish = resolve; }) : json(saved));
   await fill();
   await waitFor(() => expect(finish).toBeDefined());
-  await act(async () => { client.setQueryData(["organizations"], { items: [{ id: org, role: "viewer" }] }); });
+  await act(async () => { client.setQueryData(["organizations"], { items: [{ id: org, role: "viewer", currency: "THB" }] }); });
   await act(async () => { finish(json(saved)); });
   expect(screen.queryByText("Supplier terms saved.")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Save supplier terms" })).not.toBeInTheDocument();
-  await act(async () => { client.setQueryData(["organizations"], { items: [{ id: org, role: "organization_admin" }] }); });
+  await act(async () => { client.setQueryData(["organizations"], { items: [{ id: org, role: "organization_admin", currency: "THB" }] }); });
   const retry = await screen.findByRole("button", { name: "Retry same supplier terms" });
   fireEvent.click(retry);
   await screen.findByText("Supplier terms saved.");
@@ -309,12 +309,12 @@ it("keeps an uncertain terms attempt locked while recovering a malformed saved-p
   broken = true;
   await act(async () => { await client.invalidateQueries({ queryKey: ["supplier-products", org, supplier] }); });
   const readRetry = await panel.findByRole("button", { name: "Retry saved supplier terms" });
-  expect(panel.getByLabelText("Unit cost (minor units)")).toBeDisabled();
+  expect(panel.getByLabelText("Unit cost (THB per product unit)")).toBeDisabled();
   expect(panel.getByRole("button", { name: "Refresh saved supplier terms" })).toBeDisabled();
   broken = false;
   fireEvent.click(readRetry);
   await panel.findByRole("cell", { name: "APPLE" });
-  expect(panel.getByLabelText("Unit cost (minor units)")).toHaveValue("000175");
+  expect(panel.getByLabelText("Unit cost (THB per product unit)")).toHaveValue("0001.75");
   expect(panel.getByRole("button", { name: "Edit terms for Apple" })).toBeDisabled();
   fireEvent.click(panel.getByRole("button", { name: "Retry same supplier terms" }));
   await panel.findByText("Supplier terms saved.");
@@ -323,8 +323,8 @@ it("keeps an uncertain terms attempt locked while recovering a malformed saved-p
 
 it.each([
   [{ error: { code: "request_failed" } }, 503],
-  [{ items: [{ id: org, role: "organization_admin" }, { id: org, role: "viewer" }] }, 200],
-  [{ items: [{ id: org, role: "viewer" }] }, 200],
+  [{ items: [{ id: org, role: "organization_admin", currency: "THB" }, { id: org, role: "viewer", currency: "THB" }] }, 200],
+  [{ items: [{ id: org, role: "viewer", currency: "THB" }] }, 200],
 ] as const)("keeps supplier terms denial after an unsuccessful fresh access response (%j, %s)", async (response, status) => {
   let count = 0;
   const { client, fetcher, setMembershipResponse } = await mount(async () => ++count === 1 ? json({}, 403) : json(saved));
@@ -337,12 +337,12 @@ it.each([
     expect(state?.fetchStatus).toBe("idle");
     if (status === 503) expect(state?.status).toBe("error"); else expect(state?.data).toEqual(response);
   });
-  await act(async () => { client.setQueryData(["organizations"], { items: [{ id: org, role: "organization_admin" }] }); });
+  await act(async () => { client.setQueryData(["organizations"], { items: [{ id: org, role: "organization_admin", currency: "THB" }] }); });
   // Wait for the re-enabled parent editor, then check that the separate denial still blocks sending.
-  await panel.findByLabelText("Unit cost (minor units)");
+  await panel.findByLabelText("Unit cost (THB per product unit)");
   expect(await panel.findByRole("button", { name: "Refresh supplier terms access" })).toBeVisible();
   expect(panel.getByRole("button", { name: "Retry same supplier terms" })).toBeDisabled();
-  setMembershipResponse({ items: [{ id: org, role: "organization_admin" }] });
+  setMembershipResponse({ items: [{ id: org, role: "organization_admin", currency: "THB" }] });
   fireEvent.click(panel.getByRole("button", { name: "Refresh supplier terms access" }));
   await waitFor(() => expect(panel.getByRole("button", { name: "Retry same supplier terms" })).toBeEnabled());
   fireEvent.click(panel.getByRole("button", { name: "Retry same supplier terms" }));

@@ -39,14 +39,15 @@ const history = () => within(screen.getByRole("region", { name: "Saved count his
 it("shows all saved count lines and exact server provenance without additive calculations", async () => {
   const { fetcher } = mount(async () => response([saved()]));
   await screen.findByText("Saved count location 1", { selector: "strong" });
+  expect(history().queryByText(`Count ID: ${identifier(1)}`)).not.toBeInTheDocument();
   expect(history().getByText("Weekly physical reconciliation")).toBeInTheDocument();
   expect(history().getByText("saved-counter")).toBeInTheDocument();
   fireEvent.click(history().getByText("Inspect 2 counted products"));
-  const table = history().getByRole("table", { name: `Counted products for ${identifier(1)}` });
+  const table = history().getByRole("table", { name: "Counted products · Saved count location 1" });
   expect(within(table).getAllByRole("row")).toHaveLength(3);
   expect(within(table).getByRole("cell", { name: /0002 · Counted product 2/ })).toBeInTheDocument();
-  expect(within(table).getByRole("cell", { name: "-1,500" })).toBeInTheDocument();
-  expect(within(table).getByRole("cell", { name: "1,250" })).toBeInTheDocument();
+  expect(within(table).getByRole("cell", { name: "-1.5 product units" })).toBeInTheDocument();
+  expect(within(table).getByRole("cell", { name: "1.25 product units" })).toBeInTheDocument();
   expect(history().queryByRole("button", { name: "Apply snapshot" })).not.toBeInTheDocument();
   expect(fetcher.mock.calls.every(([, options]) => !options?.method || options.method === "GET")).toBe(true);
 });

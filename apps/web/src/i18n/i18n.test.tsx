@@ -38,18 +38,18 @@ it("switches shell and validation immediately while preserving draft and organiz
   await screen.findByRole("option", { name: /Original organization/ });
   await userEvent.click(await screen.findByRole("button", { name: "Add product" }));
   await userEvent.type(screen.getByLabelText("Product name"), "Original product ไทย");
-  const safety = screen.getByLabelText("Safety stock (thousandths)");
-  await userEvent.type(safety, "1.2");
+  const safety = screen.getByLabelText("Safety stock (product units)");
+  await userEvent.type(safety, "1.0001");
   await userEvent.click(screen.getByRole("button", { name: "Create product" }));
-  expect(await screen.findByText("Enter a whole number from 0 to 1000000000000.")).toBeVisible();
+  expect(await screen.findByText("Enter an exact amount within the supported range.")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "TH" }));
   expect(screen.getByRole("button", { name: "แค็ตตาล็อก" })).toBeVisible();
   expect(screen.getByLabelText("ชื่อสินค้า")).toHaveValue("Original product ไทย");
-  expect(screen.getByText("กรอกจำนวนเต็มตั้งแต่ 0 ถึง 1000000000000")).toBeVisible();
+  expect(screen.getByText("กรอกจำนวนที่แน่นอนภายในช่วงที่รองรับ โดยใช้ทศนิยมไม่เกินที่กำหนด")).toBeVisible();
   expect(screen.getByLabelText("องค์กร", { exact: true })).toHaveValue(org);
   expect(document.documentElement.lang).toBe("th");
   expect(localStorage.getItem("stocksense.locale")).toBe("th");
-  expect(screen.getByLabelText("สต็อกสำรอง (หน่วยย่อย 1/1000)")).toHaveValue("1.2");
+  expect(screen.getByLabelText("สต็อกสำรอง (หน่วยสินค้า)")).toHaveValue("1.0001");
 });
 
 it("restores the saved language on a fresh mount and works when storage is blocked", async () => {
@@ -69,4 +69,9 @@ it("restores the saved language on a fresh mount and works when storage is block
 it("keeps invalid calendar dates literal instead of silently changing the saved date", () => {
   expect(formatDate("2026-02-30", "th")).toBe("2026-02-30");
   expect(createTranslator("th")("A future untranslated label")).toBe("A future untranslated label");
+});
+
+it("formats large minor-unit amounts without rounding their exact cents", () => {
+  expect(formatMoney(8999999999999999, "THB", "en")).toBe("THB 89,999,999,999,999.99");
+  expect(formatMoney(-1, "EUR", "en")).toBe("-€0.01");
 });

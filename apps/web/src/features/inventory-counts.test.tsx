@@ -160,10 +160,10 @@ describe("inventory count request", () => {
     await panel.findByRole("option", { name: "Saved apples" });
     fireEvent.change(panel.getByLabelText("Count location"), { target: { value: locationId } });
     fireEvent.change(panel.getByLabelText("Counted product"), { target: { value: productId } });
-    fireEvent.change(panel.getByLabelText("Counted quantity (thousandths)"), { target: { value } });
+    fireEvent.change(panel.getByLabelText("Counted quantity (product units)"), { target: { value } });
     fireEvent.change(panel.getByLabelText("Reconciliation reason"), { target: { value: "Weekly reconciliation" } });
     if (beforeSubmit) act(() => beforeSubmit(client));
-    fireEvent.submit(panel.getByLabelText("Counted quantity (thousandths)").closest("form")!);
+    fireEvent.submit(panel.getByLabelText("Counted quantity (product units)").closest("form")!);
     return panel;
   }
 
@@ -174,15 +174,15 @@ describe("inventory count request", () => {
     expect(submitted).toEqual([]);
   });
 
-  it.each(["", "999999999999.99999", "1000000000001", "1e3", "1.5", "-1", "9007199254740993", " 1 ", "+1", "0".repeat(32) + "1"])("rejects non-exact or out-of-range absolute count %j", async (value) => {
+  it.each(["", "999999999999.99999", "1000000000001", "1e3", "1.0001", "-1", "9007199254740993", " 1 ", "+1", "0".repeat(32) + "1"])("rejects non-exact or out-of-range absolute count %j", async (value) => {
     const submitted: unknown[] = [];
     const panel = await enterCount(value, submitted);
-    expect(await panel.findByText("Enter a whole number of thousandths from 0 to 1000000000000.")).toBeInTheDocument();
+    expect(await panel.findByText("Enter an exact amount within the supported range.")).toBeInTheDocument();
     expect(submitted).toEqual([]);
-    expect(panel.getByLabelText("Counted quantity (thousandths)")).toHaveValue(value);
+    expect(panel.getByLabelText("Counted quantity (product units)")).toHaveValue(value);
   });
 
-  it.each([["0", 0], ["1000000000000", 1000000000000], ["002500", 2500]])("submits exact absolute count %s without additive fields", async (value, expected) => {
+  it.each([["0", 0], ["1000000000", 1000000000000], ["002.500", 2500]])("submits exact absolute count %s without additive fields", async (value, expected) => {
     const submitted: unknown[] = [];
     await enterCount(String(value), submitted);
     await waitFor(() => expect(submitted).toEqual([{
@@ -190,7 +190,7 @@ describe("inventory count request", () => {
       reason: "Weekly reconciliation",
       items: [{ product_id: productId, counted_milli: expected }],
     }]));
-    await waitFor(() => expect(countPanel().getByLabelText("Counted quantity (thousandths)")).toHaveValue(""));
+    await waitFor(() => expect(countPanel().getByLabelText("Counted quantity (product units)")).toHaveValue(""));
   });
 
   it("uses a non-additive counted snapshot payload", () => {

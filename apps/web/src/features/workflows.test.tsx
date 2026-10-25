@@ -79,10 +79,10 @@ describe("goods receipts history UI", () => {
       </QueryClientProvider>
     );
 
-    await userEvent.click(await screen.findByText(`Receipt ${receiptId}`));
+    await userEvent.click(await screen.findByText(/^Receipt · Purchase/));
     expect(screen.getByText("Purchase")).toBeVisible();
-    expect(screen.getByText("3,000")).toBeVisible();
-    expect(screen.getByText("1,000")).toBeVisible();
+    expect(screen.getByRole("cell", { name: "3 product units" })).toBeVisible();
+    expect(screen.getByRole("cell", { name: "1 product units" })).toBeVisible();
     expect(screen.getByText("Damaged packaging / moisture")).toBeVisible();
   });
 });

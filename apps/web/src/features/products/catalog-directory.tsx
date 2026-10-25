@@ -97,12 +97,16 @@ function Directory({ organizationId, resource, onSelect, selectedID }: { organiz
           </Select>
         </div>
         {resource === "products" && <CatalogCategoryFilter organizationId={organizationId} value={draftCategory} onChange={setDraftCategory} />}
-        <div className="form-actions collection-submit">
-          <button type="submit" className="button"><Search size={16} aria-hidden="true" />{tr("Apply filters")}</button>
-          <button type="button" className="secondary-button" disabled={!draftSearch && !search && !draftCategory && !category && draftStatus === "active" && status === "active"} onClick={() => { setDraftSearch(""); setSearch(""); setDraftCategory(""); setCategory(""); setDraftStatus("active"); setStatus("active"); setSearchError(false); setOffset(0); }}><RotateCcw size={16} aria-hidden="true" />{tr("Clear filters")}</button>
+        <div className="collection-footer">
+          <div className="form-actions collection-submit">
+            <button type="submit" className="button"><Search size={16} aria-hidden="true" />{tr("Apply filters")}</button>
+            <button type="button" className="secondary-button" disabled={!draftSearch && !search && !draftCategory && !category && draftStatus === "active" && status === "active"} onClick={() => { setDraftSearch(""); setSearch(""); setDraftCategory(""); setCategory(""); setDraftStatus("active"); setStatus("active"); setSearchError(false); setOffset(0); }}><RotateCcw size={16} aria-hidden="true" />{tr("Clear filters")}</button>
+          </div>
+          <div className="collection-footer-copy">
+            <p id={`${searchID}-help`} className="field-help filter-help collection-help">{tr("Press Enter or Search to apply all filters.")}</p>
+            {searchError && <p id={`${searchID}-error`} role="alert"><Text value="Use at most 200 characters for supplier search." /></p>}
+          </div>
         </div>
-        <p id={`${searchID}-help`} className="field-help filter-help collection-help">{tr("Press Enter or Search to apply all filters.")}</p>
-        {searchError && <p id={`${searchID}-error`} role="alert"><Text value="Use at most 200 characters for supplier search." /></p>}
       </form>
       {search && <p aria-live="polite">{tr("Search results for “{p0}”", { p0: search })}</p>}
       {busy ? <p role="status">{tr(label.loading)}</p>

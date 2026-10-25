@@ -9,8 +9,10 @@
 .app-shell .collection-tools > * { min-width: 0; }
 .app-shell .collection-tools label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
 .app-shell .collection-tools .catalog-category-filter { margin: 0; }
-.app-shell .collection-tools .collection-submit { grid-column: 1 / -1; margin: 0; }
-.app-shell .collection-tools .collection-help, .app-shell .collection-tools > [role="alert"] { grid-column: 1 / -1; margin: 0; }
+.app-shell .collection-tools .collection-footer { align-items: center; display: flex; flex-wrap: wrap; gap: 16px 24px; grid-column: 1 / -1; justify-content: space-between; margin: 0; }
+.app-shell .collection-tools .collection-submit { margin: 0; }
+.app-shell .collection-tools .collection-footer-copy { flex: 1 1 22rem; min-width: 0; }
+.app-shell .collection-tools .collection-help, .app-shell .collection-tools .collection-footer-copy > [role="alert"] { margin: 0; }
 .app-shell .collection-tools .pagination-bar { gap: 6px; justify-content: flex-start; margin-top: 12px; }
 .app-shell .collection-tools .pagination-bar button { font-size: 12px; padding-inline: 10px; }
 .app-shell .collection-tools .field-help { font-size: 12px; }
@@ -40,5 +42,6 @@
   .app-shell .collection-tools, .app-shell .selected-record .metadata-details { grid-template-columns: minmax(0, 1fr); }
   .app-shell .workspace-filter-form { grid-template-columns: minmax(0, 1fr); }
   .app-shell .collection-tools { padding: 12px; }
+  .app-shell .collection-tools .collection-footer { align-items: stretch; flex-direction: column; gap: 12px; }
   .app-shell .collection-submit > button { flex: 1 1 100px; }
 }

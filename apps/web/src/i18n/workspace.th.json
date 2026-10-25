@@ -4,5 +4,10 @@
   "View details for {p0}": "ดูรายละเอียด {p0}",
   "View details": "ดูรายละเอียด",
   "Product details saved.": "บันทึกรายละเอียดสินค้าแล้ว",
+  "Organize products into reusable groups for filtering and planning.": "จัดสินค้าเป็นกลุ่มที่นำกลับมาใช้ได้สำหรับการกรองและการวางแผน",
+  "Create and maintain reusable product groups for catalog filtering and planning.": "สร้างและดูแลกลุ่มสินค้าที่นำกลับมาใช้ได้สำหรับการกรองแค็ตตาล็อกและการวางแผน",
+  "Review supplier prices and ordering constraints for saved supplier-product pairs.": "ตรวจสอบราคาและเงื่อนไขการสั่งซื้อของคู่ผู้จำหน่ายและสินค้าที่บันทึกไว้",
+  "Browse, search, and manage products used for inventory and planning.": "เรียกดู ค้นหา และจัดการสินค้าที่ใช้กับสต็อกและการวางแผน",
+  "Browse, search, and manage suppliers used for purchasing.": "เรียกดู ค้นหา และจัดการผู้จำหน่ายที่ใช้ในการจัดซื้อ",
   "Search supplier names, then choose a saved supplier to view its terms.": "ค้นหาชื่อผู้จำหน่าย แล้วเลือกผู้จำหน่ายที่บันทึกไว้เพื่อดูเงื่อนไข"
 }

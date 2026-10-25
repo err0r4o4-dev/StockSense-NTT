@@ -49,7 +49,6 @@ export function CatalogCategoryFilter({ organizationId, value, onChange }: { org
     {busy ? <p role="status"><Text value="Loading category choices…" /></p>
       : query.isError ? <div role="alert" className="form-error"><p>{denied ? tr("Permission required") : tr("Unable to load this data")}</p><button type="button" className="secondary-button" onClick={() => void query.refetch()}><Text value="Retry category choices" /></button></div>
         : <>
-          {!choices.length && <p><Text value="No categories on this choice page." /></p>}
           {(offset > 0 || query.data.items.length === pageSize + 1) && <>
             <p className="field-help"><Text value="Category choices have their own pages. Changing choices pages keeps the product filter." /></p>
             <PaginationBar label={tr("Category choices")} page={Math.floor(offset / pageSize) + 1} previousDisabled={offset === 0} nextDisabled={query.data.items.length !== pageSize + 1 || offset >= maximumOffset} onPrevious={() => setOffset(Math.max(0, offset - pageSize))} onNext={() => setOffset(Math.min(maximumOffset, offset + pageSize))} previousLabel={<Text value="Previous category choices" />} nextLabel={<Text value="Next category choices" />} pageLabel={<Text value="Page" />} />

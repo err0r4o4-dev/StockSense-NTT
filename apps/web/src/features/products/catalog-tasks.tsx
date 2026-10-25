@@ -12,6 +12,7 @@ import { CategoryManagementForms, useCategoryManagement } from "./product-catego
 import { useCategoryMetadataRead } from "./category-metadata-read";
 import { MetadataPager } from "./metadata-pager";
 import { TaskCreationPage } from "../../task-creation-page";
+import { SectionHeader } from "../../ui/operational-primitives";
 
 function Categories() {
   const { organizationId } = useOrganization();
@@ -22,7 +23,7 @@ function Categories() {
   const management = useCategoryManagement(organizationId, canWrite, categories.ready);
   if (!organizationId) return <p role="status"><Text value="Select an organization to manage categories." /></p>;
   return <section className="panel">
-    <h2><Text value="Categories" /></h2>
+    <SectionHeader title={<Text value="Categories" />} description={<Text value="Organize products into reusable groups for filtering and planning." />} />
     {categories.busy ? <p role="status"><Text value="Loading categories…" /></p> : !categories.visible ? <div role="alert"><Text value="Unable to load categories." /><button onClick={() => void categories.retry()}><Text value="Retry" /></button></div> : <>
       <ul className="metadata-list">{categories.data!.items.slice(0, 20).map((category) => <li key={category.id}>{category.name}{canWrite && <button className="secondary-button" disabled={management.locked} onClick={() => management.select(category)}><Text value="Rename category" /></button>}</li>)}</ul>
       {!categories.data!.items.length && <p><Text value="No categories on this page." /></p>}
@@ -37,10 +38,10 @@ export function CatalogTasks({ view }: { view: string }) {
   const [selectedID, select] = useState("");
   const detail = useRef<HTMLElement>(null);
   useEffect(() => { if (selectedID) detail.current?.focus(); }, [selectedID]);
-  if (view === "categories") return <Page title="Product categories"><Categories /></Page>;
-  if (view === "supplier-terms") return <Page title="Supplier catalog terms"><SupplierCatalog /></Page>;
+  if (view === "categories") return <Page title="Product categories" description="Create and maintain reusable product groups for catalog filtering and planning."><Categories /></Page>;
+  if (view === "supplier-terms") return <Page title="Supplier catalog terms" description="Review supplier prices and ordering constraints for saved supplier-product pairs."><SupplierCatalog /></Page>;
   const product = view === "products";
-  return <TaskCreationPage title={product ? "Products" : "Suppliers"} actionLabel={product ? "Add product" : "Add supplier"} creation={<CatalogCreation noun={product ? "product" : "supplier"} />}>
+  return <TaskCreationPage title={product ? "Products" : "Suppliers"} description={product ? "Browse, search, and manage products used for inventory and planning." : "Browse, search, and manage suppliers used for purchasing."} actionLabel={product ? "Add product" : "Add supplier"} creation={<CatalogCreation noun={product ? "product" : "supplier"} />}>
     <CatalogDirectory resource={product ? "products" : "suppliers"} onSelect={select} selectedID={selectedID} />
     {selectedID && <section ref={detail} tabIndex={-1} className="selected-record" aria-label={tr(product ? "Product details" : "Supplier details")}>
       {product ? <SelectedProductMetadata key={selectedID} productID={selectedID} /> : <SupplierCatalog detailsOnly selectedSupplierID={selectedID} />}

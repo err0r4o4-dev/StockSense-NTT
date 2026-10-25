@@ -1,0 +1,9 @@
+{
+  "organization_id": "956c2adc-2f0d-47c4-8efc-26f13bd2dd7c",
+  "branch_id": "bdaee5d0-98ca-4f8a-be9c-cc9c71fa1f52",
+  "source": "Synthetic video demo / CM-01 / 54 days / v1",
+  "rows": 162,
+  "payload_sha256": "dc8a9632ef19c5c890de3abec6ff57b8199be83690ca156e67a0481284115c8f",
+  "idempotency_key": "fe49f62e-7f23-4f15-af0d-c29ad3afb70d",
+  "created_at": "2026-10-25T14:47:48.087Z"
+}

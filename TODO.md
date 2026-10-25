@@ -6,7 +6,12 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 
 ## Open delivery work
 
+### Requested latest staging deployment
+- [x] Prepare frontend/API artifacts from committed source `4ba0ca93faf5de44bd43b80a32511b93ae3219f9`; web 1,546/1,546, Chromium 8/8, lint/typecheck/build/contracts, publisher/bundle checks, Go vet and full PostgreSQL race suite pass. Existing snapshot and prior API artifact are identified; migrations are unchanged from the prior release. Evidence: `.local/deploy-latest-20261025/`.
+- [?] Publish frontend/API to existing AWS staging account `163362228763`, region `ap-southeast-1`, then verify delivery/auth/runtime. Automatic approval review rejected uploading proprietary API source/artifact and creating the change set without explicit source/destination approval; resume after the user confirms commit `4ba0ca9` and the staging destinations in `docs/deployment/latest-staging-release-2026-10-25.md`. No cloud write occurred. No retail imports or operational-data changes are included.
+
 ### Synthetic video demonstration pack
+- [/] Import the authorized synthetic pack into a separate `StockSense Video Demo THB` organization through normal signed application routes; reconcile saved catalog, baseline stock, 324 observations and available forecasts after reload. Do not modify observed retailer organizations or auto-approve operational documents.
 - [x] Prepare isolated synthetic video master data, 324 sales rows (six 54-day series), baseline stock and purchase/transfer/replenishment/count scenarios in `docs/demo/stocksense-demo-pack`; existing observed retail data and application source preserved.
 - [x] Run the actual local worker on all six series; validate both 162-row files through the actual web parser, reconcile scenario arithmetic and package the Thai setup/workflow/video guides. ZIP: 34 files, all manifest hashes and ZIP CRC verified. Commands, initial draft corrections and unrun Cognito/API/database/AWS acceptance: `docs/demo/stocksense-demo-pack/verification.th.md`. No live imports or business mutations.
 

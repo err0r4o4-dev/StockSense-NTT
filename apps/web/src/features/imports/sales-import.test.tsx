@@ -372,10 +372,10 @@ it("allows inspecting mapped rows beyond the first preview page before importing
   const rows = Array.from({ length: 21 }, (_, index) => `source-${index + 1},${product},2026-01-01,${index}`);
   await review(`source_id,product_id,date,quantity_milli\n${rows.join("\n")}`);
   expect(screen.getByRole("table", { name: "Reviewed sales rows" })).not.toHaveTextContent("source-21");
-  await userEvent.click(screen.getByRole("button", { name: "Next review rows" }));
+  await userEvent.click(screen.getByRole("button", { name: "Next page" }));
   expect(screen.getByRole("table", { name: "Reviewed sales rows" })).toHaveTextContent("source-21");
-  expect(screen.getByRole("button", { name: "Next review rows" })).toBeDisabled();
-  await userEvent.click(screen.getByRole("button", { name: "Previous review rows" }));
+  expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+  await userEvent.click(screen.getByRole("button", { name: "Previous page" }));
   expect(screen.getByRole("table", { name: "Reviewed sales rows" })).toHaveTextContent("source-1");
 });
 

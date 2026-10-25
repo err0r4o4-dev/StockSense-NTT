@@ -41,7 +41,7 @@ export function ForecastHistory({ organizationId }: { organizationId: string }) 
               <p aria-live="polite">{t("Forecasts")} {formatNumber(offset + 1, locale)}–{formatNumber(offset + query.data.items.length, locale)} {t("in server order. No total count is provided.")}</p>
               <ForecastRows items={query.data.items} />
             </>}
-            <PaginationBar label={t("Forecast history pages")} page={Math.floor(offset / pageSize) + 1} previousDisabled={query.isFetching || offset === 0} nextDisabled={query.isFetching || query.data.next_offset === null} onPrevious={() => setOffset(Math.max(0, offset - pageSize))} onNext={() => { if (query.data.next_offset !== null) setOffset(query.data.next_offset); }} previousLabel={<Text value="Previous page" />} nextLabel={<Text value="Next page" />} pageLabel={<Text value="Page" />} />
+            <PaginationBar label={t("Forecast history pages")} page={Math.floor(offset / pageSize) + 1} previousDisabled={query.isFetching || offset === 0} nextDisabled={query.isFetching || query.data.next_offset === null} onPrevious={() => setOffset(Math.max(0, offset - pageSize))} onNext={() => { if (query.data.next_offset !== null) setOffset(query.data.next_offset); }} />
           </>}
   </section>;
 }

@@ -12,5 +12,4 @@
 .sales-import p, .sales-import li { line-height: 1.6; max-width: 75ch; overflow-wrap: anywhere; }
 .sales-import td { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .sales-import-review .button { margin-top: 1rem; }
-.sales-import-pagination { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
 @media (max-width: 640px) { .sales-import-fields { grid-template-columns: 1fr; } .sales-file-state { grid-column: auto; } }

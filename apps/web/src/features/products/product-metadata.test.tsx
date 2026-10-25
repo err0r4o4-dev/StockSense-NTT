@@ -261,12 +261,12 @@ describe("ProductMetadata", () => {
     await selectApples();
     await screen.findByText("0019");
     expect(screen.queryByText("0020")).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "More barcodes" }));
+    await userEvent.click(within(screen.getByRole("navigation", { name: "barcodes" })).getByRole("button", { name: "Next page" }));
     expect(await screen.findByText("0020")).toBeVisible();
     expect(screen.queryByText("0019")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "More barcodes" })).not.toBeInTheDocument();
+    expect(within(screen.getByRole("navigation", { name: "barcodes" })).getByRole("button", { name: "Next page" })).toBeDisabled();
     expect(fetch.mock.calls.some(([url]) => String(url).includes("offset=20"))).toBe(true);
-    await userEvent.click(screen.getByRole("button", { name: "Previous barcodes" }));
+    await userEvent.click(within(screen.getByRole("navigation", { name: "barcodes" })).getByRole("button", { name: "Previous page" }));
     expect(await screen.findByText("0019")).toBeVisible();
   });
 
@@ -288,7 +288,7 @@ describe("ProductMetadata", () => {
     fireEvent.change(screen.getByLabelText("Unit name"), { target: { value: "unsaved carton" } });
     fireEvent.click(dialog.getByRole("button", { name: "Add barcode" }));
     await screen.findByRole("button", { name: "Retry same barcode creation" });
-    fireEvent.click(screen.getByRole("button", { name: "More barcodes" }));
+    fireEvent.click(within(screen.getByRole("navigation", { name: "barcodes" })).getByRole("button", { name: "Next page" }));
     await screen.findByText("0020");
     fireEvent.click(screen.getByRole("button", { name: "First page barcodes" }));
     await screen.findByText("0019");

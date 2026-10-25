@@ -147,7 +147,7 @@ function OrganizationReplenishments({ view }: { view?: string } = {}) {
         <div><strong>{String(row.source_name || tr("Location name unavailable"))} → {String(row.destination_name || tr("Location name unavailable"))}</strong><details><summary>{tr("Technical details")}</summary><p className="resource-id">{String(row.id)}</p></details><StatusBadge value={String(row.status ?? "draft")} /></div>
         <div className="count-actions"><ReplenishmentAction row={row} operation="confirm" /><ReplenishmentAction row={row} operation="cancel" /></div>
       </div>)}</div>}</DataState>
-      {rows.isSuccess && <PaginationBar label={tr("Replenishment tasks")} page={Math.floor(offset / 20) + 1} previousDisabled={rows.isFetching || offset === 0} nextDisabled={rows.isFetching || rows.data.items.length <= 20 || offset >= 100000} onPrevious={() => setOffset(Math.max(0, offset - 20))} onNext={() => setOffset(Math.min(100000, offset + 20))} previousLabel={<Text value="Previous page" />} nextLabel={<Text value="Next page" />} pageLabel={<Text value="Page" />} />}
+      {rows.isSuccess && <PaginationBar label={tr("Replenishment tasks")} page={Math.floor(offset / 20) + 1} previousDisabled={rows.isFetching || offset === 0} nextDisabled={rows.isFetching || rows.data.items.length <= 20 || offset >= 100000} onPrevious={() => setOffset(Math.max(0, offset - 20))} onNext={() => setOffset(Math.min(100000, offset + 20))} />}
     </section>}
   </Page>;
 }

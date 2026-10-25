@@ -47,7 +47,7 @@ it.each(["products", "suppliers"] as const)("automatically searches %s after typ
   const { fetcher } = mount(async (kind, offset, _options, search) => json({ items: search ? [row(kind, 99)] : offset ? [row(kind, 21)] : rows(kind) }));
   const view = directory(resource);
   await view.findByText(`${titles[resource]} 1–20`);
-  fireEvent.click(view.getByRole("button", { name: `Next ${resource} page` }));
+  fireEvent.click(within(view.getByRole("navigation", { name: /directory/ })).getByRole("button", { name: "Next page" }));
   await view.findByText(`${titles[resource]} 21–21`);
   const input = view.getByRole("searchbox");
   input.focus();
@@ -132,7 +132,7 @@ it("submits product SKU/name search with its exact pattern and selected category
   fireEvent.change(view.getByLabelText("Filter products by category"), { target: { value: categoryRow().id } });
   fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText("Products 1–20");
-  fireEvent.click(view.getByRole("button", { name: "Next products page" }));
+  fireEvent.click(within(view.getByRole("navigation", { name: /directory/ })).getByRole("button", { name: "Next page" }));
   await view.findByText("Products 21–40");
   const before = fetcher.mock.calls.length;
   fireEvent.change(view.getByLabelText("Search product SKU or name"), { target: { value: "  ไทย %_ & SKU  " } });
@@ -178,7 +178,7 @@ it("preserves product search across pages/category/locale and resets it for a di
   fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText('Search results for “SKU_”');
   await view.findByText("Products 1–20");
-  fireEvent.click(view.getByRole("button", { name: "Next products page" }));
+  fireEvent.click(within(view.getByRole("navigation", { name: /directory/ })).getByRole("button", { name: "Next page" }));
   await view.findByText("Products 21–21");
   expect(String(fetcher.mock.calls.at(-1)?.[0])).toContain("search=SKU_");
   fireEvent.change(view.getByLabelText("Filter products by category"), { target: { value: categoryRow().id } });
@@ -223,17 +223,17 @@ it("filters products on the server using a category beyond the first choice page
     async (offset) => json({ items: offset ? [categoryRow(21)] : Array.from({ length: 21 }, (_, index) => categoryRow(index + 1)) }));
   const view = directory("products");
   await view.findByText("Products 1–20");
-  fireEvent.click(view.getByRole("button", { name: "Next products page" }));
+  fireEvent.click(within(view.getByRole("navigation", { name: /directory/ })).getByRole("button", { name: "Next page" }));
   await view.findByText("Products 21–21");
   expect(view.queryByRole("option", { name: "Category 21" })).not.toBeInTheDocument();
-  fireEvent.click(view.getByRole("button", { name: "Next category choices" }));
+  fireEvent.click(within(view.getByRole("navigation", { name: "Category choices" })).getByRole("button", { name: "Next page" }));
   await view.findByRole("option", { name: "Category 21" });
   fireEvent.change(view.getByLabelText("Filter products by category"), { target: { value: categoryRow(21).id } });
   fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText("Products saved 99");
   expect(view.getByText("Products 1–1")).toBeVisible();
   expect(fetcher.mock.calls.some(([url]) => String(url).includes(`category_id=${categoryRow(21).id}`) && String(url).includes("offset=0"))).toBe(true);
-  fireEvent.click(view.getByRole("button", { name: "Previous category choices" }));
+  fireEvent.click(within(view.getByRole("navigation", { name: "Category choices" })).getByRole("button", { name: "Previous page" }));
   await view.findByRole("option", { name: "Category 1" });
   expect(view.getByLabelText("Filter products by category")).toHaveValue(categoryRow(21).id);
   fireEvent.click(view.getByRole("button", { name: "Refresh products directory" }));
@@ -330,7 +330,7 @@ it("submits a supplier server search from the first page without filtering a cac
   const { fetcher } = mount(async (resource, offset, _options, search) => json({ items: search ? [row(resource, 99)] : offset ? [row(resource, 21)] : rows(resource) }));
   const view = directory("suppliers");
   await view.findByText("Suppliers 1–20");
-  fireEvent.click(view.getByRole("button", { name: "Next suppliers page" }));
+  fireEvent.click(within(view.getByRole("navigation", { name: /directory/ })).getByRole("button", { name: "Next page" }));
   await view.findByText("Suppliers 21–21");
   const before = fetcher.mock.calls.length;
   fireEvent.change(view.getByLabelText("Search supplier names"), { target: { value: "  ไทย %_ & Vendor  " } });
@@ -354,7 +354,7 @@ it("keeps search across pages and refresh, and clears it explicitly", async () =
   fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText('Search results for “Vendor”');
   await view.findByText("Suppliers 1–20");
-  fireEvent.click(view.getByRole("button", { name: "Next suppliers page" }));
+  fireEvent.click(within(view.getByRole("navigation", { name: /directory/ })).getByRole("button", { name: "Next page" }));
   await view.findByText("Suppliers 21–21");
   expect(String(fetcher.mock.calls.at(-1)?.[0])).toContain("search=Vendor");
   fireEvent.click(view.getByRole("button", { name: "Refresh suppliers directory" }));
@@ -436,8 +436,8 @@ it.each<Resource>(["products", "suppliers"])("requests a bounded tenant-owned %s
   await view.findByText(`${titles[resource]} saved 20`);
   expect(view.queryByText(`${titles[resource]} saved 21`)).not.toBeInTheDocument();
   expect(view.getAllByRole("row")).toHaveLength(21);
-  expect(view.getByRole("button", { name: `Previous ${resource} page` })).toBeDisabled();
-  expect(view.getByRole("button", { name: `Next ${resource} page` })).toBeEnabled();
+  expect(within(view.getByRole("navigation", { name: /directory/ })).getByRole("button", { name: "Previous page" })).toBeDisabled();
+  expect(within(view.getByRole("navigation", { name: /directory/ })).getByRole("button", { name: "Next page" })).toBeEnabled();
   expect(view.getByText(`${titles[resource]} 1–20`)).toBeVisible();
   const request = fetcher.mock.calls.find(([url]) => String(url) === `/api/v1/${resource}?limit=21&offset=0`);
   expect(request).toBeDefined();
@@ -450,13 +450,13 @@ it("pages product and supplier directories independently and refreshes the lates
   const { fetcher } = mount(async (resource, offset) => json({ items: offset ? [row(resource, 21)] : rows(resource) }));
   await directory("products").findByText("Products 1–20");
   await directory("suppliers").findByText("Suppliers 1–20");
-  fireEvent.click(directory("products").getByRole("button", { name: "Next products page" }));
+  fireEvent.click(directory("products").getByRole("button", { name: "Next page" }));
   await directory("products").findByText("Products 21–21");
-  expect(directory("products").getByRole("button", { name: "Next products page" })).toBeDisabled();
+  expect(directory("products").getByRole("button", { name: "Next page" })).toBeDisabled();
   expect(directory("suppliers").getByText("Suppliers 1–20")).toBeVisible();
-  fireEvent.click(directory("products").getByRole("button", { name: "Previous products page" }));
+  fireEvent.click(directory("products").getByRole("button", { name: "Previous page" }));
   await directory("products").findByText("Products 1–20");
-  fireEvent.click(directory("products").getByRole("button", { name: "Next products page" }));
+  fireEvent.click(directory("products").getByRole("button", { name: "Next page" }));
   await directory("products").findByText("Products 21–21");
   fireEvent.click(directory("products").getByRole("button", { name: "Refresh products directory" }));
   await directory("products").findByText("Products 1–20");
@@ -466,16 +466,16 @@ it("pages product and supplier directories independently and refreshes the lates
 it.each<Resource>(["products", "suppliers"])("does not invent another %s page when exactly 20 terminal rows are returned", async (resource) => {
   mount(async (noun) => json({ items: rows(noun, 20) }));
   await directory(resource).findByText(`${titles[resource]} 1–20`);
-  expect(directory(resource).getByRole("button", { name: `Next ${resource} page` })).toBeDisabled();
+  expect(directory(resource).getByRole("button", { name: "Next page" })).toBeDisabled();
 });
 
 it("retains previous-page recovery when a later offset becomes empty", async () => {
   mount(async (resource, offset) => json({ items: offset ? [] : rows(resource) }));
   await directory("products").findByText("Products 1–20");
-  fireEvent.click(directory("products").getByRole("button", { name: "Next products page" }));
+  fireEvent.click(directory("products").getByRole("button", { name: "Next page" }));
   await directory("products").findByText("No products on this page.");
-  expect(directory("products").getByRole("button", { name: "Previous products page" })).toBeEnabled();
-  expect(directory("products").getByRole("button", { name: "Next products page" })).toBeDisabled();
+  expect(directory("products").getByRole("button", { name: "Previous page" })).toBeEnabled();
+  expect(directory("products").getByRole("button", { name: "Next page" })).toBeDisabled();
 });
 
 it.each<Resource>(["products", "suppliers"])("conceals %s rows while fetching and after denial, then recovers through explicit retry", async (resource) => {
@@ -513,7 +513,7 @@ it("aborts old tenant reads, resets both offsets and ignores late old responses"
     return json({ items: org === organization ? rows(resource) : [row(resource, 99, org)] });
   });
   await directory("products").findByText("Products 1–20");
-  fireEvent.click(directory("products").getByRole("button", { name: "Next products page" }));
+  fireEvent.click(directory("products").getByRole("button", { name: "Next page" }));
   await waitFor(() => expect(finish).toBeDefined());
   const old = fetcher.mock.calls.find(([url]) => String(url) === "/api/v1/products?limit=21&offset=20");
   fireEvent.click(screen.getByRole("button", { name: "Switch directory tenant" }));
@@ -548,10 +548,10 @@ it.each(["missing items", "oversized", "duplicate IDs", "invalid ID", "invalid q
 it("keeps paging usable and preserves its position when switching Thai/English", async () => {
   mount(async (resource, offset) => json({ items: offset ? [row(resource, 21)] : rows(resource) }));
   await directory("products").findByText("Products 1–20");
-  fireEvent.click(directory("products").getByRole("button", { name: "Next products page" }));
+  fireEvent.click(directory("products").getByRole("button", { name: "Next page" }));
   await directory("products").findByText("Products 21–21");
   fireEvent.click(screen.getByRole("button", { name: "TH" }));
   const view = within(screen.getByRole("region", { name: "รายการสินค้า" }));
   expect(view.getByText("สินค้า 21–21")).toBeVisible();
-  expect(view.getByRole("button", { name: "สินค้าหน้าก่อนหน้า" })).toBeEnabled();
+  expect(view.getByRole("button", { name: "ย้อนกลับ" })).toBeEnabled();
 });

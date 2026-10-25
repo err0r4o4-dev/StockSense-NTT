@@ -9,8 +9,7 @@
 .app-shell .collection-tools > * { min-width: 0; }
 .app-shell .collection-tools label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
 .app-shell .collection-tools .catalog-category-filter { margin: 0; }
-.app-shell .collection-tools .pagination-bar { gap: 6px; justify-content: flex-start; margin-top: 12px; }
-.app-shell .collection-tools .pagination-bar button { font-size: 12px; padding-inline: 10px; }
+.app-shell .collection-tools .pagination-bar { margin-top: 12px; }
 .app-shell .collection-tools .field-help { font-size: 12px; }
 .app-shell .selected-record { min-width: 0; scroll-margin-top: 110px; }
 .app-shell .selected-record:focus { outline: 2px solid var(--ss-primary-deep); outline-offset: 4px; border-radius: 14px; }

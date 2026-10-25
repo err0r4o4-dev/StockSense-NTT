@@ -187,7 +187,7 @@ it("locks an uncertain terms replacement and retries the original body/key witho
   expect(panel.getByLabelText("Unit cost (THB per product unit)")).toBeDisabled();
   expect(panel.getByLabelText("Unit cost (THB per product unit)")).toHaveValue("0001.75");
   expect(panel.getByRole("button", { name: "Edit terms for Apple" })).toBeDisabled();
-  expect(panel.getByRole("button", { name: "Previous terms page" })).toBeDisabled();
+  expect(panel.getByRole("button", { name: "Previous page" })).toBeDisabled();
   fireEvent.click(retry);
   await panel.findByText("Supplier terms saved.");
   const posts = fetcher.mock.calls.filter(([, options]) => options?.method === "POST");

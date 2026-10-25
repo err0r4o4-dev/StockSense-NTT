@@ -44,7 +44,7 @@ it("searches the server across pages with literal Thai and symbols, and resets p
     return response(Array.from({ length: 21 }, (_, index) => ({ ...saved, product_id: `00000000-0000-4000-8000-${String(index + 10).padStart(12, "0")}` })));
   });
   await screen.findByRole("table", { name: "Saved inventory balances" });
-  await userEvent.click(within(region()).getByRole("button", { name: "Older balances" }));
+  await userEvent.click(within(region()).getByRole("button", { name: "Next page" }));
   await userEvent.type(within(region()).getByRole("searchbox", { name: "Search stock" }), "ข้าว_%");
   expect(await screen.findByText("Match beyond the first page")).toBeVisible();
   await userEvent.selectOptions(within(region()).getByLabelText("Sort stock"), "available_asc");
@@ -54,7 +54,7 @@ it("searches the server across pages with literal Thai and symbols, and resets p
   expect(params.get("search")).toBe("ข้าว_%");
   expect(params.get("sort")).toBe("available_asc");
   expect(params.get("offset")).toBe("0");
-  expect(within(region()).getByRole("button", { name: "Newer balances" })).toBeDisabled();
+  expect(within(region()).getByRole("button", { name: "Previous page" })).toBeDisabled();
   await userEvent.click(within(region()).getByRole("button", { name: "Clear filters" }));
   expect(within(region()).getByRole("searchbox", { name: "Search stock" })).toHaveValue("");
   expect(within(region()).getByLabelText("Sort stock")).toHaveValue("sku");
@@ -112,10 +112,10 @@ it("pages composite product/location balances with a sentinel and no invented to
   const table = await screen.findByRole("table", { name: "Saved inventory balances" });
   expect(within(table).getAllByRole("row")).toHaveLength(21);
   expect(table).not.toHaveTextContent("Balance 21");
-  await userEvent.click(within(region()).getByRole("button", { name: "Older balances" }));
+  await userEvent.click(within(region()).getByRole("button", { name: "Next page" }));
   expect(await screen.findByRole("cell", { name: /Older balance/ })).toBeVisible();
-  expect(within(region()).getByRole("button", { name: "Older balances" })).toBeDisabled();
-  await userEvent.click(within(region()).getByRole("button", { name: "Newer balances" }));
+  expect(within(region()).getByRole("button", { name: "Next page" })).toBeDisabled();
+  await userEvent.click(within(region()).getByRole("button", { name: "Previous page" }));
   expect(await screen.findByRole("cell", { name: /^Balance 1 00001/ })).toBeVisible();
 });
 
@@ -177,22 +177,22 @@ it("resets tenant paging and ignores a late previous-tenant response", async () 
     return response(Array.from({ length: 21 }, (_, index) => ({ ...saved, product_id: `00000000-0000-4000-8000-${String(index + 10).padStart(12, "0")}` })));
   });
   await screen.findByRole("table", { name: "Saved inventory balances" });
-  await userEvent.click(within(region()).getByRole("button", { name: "Older balances" }));
+  await userEvent.click(within(region()).getByRole("button", { name: "Next page" }));
   await userEvent.click(screen.getByRole("button", { name: "Switch balance tenant" }));
   expect(await screen.findByText(/Current tenant balance/)).toBeVisible();
   expect(oldSignal?.aborted).toBe(true);
   await act(async () => resolveOld(response([{ ...saved, product_name: "Late old tenant" }])));
   expect(region()).not.toHaveTextContent("Late old tenant");
-  expect(within(region()).getByRole("button", { name: "Newer balances" })).toBeDisabled();
+  expect(within(region()).getByRole("button", { name: "Previous page" })).toBeDisabled();
 });
 
 it("invalidates a fresh cached first page when refreshing from an empty older page", async () => {
   let latest = false;
   const { fetcher } = mount(async (url) => response(url.includes("offset=20") ? [] : latest ? [{ ...saved, product_name: "Updated saved balance" }] : Array.from({ length: 21 }, (_, index) => ({ ...saved, product_id: `00000000-0000-4000-8000-${String(index + 10).padStart(12, "0")}` }))));
   await screen.findByRole("table", { name: "Saved inventory balances" });
-  await userEvent.click(within(region()).getByRole("button", { name: "Older balances" }));
+  await userEvent.click(within(region()).getByRole("button", { name: "Next page" }));
   expect(await within(region()).findByText(/No stock records on this page/)).toBeVisible();
-  expect(within(region()).getByRole("button", { name: "Newer balances" })).toBeEnabled();
+  expect(within(region()).getByRole("button", { name: "Previous page" })).toBeEnabled();
   latest = true;
   await userEvent.click(within(region()).getByRole("button", { name: "Refresh latest balances" }));
   expect(await screen.findByText(/Updated saved balance/)).toBeVisible();

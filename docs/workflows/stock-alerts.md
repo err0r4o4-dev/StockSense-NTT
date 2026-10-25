@@ -20,12 +20,14 @@ flowchart TD
   C -->|Not assessed| F[Close outdated episode as unassessed; show neutral state]
   D --> G[Dashboard, inventory severity rail and notification bell]
   G --> H[Open exact branch/product risk details]
-  H --> I[Acknowledge personally or review replenishment plans]
+  H --> I[Review replenishment plans]
 ```
 
 Relevant inventory, forecast, product, purchase-order, transfer and replenishment mutations reconcile alerts in the same organization-locked transaction as their audit, stock and outbox changes. Failed mutations roll back all changes. A repeated assessment at the same severity retains the same alert and acknowledgments. A severity change resolves the old episode and creates a new unread episode. Recovery, unavailable forecasting evidence and archival retain distinct resolution reasons.
 
-The bell reads `GET /api/v1/stock-alerts`. Opening it or choosing **Re-evaluate stock** explicitly calls the idempotent `POST /api/v1/stock-alerts/evaluate`; repeated GET/refetch operations never write. Evaluation also initializes alerts for existing stock. This release has no periodic assessment job, external push, email or SMS. Time alone does not persist alert transitions until an explicit evaluation or relevant mutation occurs. Saved alerts show their assessment timestamp; `/stock-health` and dashboard always assess on read.
+The bell reads active alerts from `GET /api/v1/stock-alerts`. Opening it explicitly calls the idempotent `POST /api/v1/stock-alerts/evaluate`; repeated GET/refetch operations never write. Evaluation also initializes alerts for existing stock. This release has no periodic assessment job, external push, email or SMS. Time alone does not persist alert transitions until an explicit evaluation or relevant mutation occurs. Saved alerts show their assessment timestamp; `/stock-health` and dashboard always assess on read.
+
+The compact bell panel presents text-only message cards: pale red for critical and pale amber for warning, with an explicit severity label, product, branch/SKU, reason and saved assessment time. Each card opens the exact risk details. The panel omits the assessment toolbar, history toggle, all-risks shortcut and acknowledgment actions to keep attention on notifications. Paging appears only when another page exists or the user is beyond page one. Empty/loading states are neutral and never imply healthy stock. Failed reads and uncertain evaluations retain explicit retry actions, including the original evaluation request after remount. Opening a card does not acknowledge it; the badge continues to reflect the server's unread count.
 
 Acknowledgment is persisted per organization, alert and signed-in subject. It affects only that user's unread count and never changes severity, stock or another user's unread state. `history=true` includes resolved episodes. Reads, evaluation and acknowledgment apply server-side organization and branch authorization. Restricted runtime grants and forced tenant RLS protect both alert tables. The existing realtime access boundary conceals cached data on scope loss, including header notifications.
 

@@ -77,7 +77,7 @@ describe('small staging deployment', () => {
       ContainerDefinitions: Match.arrayWith([Match.objectLike({
         Name: 'forecast', Image: Match.anyValue(), HealthCheck: Match.anyValue(),
         Secrets: [{ Name: 'AI_WORKER_TOKEN', ValueFrom: Match.anyValue() }],
-        Environment: [{ Name: 'HOST', Value: '0.0.0.0' }, { Name: 'PORT', Value: '8090' }],
+        Environment: Match.arrayWith([{ Name: 'HOST', Value: '0.0.0.0' }, { Name: 'PORT', Value: '8090' }]),
       })]),
     });
     application.hasParameter('WorkerImageDigest', { AllowedPattern: '^sha256:[a-f0-9]{64}$' });
@@ -145,6 +145,50 @@ describe('small staging deployment', () => {
     application.hasResourceProperties('AWS::Logs::LogGroup', { RetentionInDays: 14 });
     application.resourceCountIs('AWS::CloudWatch::Alarm', 3);
     application.resourceCountIs('AWS::SNS::Subscription', 0);
+    application.resourceCountIs('AWS::SNS::Topic', 1);
+    for (const alarm of Object.values(application.findResources('AWS::CloudWatch::Alarm')) as any[]) {
+      expect(alarm.Properties.AlarmActions).toEqual([{ Ref: expect.stringMatching(/^OperationalAlerts/) }]);
+      expect(alarm.Properties.OKActions).toEqual(alarm.Properties.AlarmActions);
+    }
+    application.hasResourceProperties('AWS::SNS::TopicPolicy', {
+      PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({
+        Effect: 'Allow', Principal: { Service: 'cloudwatch.amazonaws.com' }, Action: 'sns:Publish',
+        Resource: Match.not('*'),
+        Condition: Match.objectLike({ StringEquals: { 'aws:SourceAccount': { Ref: 'AWS::AccountId' } }, ArnLike: { 'aws:SourceArn': Match.anyValue() } }),
+      })]) },
+    });
+  });
+
+  it('requires explicit Bedrock activation and limits the task role to Nova Micro APAC inference', () => {
+    application.hasParameter('BedrockEnabled', { Default: 'false', AllowedValues: ['false', 'true'] });
+    const template = application.toJSON();
+    expect(template.Conditions.BedrockActive).toEqual({ 'Fn::Equals': [{ Ref: 'BedrockEnabled' }, 'true'] });
+    const service = Object.values(application.findResources('AWS::ECS::Service'))[0] as any;
+    // A disabled policy must not make the always-on forecasting service invalid.
+    expect(JSON.stringify(service.DependsOn)).not.toContain('WorkerBedrockPolicy');
+    const worker = Object.values(application.findResources('AWS::ECS::TaskDefinition'))[0] as any;
+    const environment = Object.fromEntries(worker.Properties.ContainerDefinitions[0].Environment.map((x: any) => [x.Name, x.Value]));
+    expect(environment.AI_EXPLANATION_PROVIDER).toEqual({ 'Fn::If': ['BedrockActive', 'bedrock', 'disabled'] });
+    expect(environment.BEDROCK_LIVE_INFERENCE_ENABLED).toEqual({ Ref: 'BedrockEnabled' });
+    expect(environment.BEDROCK_MODEL_ID).toBe('apac.amazon.nova-micro-v1:0');
+    expect(environment.BEDROCK_INPUT_USD_PER_MILLION_TOKENS).toBe('0.047');
+    expect(environment.BEDROCK_OUTPUT_USD_PER_MILLION_TOKENS).toBe('0.188');
+    expect(environment.AWS_REGION).toEqual({ Ref: 'AWS::Region' });
+    expect(Object.keys(environment).some((key) => /DATABASE|AWS_PROFILE|AWS_ACCESS_KEY|AWS_SECRET/.test(key))).toBe(false);
+    const policies = Object.values(application.findResources('AWS::IAM::Policy')) as any[];
+    const policy = policies.find((p) => JSON.stringify(p).includes('bedrock:InvokeModel'));
+    expect(policy.Condition).toBe('BedrockActive');
+    expect(policy.Properties.Roles).toEqual([worker.Properties.TaskRoleArn['Fn::GetAtt'] ? { Ref: worker.Properties.TaskRoleArn['Fn::GetAtt'][0] } : undefined]);
+    const statements = policy.Properties.PolicyDocument.Statement;
+    expect(statements).toHaveLength(2);
+    expect(statements.every((s: any) => s.Action === 'bedrock:InvokeModel' && s.Effect === 'Allow')).toBe(true);
+    expect(JSON.stringify(statements)).not.toContain('*');
+    expect(JSON.stringify(statements[0].Resource)).toContain('inference-profile/apac.amazon.nova-micro-v1:0');
+    expect(statements[1].Resource).toHaveLength(6);
+    expect(JSON.stringify(statements[1].Condition)).toContain('bedrock:InferenceProfileArn');
+    for (const region of ['ap-southeast-1', 'ap-southeast-2', 'ap-south-1', 'ap-northeast-1', 'ap-northeast-2', 'ap-northeast-3']) {
+      expect(JSON.stringify(statements[1].Resource)).toContain(region);
+    }
   });
 
   it('synthesizes with a one-way dependency from application to foundation', () => {

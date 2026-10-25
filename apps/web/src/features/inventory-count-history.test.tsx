@@ -57,7 +57,7 @@ it("uses sentinel pages, retries the current offset and forces latest-page refre
   const { client, fetcher } = mount(async (url) => denied ? new Response(JSON.stringify({ error: { message: "Private count diagnostic" } }), { status: 403 }) : response(url.searchParams.get("offset") === "20" ? [saved(21)] : Array.from({ length: 21 }, (_, index) => saved(index + 1))));
   await screen.findByText("Saved count location 20", { selector: "strong" });
   expect(screen.queryByText("Saved count location 21", { selector: "strong" })).not.toBeInTheDocument();
-  fireEvent.click(history().getByRole("button", { name: "Older counts" }));
+  fireEvent.click(history().getByRole("button", { name: "Next page" }));
   await screen.findByText("Saved count location 21", { selector: "strong" });
   denied = true;
   await act(async () => { await client.invalidateQueries({ queryKey: ["inventory-counts", organization] }); });
@@ -163,7 +163,7 @@ it.each(["apply", "cancel"] as const)("refreshes validated history after an auth
 it("resets count pages and conceals old results on organization changes", async () => {
   const { fetcher } = mount(async (url, options) => new Headers(options?.headers).get("X-Organization-ID") === otherOrganization ? response([]) : response(url.searchParams.get("offset") === "20" ? [saved(21)] : Array.from({ length: 21 }, (_, index) => saved(index + 1))));
   await screen.findByText("Saved count location 20", { selector: "strong" });
-  fireEvent.click(history().getByRole("button", { name: "Older counts" }));
+  fireEvent.click(history().getByRole("button", { name: "Next page" }));
   await screen.findByText("Saved count location 21", { selector: "strong" });
   fireEvent.click(screen.getByRole("button", { name: "Switch count organization" }));
   await history().findByText("No saved counts on this page. Create a draft count when authorized, refresh latest counts or return to a newer page.");

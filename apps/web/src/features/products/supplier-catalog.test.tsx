@@ -157,7 +157,7 @@ describe("supplier catalog workspace", () => {
   it("uses server paging and discards supplier selection across tenants", async () => {
     const fetch = mount("organization_admin", false, true);
     const panel = await openSupplier();
-    await userEvent.click(panel.getByRole("button", { name: "Next terms page" }));
+    await userEvent.click(panel.getByRole("button", { name: "Next page" }));
     await waitFor(() => expect(fetch.mock.calls.some(([url]) => String(url).includes("supplier-products?") && String(url).includes("offset=20"))).toBe(true));
     await userEvent.click(screen.getByRole("button", { name: "Switch catalog tenant" }));
     expect(panel.queryByRole("button", { name: "Save supplier terms" })).not.toBeInTheDocument();
@@ -172,7 +172,7 @@ describe("supplier catalog workspace", () => {
     await fillTerms(panel);
     await userEvent.click(panel.getByRole("button", { name: "Save supplier terms" }));
     await waitFor(() => expect(panel.getByRole("button", { name: "Edit terms for Apples" })).toBeDisabled());
-    expect(panel.getByRole("button", { name: "Next terms page" })).toBeDisabled();
+    expect(panel.getByRole("button", { name: "Next page" })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "Switch catalog tenant" }));
     await act(async () => { finishSave(new Response(JSON.stringify(saved), { status: 200 })); });
     const currentPanel = within(screen.getByRole("region", { name: "Supplier catalog terms" }));

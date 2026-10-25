@@ -74,7 +74,7 @@ export function InventoryBalances({ organizationId }: { organizationId: string }
                 </dl><a href={stockRiskURL(item)}>{tr("View stock risk")}</a></details></td>
               </tr>)}</tbody></table></div>
             </>}
-            <PaginationBar label={tr("Balance pages")} page={Math.floor(offset / 20) + 1} previousDisabled={offset === 0} nextDisabled={(query.data?.length ?? 0) <= 20 || offset >= 100_000} onPrevious={() => setOffset(Math.max(0, offset - 20))} onNext={() => setOffset(Math.min(100_000, offset + 20))} previousLabel={<Text value="Newer balances" />} nextLabel={<Text value="Older balances" />} />
+            <PaginationBar label={tr("Balance pages")} page={Math.floor(offset / 20) + 1} previousDisabled={offset === 0} nextDisabled={(query.data?.length ?? 0) <= 20 || offset >= 100_000} onPrevious={() => setOffset(Math.max(0, offset - 20))} onNext={() => setOffset(Math.min(100_000, offset + 20))} />
             {offset >= 100_000 && <p><Text value="The server offset limit is reached. This view cannot browse further balances." /></p>}
           </>}
       <details className="data-notes"><summary><Text value="About these quantities" /></summary><p><Text value="Quantities are shown in product units, with up to three decimal places. Available stock is supplied by the system. Results may move between pages as stock changes; no total count or complete export is provided." /></p></details>

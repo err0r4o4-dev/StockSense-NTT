@@ -84,7 +84,7 @@ export function InventoryCountHistory({ organizationId, canManage, isActing, onA
                 {canManage && count.status === "draft" && <div className="count-actions"><button disabled={isActing} onClick={() => onAction(count.id, "apply")}><Text value="Apply snapshot" /></button><button disabled={isActing} onClick={() => onAction(count.id, "cancel")}><Text value="Cancel draft" /></button></div>}
               </article>)}</div>
             </>}
-            <PaginationBar label={tr("Count history pages")} page={Math.floor(offset / 20) + 1} previousDisabled={offset === 0 || isActing} nextDisabled={(query.data?.length ?? 0) <= 20 || offset >= 100_000 || isActing} onPrevious={() => setOffset(Math.max(0, offset - 20))} onNext={() => setOffset(Math.min(100_000, offset + 20))} previousLabel={<Text value="Newer counts" />} nextLabel={<Text value="Older counts" />} pageLabel={<Text value="Page" />} />
+            <PaginationBar label={tr("Count history pages")} page={Math.floor(offset / 20) + 1} previousDisabled={offset === 0 || isActing} nextDisabled={(query.data?.length ?? 0) <= 20 || offset >= 100_000 || isActing} onPrevious={() => setOffset(Math.max(0, offset - 20))} onNext={() => setOffset(Math.min(100_000, offset + 20))} />
             {offset >= 100_000 && <p><Text value="The server offset limit is reached. This view cannot browse further counts." /></p>}
           </>}
     </>}

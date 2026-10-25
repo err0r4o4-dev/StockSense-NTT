@@ -48,11 +48,11 @@ it("loads only the active tenant's persisted import records with honest capped l
   expect(table).not.toHaveTextContent("Saved export 21");
   expect(within(table).getByRole("columnheader", { name: "Inserted rows" })).toBeVisible();
   expect(screen.getByText(/latest 100/i)).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "Next history rows" }));
+  await userEvent.click(screen.getByRole("button", { name: "Next page" }));
   expect(table).toHaveTextContent("Saved export 21");
   expect(within(table).getAllByRole("row")).toHaveLength(2);
-  expect(screen.getByRole("button", { name: "Next history rows" })).toBeDisabled();
-  await userEvent.click(screen.getByRole("button", { name: "Previous history rows" }));
+  expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+  await userEvent.click(screen.getByRole("button", { name: "Previous page" }));
   expect(table).toHaveTextContent("Saved export 1");
   expect(fetcher).toHaveBeenCalledTimes(1);
   const [url, init] = fetcher.mock.calls[0];

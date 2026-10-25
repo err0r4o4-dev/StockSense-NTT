@@ -61,10 +61,10 @@ it("uses a sentinel to page movements without inventing totals", async () => {
   const table = await screen.findByRole("table", { name: "Saved inventory movements" });
   expect(within(table).getAllByRole("row")).toHaveLength(21);
   expect(table).not.toHaveTextContent("Saved event 21");
-  await userEvent.click(screen.getByRole("button", { name: "Older movements" }));
+  await userEvent.click(within(screen.getByRole("navigation", { name: "Movement history pages" })).getByRole("button", { name: "Next page" }));
   expect(await screen.findByText("Older saved event")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Older movements" })).toBeDisabled();
-  await userEvent.click(screen.getByRole("button", { name: "Newer movements" }));
+  expect(within(screen.getByRole("navigation", { name: "Movement history pages" })).getByRole("button", { name: "Next page" })).toBeDisabled();
+  await userEvent.click(within(screen.getByRole("navigation", { name: "Movement history pages" })).getByRole("button", { name: "Previous page" }));
   expect(await screen.findByText("Saved event 1", { exact: true })).toBeVisible();
 });
 
@@ -183,7 +183,7 @@ it("hides cached first-page provenance until a deferred latest refresh finishes"
     return new Promise((resolve) => { finish = resolve; });
   });
   await screen.findByRole("table", { name: "Saved inventory movements" });
-  await userEvent.click(screen.getByRole("button", { name: "Older movements" }));
+  await userEvent.click(within(screen.getByRole("navigation", { name: "Movement history pages" })).getByRole("button", { name: "Next page" }));
   await screen.findByText("older-ledger-actor");
   await userEvent.click(screen.getByRole("button", { name: "Refresh latest movements" }));
   const ledger = within(screen.getByRole("region", { name: "Inventory movement history" }));
@@ -191,7 +191,7 @@ it("hides cached first-page provenance until a deferred latest refresh finishes"
   expect(screen.queryByRole("table", { name: "Saved inventory movements" })).not.toBeInTheDocument();
   await act(async () => finish(response([{ ...saved, actor: "latest-ledger-actor" }])));
   expect(await screen.findByText("latest-ledger-actor")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Newer movements" })).toBeDisabled();
+  expect(within(screen.getByRole("navigation", { name: "Movement history pages" })).getByRole("button", { name: "Previous page" })).toBeDisabled();
 });
 
 it("renders empty movements without fabricating stock or events", async () => {

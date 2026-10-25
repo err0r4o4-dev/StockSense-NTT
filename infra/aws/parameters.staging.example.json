@@ -6,5 +6,6 @@
   { "ParameterKey": "DatabaseUrlSecretArn", "ParameterValue": "<restricted-stocksense_runtime-url-secret-arn>" },
   { "ParameterKey": "ApiArtifactKey", "ParameterValue": "<verified-bootstrap-zip-key>" },
   { "ParameterKey": "ApiArtifactVersion", "ParameterValue": "<immutable-s3-object-version>" },
-  { "ParameterKey": "WorkerImageDigest", "ParameterValue": "sha256:<reviewed-64-hex-digest>" }
+  { "ParameterKey": "WorkerImageDigest", "ParameterValue": "sha256:<reviewed-64-hex-digest>" },
+  { "ParameterKey": "BedrockEnabled", "ParameterValue": "false" }
 ]

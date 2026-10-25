@@ -1,3 +1,4 @@
+import { PaginationBar } from "../../ui/operational-primitives";
 import { FileUp } from "lucide-react";
 import { Select } from "../../ui/select";
 import { Link } from "react-router-dom";
@@ -193,10 +194,7 @@ function ImportWorkspace({ organizationId, subject, historyLink }: { organizatio
       <p><Text value="Inspect every page before confirming. The API revalidates every row, branch access and product ownership atomically. Source IDs are deduplicated across this organization, not just this source label." /></p>
       <p aria-live="polite"><Text value="Rows" />{" "}{reviewOffset + 1}–{Math.min(reviewOffset + 20, currentReview.rows.length)} {" "}<Text value="of" />{" "}{currentReview.rows.length}</p>
       <div className="table-wrap"><table aria-label={tr("Reviewed sales rows")}><thead><tr>{referenceKind !== "uuid" && <th scope="col"><Text value="CSV product reference" /></th>}{salesFields.map((field) => <th scope="col" key={field}>{tr(field === "quantity_milli" ? "Quantity (product units)" : labels[field])}</th>)}</tr></thead><tbody>{currentReview.rows.slice(reviewOffset, reviewOffset + 20).map((row, index) => <tr key={index}>{referenceKind !== "uuid" && <td>{parsed?.records[reviewOffset + index][mapping.product_id]}</td>}{salesFields.map((field) => <td key={field}>{field === "quantity_milli" ? formatQuantity(row.quantity_milli, locale) : row[field]}</td>)}</tr>)}</tbody></table></div>
-      {currentReview.rows.length > 20 && <nav className="sales-import-pagination" aria-label={tr("Sales review pages")}>
-        <button className="secondary-button" disabled={recovery.working || reviewOffset === 0} onClick={() => setReviewOffset(Math.max(0, reviewOffset - 20))}><Text value="Previous review rows" /></button>
-        <button className="secondary-button" disabled={recovery.working || reviewOffset + 20 >= currentReview.rows.length} onClick={() => setReviewOffset(reviewOffset + 20)}><Text value="Next review rows" /></button>
-      </nav>}
+      {currentReview.rows.length > 20 && <PaginationBar label={tr("Sales review pages")} page={Math.floor(reviewOffset / 20) + 1} previousDisabled={recovery.working || reviewOffset === 0} nextDisabled={recovery.working || reviewOffset + 20 >= currentReview.rows.length} onPrevious={() => setReviewOffset(Math.max(0, reviewOffset - 20))} onNext={() => setReviewOffset(reviewOffset + 20)} />}
       <DialogSubmit type="button" className="button" disabled={recovery.locked || !recovery.allowed} onClick={() => recovery.submit({ source, rows: currentReview.rows }, currentReview.subject)}>{recovery.working ? tr("Importing…") : tr("Import reviewed rows")}</DialogSubmit>
     </div>)}
     {recovery.locked && <div className="sales-import-recovery">

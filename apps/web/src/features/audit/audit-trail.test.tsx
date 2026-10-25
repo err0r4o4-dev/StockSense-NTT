@@ -32,11 +32,11 @@ it("requests bounded server pages and displays raw event fields, not invented be
   expect(fetcher.mock.calls[0][0]).toBe("/api/v1/audit?limit=21&offset=0");
   expect(new Headers(fetcher.mock.calls[0][1]?.headers).get("X-Organization-ID")).toBe(organization);
   expect(fetcher.mock.calls[0][1]?.method).toBe("GET");
-  await userEvent.click(screen.getByRole("button", { name: "Older audit events" }));
+  await userEvent.click(screen.getByRole("button", { name: "Next page" }));
   expect(await screen.findByText("/inventory/adjustments/21")).toBeVisible();
   expect(screen.queryByText("/inventory/adjustments/1")).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Older audit events" })).toBeDisabled();
-  await userEvent.click(screen.getByRole("button", { name: "Newer audit events" }));
+  expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+  await userEvent.click(screen.getByRole("button", { name: "Previous page" }));
   expect(await screen.findByText("/inventory/adjustments/1")).toBeVisible();
 });
 
@@ -57,11 +57,11 @@ it("refreshes from the latest page and resets paging", async () => {
   const fetcher = vi.fn<typeof fetch>(async (url) => String(url).includes("offset=20") ? response([saved(21)]) : response(Array.from({ length: 21 }, (_, index) => saved(index + 1))));
   mount(fetcher);
   await screen.findByRole("table");
-  await userEvent.click(screen.getByRole("button", { name: "Older audit events" }));
+  await userEvent.click(screen.getByRole("button", { name: "Next page" }));
   await screen.findByText("/inventory/adjustments/21");
   await userEvent.click(screen.getByRole("button", { name: "Refresh latest audit events" }));
   expect(await screen.findByText("/inventory/adjustments/1")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Newer audit events" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
   expect(fetcher.mock.calls.at(-1)?.[0]).toBe("/api/v1/audit?limit=21&offset=0");
 });
 
@@ -87,7 +87,7 @@ it("hides a fresh cached first page while refreshing latest from an older page",
     .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
   mount(fetcher);
   await screen.findByRole("table");
-  await userEvent.click(screen.getByRole("button", { name: "Older audit events" }));
+  await userEvent.click(screen.getByRole("button", { name: "Next page" }));
   await screen.findByText("/inventory/adjustments/21");
   await userEvent.click(screen.getByRole("button", { name: "Refresh latest audit events" }));
   expect(screen.getByRole("status")).toHaveTextContent("Loading");
@@ -96,7 +96,7 @@ it("hides a fresh cached first page while refreshing latest from an older page",
   expect(fetcher).toHaveBeenCalledTimes(3);
   await act(async () => finish(response([saved(100)])));
   expect(await screen.findByText("/inventory/adjustments/100")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Newer audit events" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
 });
 
 it("starts at offset zero for a new organization after browsing older events", async () => {
@@ -105,13 +105,13 @@ it("starts at offset zero for a new organization after browsing older events", a
     .mockResolvedValueOnce(response([{ ...saved(100), organization_id: other }]));
   const view = mount(fetcher);
   await screen.findByRole("table");
-  await userEvent.click(screen.getByRole("button", { name: "Older audit events" }));
+  await userEvent.click(screen.getByRole("button", { name: "Next page" }));
   await screen.findByText("/inventory/adjustments/21");
   view.switchTenant(other);
   expect(await screen.findByText("/inventory/adjustments/100")).toBeVisible();
   expect(fetcher.mock.calls.at(-1)?.[0]).toBe("/api/v1/audit?limit=21&offset=0");
   expect(new Headers(fetcher.mock.calls.at(-1)?.[1]?.headers).get("X-Organization-ID")).toBe(other);
-  expect(screen.getByRole("button", { name: "Newer audit events" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
   expect(screen.queryByText("/inventory/adjustments/21")).not.toBeInTheDocument();
 });
 

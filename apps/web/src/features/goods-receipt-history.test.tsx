@@ -49,12 +49,12 @@ it("requests a bounded tenant page and presents full saved identities and exact 
 it("uses server next_offset, returns to newer pages and refreshes the first page", async () => {
   const { fetcher } = mount(async (url) => url.endsWith("offset=20") ? response([{ ...saved, actor: "older-receipt-actor" }]) : response(page(), 20));
   await screen.findByText(/Receipts 1–20/);
-  await userEvent.click(screen.getByRole("button", { name: "Older receipts" }));
+  await userEvent.click(screen.getByRole("button", { name: "Next page" }));
   await screen.findByText(/Receipts 21–21/);
-  expect(screen.getByRole("button", { name: "Older receipts" })).toBeDisabled();
-  await userEvent.click(screen.getByRole("button", { name: "Newer receipts" }));
+  expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+  await userEvent.click(screen.getByRole("button", { name: "Previous page" }));
   await screen.findByText(/Receipts 1–20/);
-  await userEvent.click(screen.getByRole("button", { name: "Older receipts" }));
+  await userEvent.click(screen.getByRole("button", { name: "Next page" }));
   await screen.findByText(/Receipts 21–21/);
   await userEvent.click(screen.getByRole("button", { name: "Refresh latest receipts" }));
   await screen.findByText(/Receipts 1–20/);
@@ -129,7 +129,7 @@ it("resets pagination and aborts the previous request when switching tenants", a
     return response(page(), 20);
   });
   await screen.findByText(/Receipts 1–20/);
-  await userEvent.click(screen.getByRole("button", { name: "Older receipts" }));
+  await userEvent.click(screen.getByRole("button", { name: "Next page" }));
   await screen.findByRole("status");
   await userEvent.click(screen.getByRole("button", { name: "Switch receipt tenant" }));
   await screen.findByText("No saved receipts on this page.");
@@ -137,7 +137,7 @@ it("resets pagination and aborts the previous request when switching tenants", a
   const last = fetcher.mock.calls.at(-1)!;
   expect(last[0]).toBe("/api/v1/receipts?limit=20&offset=0");
   expect(new Headers(last[1]?.headers).get("X-Organization-ID")).toBe(otherOrganization);
-  expect(screen.getByRole("button", { name: "Newer receipts" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
 });
 
 

@@ -72,7 +72,7 @@ export function CollectionState<T>({ query, empty, children }: { query: UseQuery
 }
 
 export function Pagination({ offset, next, onChange, busy, label }: { offset: number; next: number | null; onChange: (value: number) => void; busy: boolean; label: string }) {
-  return <PaginationBar label={label} page={Math.floor(offset / pageSize) + 1} previousDisabled={busy || offset === 0} nextDisabled={busy || next === null} onPrevious={() => onChange(Math.max(0, offset - pageSize))} onNext={() => { if (next !== null) onChange(next); }} previousLabel={<Text value="Previous page" />} nextLabel={<Text value="Next page" />} pageLabel={<Text value="Page" />} />;
+  return <PaginationBar label={label} page={Math.floor(offset / pageSize) + 1} previousDisabled={busy || offset === 0} nextDisabled={busy || next === null} onPrevious={() => onChange(Math.max(0, offset - pageSize))} onNext={() => { if (next !== null) onChange(next); }} />;
 }
 
 export function MutationError({ error }: { error: Error | null }) {

@@ -83,7 +83,7 @@ function ReceiptHistory({ organizationId, documentType }: { organizationId: stri
                 </table></div>}
               </details>)}
             </>}
-            <PaginationBar label={tr("Receipt history pages")} page={Math.floor(offset / 20) + 1} previousDisabled={offset === 0} nextDisabled={query.data?.next_offset == null || offset >= 100_000} onPrevious={() => setOffset(Math.max(0, offset - 20))} onNext={() => { if (query.data?.next_offset != null) setOffset(Math.min(100_000, query.data.next_offset)); }} previousLabel={<Text value="Newer receipts" />} nextLabel={<Text value="Older receipts" />} pageLabel={<Text value="Page" />} />
+            <PaginationBar label={tr("Receipt history pages")} page={Math.floor(offset / 20) + 1} previousDisabled={offset === 0} nextDisabled={query.data?.next_offset == null || offset >= 100_000} onPrevious={() => setOffset(Math.max(0, offset - 20))} onNext={() => { if (query.data?.next_offset != null) setOffset(Math.min(100_000, query.data.next_offset)); }} />
             {offset >= 100_000 && <p><Text value="The server offset limit is reached. This view cannot browse further receipts." /></p>}
           </>}
     </>}

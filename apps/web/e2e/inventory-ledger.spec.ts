@@ -37,7 +37,7 @@ test.describe("inventory ledger presentation (intercepted API)", () => {
       await expect(history.getByText("Saved count location 20", { exact: true })).toBeVisible();
       await expect(history.getByText("Saved count location 21", { exact: true })).toHaveCount(0);
       await expect(history.getByRole("button", { name: "Apply snapshot" })).toHaveCount(0);
-      await history.getByRole("button", { name: "Older counts" }).click();
+      await history.getByRole("button", { name: "Next page" }).click();
       await expect(history.getByText("Saved count location 21", { exact: true })).toBeVisible();
       const disclosure = history.getByText("Inspect 2 counted products");
       await disclosure.focus();
@@ -102,12 +102,12 @@ test.describe("inventory ledger presentation (intercepted API)", () => {
       await expect(balanceTable.getByRole("cell", { name: "123,456", exact: true }).first()).toBeVisible();
       await expect(balanceTable.getByRole("cell", { name: "1,250", exact: true }).first()).toBeVisible();
       await expect(balanceTable.getByRole("cell", { name: "122,206", exact: true }).first()).toBeVisible();
-      await balances.getByRole("button", { name: "Older balances" }).click();
+      await balances.getByRole("button", { name: "Next page" }).click();
       await expect(balanceTable.getByRole("cell", { name: /Presentation balance 21/ })).toBeVisible();
       await openTask(page, "/inventory/movements");
       await expect(table.getByRole("cell", { name: "-1,250", exact: true })).toBeVisible();
       await expect(table.getByRole("cell", { name: "Saved reason 21", exact: true })).toHaveCount(0);
-      await ledger.getByRole("button", { name: "Older movements" }).click();
+      await ledger.getByRole("button", { name: "Next page" }).click();
       await expect(table.getByRole("cell", { name: "Saved reason 21", exact: true })).toBeVisible();
       await expect(table.getByRole("cell", { name: "1,500", exact: true })).toBeVisible();
       denied = true;

@@ -117,7 +117,7 @@ function SupplierTerms({ organizationId, supplierID, canWrite, currency }: { org
           {canWrite && <td><button type="button" disabled={saving} aria-label={tr("Edit terms for {p0}", { p0: term.product_name })} onClick={() => { if (!writeLocked() && terms.ready(term)) { setEditing(term); setTermsOpen(true); setNotice(""); } }}><Text value="Edit terms" /></button></td>}
         </tr>)}</tbody>
       </table></div>}
-      <PaginationBar label={tr("Supplier terms pages")} page={Math.floor(offset / supplierTermsPageSize) + 1} previousDisabled={saving || offset === 0 || !data} nextDisabled={saving || data?.next_offset == null || offset >= supplierTermsMaximumOffset} onPrevious={() => movePage(Math.max(0, offset - supplierTermsPageSize))} onNext={() => { const next = terms.snapshot()?.next_offset; if (next != null) movePage(next); }} previousLabel={<Text value="Previous terms page" />} nextLabel={<Text value="Next terms page" />} pageLabel={<Text value="Page" />} />
+      <PaginationBar label={tr("Supplier terms pages")} page={Math.floor(offset / supplierTermsPageSize) + 1} previousDisabled={saving || offset === 0 || !data} nextDisabled={saving || data?.next_offset == null || offset >= supplierTermsMaximumOffset} onPrevious={() => movePage(Math.max(0, offset - supplierTermsPageSize))} onNext={() => { const next = terms.snapshot()?.next_offset; if (next != null) movePage(next); }} />
       {offset >= supplierTermsMaximumOffset && <p><Text value="The server offset limit is reached. Refresh the directory to return to the first page." /></p>}
     </section>
     {canWrite && <section hidden={!data}>

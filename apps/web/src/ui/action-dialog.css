@@ -1,5 +1,6 @@
 .action-dialog { background: var(--ss-surface, #fff); border: 0; border-radius: 14px; color: var(--ss-ink, #102c38); inset: 0; margin: auto; max-height: calc(100dvh - 48px); max-width: calc(100vw - 32px); overflow: visible; padding: 0; width: 640px; box-shadow: 0 18px 64px rgb(16 44 56 / .24); }
 .action-dialog:not([open]) { display: none; }
+.action-dialog { text-align: start; }
 .action-dialog::backdrop { background: rgb(16 44 56 / .48); }
 .action-dialog-large { width: 1080px; }
 .action-dialog-small { width: 460px; }

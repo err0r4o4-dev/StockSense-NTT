@@ -26,8 +26,8 @@ const product = identity.extend({ sku: z.string().min(1), unit: z.string().min(1
 const supplier = identity.extend({ lead_time_days: z.number().int().safe().min(0).max(365), ...lifecycle });
 const schemas = { products: z.object({ items: z.array(product).max(pageSize + 1) }), suppliers: z.object({ items: z.array(supplier).max(pageSize + 1) }) };
 const labels = {
-  products: { title: "Products directory", loading: "Loading products directory…", empty: "No products on this page.", range: "Products {p0}–{p1}", previous: "Previous products page", next: "Next products page", refresh: "Refresh products directory", retry: "Retry products directory", scroll: "Scroll products directory" },
-  suppliers: { title: "Suppliers directory", loading: "Loading suppliers directory…", empty: "No suppliers on this page.", range: "Suppliers {p0}–{p1}", previous: "Previous suppliers page", next: "Next suppliers page", refresh: "Refresh suppliers directory", retry: "Retry suppliers directory", scroll: "Scroll suppliers directory" },
+  products: { title: "Products directory", loading: "Loading products directory…", empty: "No products on this page.", range: "Products {p0}–{p1}", refresh: "Refresh products directory", retry: "Retry products directory", scroll: "Scroll products directory" },
+  suppliers: { title: "Suppliers directory", loading: "Loading suppliers directory…", empty: "No suppliers on this page.", range: "Suppliers {p0}–{p1}", refresh: "Refresh suppliers directory", retry: "Retry suppliers directory", scroll: "Scroll suppliers directory" },
 };
 
 export function CatalogDirectory({ resource, onSelect, selectedID }: { resource: Resource; onSelect?: (id: string) => void; selectedID?: string }) {
@@ -128,7 +128,7 @@ function Directory({ organizationId, resource, onSelect, selectedID }: { organiz
                 </table>
               </div>
             </>}
-            <PaginationBar label={tr(label.title)} page={Math.floor(offset / pageSize) + 1} previousDisabled={offset === 0} nextDisabled={!more} onPrevious={() => setOffset((value) => Math.max(0, value - pageSize))} onNext={() => { if (more) setOffset((value) => Math.min(maximumOffset, value + pageSize)); }} previousLabel={tr(label.previous)} nextLabel={tr(label.next)} />
+            <PaginationBar label={tr(label.title)} page={Math.floor(offset / pageSize) + 1} previousDisabled={offset === 0} nextDisabled={!more} onPrevious={() => setOffset((value) => Math.max(0, value - pageSize))} onNext={() => { if (more) setOffset((value) => Math.min(maximumOffset, value + pageSize)); }} />
             {offset >= maximumOffset && <p><Text value="The server offset limit is reached. Refresh the directory to return to the first page." /></p>}
           </>}
     </>}

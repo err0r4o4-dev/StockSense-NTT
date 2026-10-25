@@ -84,6 +84,21 @@ it("keeps pagination controls semantic and calls only the enabled direction", as
   expect(next).not.toHaveBeenCalled();
 });
 
+it("localizes shared pagination and announces the current page after navigation", async () => {
+  const next = vi.fn();
+  const view = render(<I18nProvider initialLocale="th"><PaginationBar label="รายการสินค้า" page={1} previousDisabled nextDisabled={false} onPrevious={vi.fn()} onNext={next} /></I18nProvider>);
+  const nav = screen.getByRole("navigation", { name: "รายการสินค้า" });
+  expect(within(nav).getByRole("button", { name: "ย้อนกลับ" })).toBeDisabled();
+  expect(within(nav).getByText("หน้า 1")).toHaveAttribute("aria-live", "polite");
+  const userEvent = (await import("@testing-library/user-event")).default;
+  await userEvent.click(within(nav).getByRole("button", { name: "ถัดไป" }));
+  expect(next).toHaveBeenCalledOnce();
+  view.rerender(<I18nProvider initialLocale="th"><PaginationBar label="รายการสินค้า" page={2} previousDisabled={false} nextDisabled onPrevious={vi.fn()} onNext={next} /></I18nProvider>);
+  expect(within(nav).getByText("หน้า 2")).toBeVisible();
+  expect(nav).toHaveAttribute("data-live-page", "2");
+  expect(within(nav).getByRole("button", { name: "ถัดไป" })).toBeDisabled();
+});
+
 it("uses one confirmation dialog shell for cancel and destructive actions", async () => {
   const cancel = vi.fn();
   const confirm = vi.fn();

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Boxes, LoaderCircle, ShieldAlert } from "lucide-react";
+import { useI18n } from "../i18n/provider";
 
 export function AsyncState({ status, loading = "Loading operational data…", empty, error, retryLabel = "Retry", onRetry, children }: {
   status: "loading" | "empty" | "error" | "ready";
@@ -37,21 +38,19 @@ export function FormActions({ children, className }: { children: ReactNode; clas
   return <div className={className ? `form-actions ${className}` : "form-actions"}>{children}</div>;
 }
 
-export function PaginationBar({ label, page, previousDisabled, nextDisabled, onPrevious, onNext, previousLabel = "Previous page", nextLabel = "Next page", pageLabel = "Page" }: {
+export function PaginationBar({ label, page = 1, previousDisabled, nextDisabled, onPrevious, onNext }: {
   label: string;
   page?: number;
   previousDisabled: boolean;
   nextDisabled: boolean;
   onPrevious: () => void;
   onNext: () => void;
-  previousLabel?: ReactNode;
-  nextLabel?: ReactNode;
-  pageLabel?: ReactNode;
 }) {
-  return <nav className="pagination-bar" aria-label={label} data-live-page={page ?? 1}>
-    <button type="button" className="secondary-button" disabled={previousDisabled} onClick={onPrevious}>{previousLabel}</button>
-    {page !== undefined && <span aria-live="polite">{pageLabel} {page}</span>}
-    <button type="button" className="secondary-button" disabled={nextDisabled} onClick={onNext}>{nextLabel}</button>
+  const { t } = useI18n();
+  return <nav className="pagination-bar" aria-label={label} data-live-page={page}>
+    <button type="button" className="secondary-button" disabled={previousDisabled} onClick={onPrevious}>{t("Previous page")}</button>
+    <span aria-live="polite" aria-atomic="true">{t("Page")} {page}</span>
+    <button type="button" className="secondary-button" disabled={nextDisabled} onClick={onNext}>{t("Next page")}</button>
   </nav>;
 }
 

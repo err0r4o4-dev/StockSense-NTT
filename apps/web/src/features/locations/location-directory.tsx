@@ -24,8 +24,8 @@ const text = (maximum: number) => z.string().min(1).refine((value) => Array.from
 const location = z.object({ id: z.string().uuid(), organization_id: z.string().uuid(), name: text(120), branch_id: z.string().uuid(), branch_name: text(120), kind: z.enum(["shelf", "backroom", "warehouse"]) });
 const schemas = { branches: z.object({ items: z.array(branchChoiceSchema).max(pageSize + 1) }), locations: z.object({ items: z.array(location).max(pageSize + 1) }) };
 const labels = {
-  branches: { title: "Branches directory", loading: "Loading branches directory…", range: "Branches {p0}–{p1}", previous: "Previous branches page", next: "Next branches page", refresh: "Refresh branches directory", retry: "Retry branches directory" },
-  locations: { title: "Locations directory", loading: "Loading locations directory…", range: "Locations {p0}–{p1}", previous: "Previous locations page", next: "Next locations page", refresh: "Refresh locations directory", retry: "Retry locations directory" },
+  branches: { title: "Branches directory", loading: "Loading branches directory…", range: "Branches {p0}–{p1}", refresh: "Refresh branches directory", retry: "Retry branches directory" },
+  locations: { title: "Locations directory", loading: "Loading locations directory…", range: "Locations {p0}–{p1}", refresh: "Refresh locations directory", retry: "Retry locations directory" },
 };
 
 function readPage(value: unknown, resource: Resource, organizationId: string) {
@@ -114,7 +114,7 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
             </table>
           </div>
         </>}
-    <PaginationBar label={tr(label.title)} page={Math.floor(offset / pageSize) + 1} previousDisabled={!data || offset === 0} nextDisabled={!more} onPrevious={() => move(offset - pageSize)} onNext={() => move(offset + pageSize)} previousLabel={tr(label.previous)} nextLabel={tr(label.next)} />
+    <PaginationBar label={tr(label.title)} page={Math.floor(offset / pageSize) + 1} previousDisabled={!data || offset === 0} nextDisabled={!more} onPrevious={() => move(offset - pageSize)} onNext={() => move(offset + pageSize)} />
     {offset >= maximumOffset && <p><Text value="The server offset limit is reached. Refresh the directory to return to the first page." /></p>}
   </section>;
 }

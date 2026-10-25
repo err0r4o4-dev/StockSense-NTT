@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
@@ -17,24 +17,77 @@ function mount(organizationId = org) {
   return client;
 }
 function fixture() {
-  let acknowledged = false;
   const fetcher = vi.fn<typeof fetch>(async (input) => {
-    if (String(input).endsWith("/acknowledge")) { acknowledged = true; return Response.json({ alert_id: alert }); }
-    return Response.json({ items: [{ id: alert, organization_id: org, branch_id: branch, product_id: product, severity: "critical", snapshot, created_at: snapshot.evaluated_at, resolved_at: null, resolution: null, acknowledged_at: acknowledged ? snapshot.evaluated_at : null }], unread_count: acknowledged ? 0 : 1, next_offset: null });
+    void input;
+    return Response.json({ items: [{ id: alert, organization_id: org, branch_id: branch, product_id: product, severity: "critical", snapshot, created_at: snapshot.evaluated_at, resolved_at: null, resolution: null, acknowledged_at: null }], unread_count: 1, next_offset: null });
   });
   vi.stubGlobal("fetch", fetcher); return fetcher;
 }
-it("links persisted alerts to the exact product and branch and acknowledges them", async () => {
+it("shows only notification text in severity cards linked to the exact product and branch", async () => {
   const fetcher = fixture(); mount();
   await userEvent.click(await screen.findByRole("button", { name: "Notifications (1)" }));
   const link = await screen.findByRole("link", { name: /Rice Critical/ });
   expect(link).toHaveAttribute("href", `/intelligence/risks?branch_id=${branch}&product_id=${product}`);
-  await userEvent.click(screen.getByRole("button", { name: "Acknowledge" }));
-  expect(await screen.findByText("Acknowledged")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Notifications" })).toBeVisible();
-  const call = fetcher.mock.calls.find(([input]) => String(input).endsWith("/acknowledge"))!;
+  expect(link.closest("li")).toHaveAttribute("data-severity", "critical");
+  expect(link).toHaveTextContent("No stock is available after reservations.");
+  const panel = screen.getByRole("region", { name: "Stock notifications" });
+  expect(within(panel).getAllByRole("button")).toHaveLength(1);
+  expect(within(panel).getByRole("button", { name: "Close notifications" })).toBeVisible();
+  expect(within(panel).queryByRole("navigation")).not.toBeInTheDocument();
+  expect(within(panel).queryByText("Evaluated on stock changes and when this panel opens.")).not.toBeInTheDocument();
+  const call = fetcher.mock.calls.find(([input]) => String(input).endsWith("/evaluate"))!;
   expect(new Headers(call[1]?.headers).get("Idempotency-Key")).toBeTruthy();
   expect(fetcher.mock.calls.filter(([input]) => String(input).endsWith("/evaluate"))).toHaveLength(1);
+});
+it("keeps pagination available only when additional pages exist", async () => {
+  const fetcher = fixture();
+  fetcher.mockImplementation(async (input) => Response.json({ items: [], unread_count: 0, next_offset: String(input).includes("offset=20") ? null : 20 }));
+  mount();
+  await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Next page" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled());
+  expect(screen.getByText("Page 2")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Previous page" }));
+  expect(await screen.findByText("Page 1")).toBeVisible();
+});
+it("recovers an uncertain evaluation after remount using the original idempotency key", async () => {
+  const fetcher = fixture();
+  const respond = fetcher.getMockImplementation()!;
+  let failEvaluation = true;
+  fetcher.mockImplementation(async (...args) => {
+    if (String(args[0]).endsWith("/evaluate") && failEvaluation) throw new TypeError("Network unavailable");
+    return respond(...args);
+  });
+  const client = mount();
+  await userEvent.click(await screen.findByRole("button", { name: "Notifications (1)" }));
+  await screen.findByRole("button", { name: "Retry original request" });
+  cleanup();
+  render(<MemoryRouter><QueryClientProvider client={client}><StockAlerts organizationId={org} /></QueryClientProvider></MemoryRouter>);
+  await userEvent.click(await screen.findByRole("button", { name: "Notifications (1)" }));
+  failEvaluation = false;
+  await userEvent.click(screen.getByRole("button", { name: "Retry original request" }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Retry original request" })).not.toBeInTheDocument());
+  const evaluations = fetcher.mock.calls.filter(([input]) => String(input).endsWith("/evaluate"));
+  expect(evaluations).toHaveLength(2);
+  expect(new Headers(evaluations[1][1]?.headers).get("Idempotency-Key")).toBe(new Headers(evaluations[0][1]?.headers).get("Idempotency-Key"));
+});
+it("labels warning notifications in text as well as their severity color", async () => {
+  const fetcher = fixture();
+  fetcher.mockImplementation(async () => Response.json({ items: [{ id: alert, organization_id: org, branch_id: branch, product_id: product, severity: "warning", snapshot: { ...snapshot, severity: "warning", reason: "Available stock is below configured safety stock." }, created_at: snapshot.evaluated_at, resolved_at: null, resolution: null, acknowledged_at: null }], unread_count: 1, next_offset: null }));
+  mount();
+  await userEvent.click(await screen.findByRole("button", { name: "Notifications (1)" }));
+  const link = await screen.findByRole("link", { name: /Rice Warning/ });
+  expect(link.closest("li")).toHaveAttribute("data-severity", "warning");
+  expect(link).toHaveTextContent("Available stock is below configured safety stock.");
+});
+it("shows an honest neutral empty message without a toolbar or disabled pager", async () => {
+  const fetcher = fixture();
+  fetcher.mockImplementation(async () => Response.json({ items: [], unread_count: 0, next_offset: null }));
+  mount();
+  await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
+  expect(await screen.findByText("No active stock alerts. Unassessed stock may still need review.")).toBeVisible();
+  const panel = screen.getByRole("region", { name: "Stock notifications" });
+  expect(within(panel).getAllByRole("button")).toHaveLength(1);
 });
 it("restores focus to the bell on Escape", async () => {
   fixture(); mount();

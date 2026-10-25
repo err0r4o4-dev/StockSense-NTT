@@ -28,10 +28,10 @@ test.describe("saved audit presentation (intercepted API)", () => {
       await expect(page.getByRole("heading", { name: "Audit trail", exact: true })).toBeVisible();
       await expect(page.getByRole("cell", { name: "/inventory/adjustments/1", exact: true })).toBeVisible();
       await expect(page.getByRole("cell", { name: "/inventory/adjustments/21", exact: true })).toHaveCount(0);
-      await page.getByRole("button", { name: "Older audit events" }).click();
+      await page.getByRole("button", { name: "Next page" }).click();
       await expect(page.getByRole("cell", { name: "/inventory/adjustments/21", exact: true })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Older audit events" })).toBeDisabled();
-      await page.getByRole("button", { name: "Newer audit events" }).click();
+      await expect(page.getByRole("button", { name: "Next page" })).toBeDisabled();
+      await page.getByRole("button", { name: "Previous page" }).click();
       await expect(page.getByRole("cell", { name: "/inventory/adjustments/1", exact: true })).toBeVisible();
       if (width === 390) {
         const region = page.getByRole("region", { name: "Scroll saved audit events" });

@@ -52,10 +52,10 @@ it("pages approved transfers and resets selection on navigation", async () => {
   const choice = await screen.findByLabelText("Approved transfer");
   await within(choice).findByRole("option", { name: new RegExp(saved.id) });
   await userEvent.selectOptions(choice, saved.id);
-  await userEvent.click(screen.getByRole("button", { name: "Older approved transfers" }));
+  await userEvent.click(within(screen.getByRole("navigation", { name: "Approved transfer pages" })).getByRole("button", { name: "Next page" }));
   await within(screen.getByLabelText("Approved transfer")).findByRole("option", { name: /000000000099/ });
   expect(screen.getByLabelText("Approved transfer")).toHaveValue("");
-  expect(screen.getByRole("button", { name: "Older approved transfers" })).toBeDisabled();
+  expect(within(screen.getByRole("navigation", { name: "Approved transfer pages" })).getByRole("button", { name: "Next page" })).toBeDisabled();
 });
 
 it.each([

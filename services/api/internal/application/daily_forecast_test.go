@@ -109,34 +109,58 @@ func TestDailyForecastFailureRollsBackAndConcurrentReplayCommitsOnce(t *testing.
 	now := time.Now().UTC()
 	if status, result := f.call("POST", "/sales/import", map[string]any{"source": "retry", "rows": []any{
 		map[string]any{"source_id": "yesterday", "branch_id": f.branch, "product_id": f.product, "date": now.AddDate(0, 0, -1).Format("2006-01-02"), "quantity_milli": 1000},
-	}}, ""); status != 200 { t.Fatal(status, result) }
+	}}, ""); status != 200 {
+		t.Fatal(status, result)
+	}
 	var fail atomic.Bool
 	fail.Store(true)
 	worker := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/explain" {
-			if fail.Load() { w.WriteHeader(503); return }
+			if fail.Load() {
+				w.WriteHeader(503)
+				return
+			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"fact_ids": []string{"forecast_total_milli"}, "caveat_codes": []string{}, "provider": "bedrock", "model_id": "test", "prompt_version": "evidence-selection-v1", "input_sha256": "test"})
 			return
 		}
 		points := []forecastPoint{}
-		for day := 0; day < 7; day++ { points = append(points, forecastPoint{now.AddDate(0, 0, day).Format("2006-01-02"), 1000}) }
+		for day := 0; day < 7; day++ {
+			points = append(points, forecastPoint{now.AddDate(0, 0, day).Format("2006-01-02"), 1000})
+		}
 		_ = json.NewEncoder(w).Encode(forecastResult{Model: "test", Version: "1", Points: points})
 	}))
 	defer worker.Close()
 	api := New(f.pool, worker.URL, "test", nil)
 	next := time.Time{}
-	if _, err := api.refreshDailyPair(context.Background(), f.org, f.branch, f.product, now, false, &next); err == nil { t.Fatal("provider failure swallowed") }
+	if _, err := api.refreshDailyPair(context.Background(), f.org, f.branch, f.product, now, false, &next); err == nil {
+		t.Fatal("provider failure swallowed")
+	}
 	var count int
-	if err := f.pool.QueryRow(context.Background(), "SELECT count(*) FROM forecast_runs WHERE organization_id=$1", f.org).Scan(&count); err != nil || count != 0 { t.Fatalf("failed pass left a forecast: %d %v", count, err) }
+	if err := f.pool.QueryRow(context.Background(), "SELECT count(*) FROM forecast_runs WHERE organization_id=$1", f.org).Scan(&count); err != nil || count != 0 {
+		t.Fatalf("failed pass left a forecast: %d %v", count, err)
+	}
 	fail.Store(false)
 	results := make(chan string, 2)
 	for attempt := 0; attempt < 2; attempt++ {
-		go func() { next := time.Time{}; status, err := api.refreshDailyPair(context.Background(), f.org, f.branch, f.product, now, false, &next); if err != nil { results <- "error" } else { results <- status } }()
+		go func() {
+			next := time.Time{}
+			status, err := api.refreshDailyPair(context.Background(), f.org, f.branch, f.product, now, false, &next)
+			if err != nil {
+				results <- "error"
+			} else {
+				results <- status
+			}
+		}()
 	}
 	statuses := map[string]int{}
-	statuses[<-results]++; statuses[<-results]++
-	if statuses["refreshed"] != 1 || statuses["already_done"] != 1 { t.Fatalf("concurrent replay duplicated work: %+v", statuses) }
-	if err := f.pool.QueryRow(context.Background(), "SELECT count(*) FROM audit_events WHERE organization_id=$1 AND action='daily.forecast'", f.org).Scan(&count); err != nil || count != 1 { t.Fatalf("daily audit duplicated: %d %v", count, err) }
+	statuses[<-results]++
+	statuses[<-results]++
+	if statuses["refreshed"] != 1 || statuses["already_done"] != 1 {
+		t.Fatalf("concurrent replay duplicated work: %+v", statuses)
+	}
+	if err := f.pool.QueryRow(context.Background(), "SELECT count(*) FROM audit_events WHERE organization_id=$1 AND action='daily.forecast'", f.org).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("daily audit duplicated: %d %v", count, err)
+	}
 }
 
 // Catches turning stale/gapped history into an operational forecast or invoking

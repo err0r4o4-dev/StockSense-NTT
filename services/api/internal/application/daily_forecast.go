@@ -167,9 +167,13 @@ func (api *API) refreshDailyPair(ctx context.Context, org, branch, product strin
 	if delay := time.Until(*nextExplanation); delay > 0 {
 		timer := time.NewTimer(delay)
 		defer timer.Stop()
-		select { case <-ctx.Done(): return "", ctx.Err(); case <-timer.C: }
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-timer.C:
+		}
 	}
-	*nextExplanation = time.Now().Add(6*time.Second)
+	*nextExplanation = time.Now().Add(6 * time.Second)
 	explanation, err := api.explainForecast(s, branch, product)
 	if err != nil {
 		return "", err

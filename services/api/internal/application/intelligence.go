@@ -66,79 +66,7 @@ func (api *API) intelligenceRoutes(router chi.Router) {
 		if err := decode(data, &input); err != nil {
 			return nil, err
 		}
-		if err := session.branch(input.Branch); err != nil {
-			return nil, err
-		}
-		if err := ids(input.Product); err != nil {
-			return nil, err
-		}
-		if err := metadataActiveProduct(session, input.Product); err != nil {
-			return nil, err
-		}
-		rows, err := session.tx.Query(session.ctx, "SELECT to_char(date,'YYYY-MM-DD'),sum(quantity_milli)::bigint FROM sales_records WHERE organization_id=$1 AND branch_id=$2 AND product_id=$3 GROUP BY date ORDER BY date LIMIT 3660", session.org, input.Branch, input.Product)
-		if err != nil {
-			return nil, err
-		}
-		series := []forecastPoint{}
-		for rows.Next() {
-			var point forecastPoint
-			if err = rows.Scan(&point.Date, &point.Quantity); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			series = append(series, point)
-		}
-		err = rows.Err()
-		rows.Close()
-		if err != nil {
-			return nil, err
-		}
-		if len(series) == 0 {
-			return nil, invalid("Insufficient sales data. Import daily sales history first.")
-		}
-		last, _ := time.Parse("2006-01-02", series[len(series)-1].Date)
-		if last.Before(time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, -1)) {
-			return nil, invalid("Sales history is stale. Import through yesterday before operational forecasting.")
-		}
-		for index := 1; index < len(series); index++ {
-			previous, _ := time.Parse("2006-01-02", series[index-1].Date)
-			current, _ := time.Parse("2006-01-02", series[index].Date)
-			if current.Sub(previous) != 24*time.Hour {
-				return nil, invalid("Daily sales must be contiguous. Explicitly import zero-demand dates after checking data completeness.")
-			}
-		}
-		if api.workerURL == "" || api.workerToken == "" {
-			return nil, &fault{503, "worker_unavailable", "Configure the forecasting worker and its shared credential."}
-		}
-		body := jsonBytes(map[string]any{"series": series, "horizon_days": 7})
-		call, err := http.NewRequestWithContext(session.ctx, "POST", api.workerURL+"/forecast", bytes.NewReader(body))
-		if err != nil {
-			return nil, err
-		}
-		call.Header.Set("Content-Type", "application/json")
-		call.Header.Set("Authorization", "Bearer "+api.workerToken)
-		response, err := api.client.Do(call)
-		if err != nil {
-			return nil, &fault{503, "worker_unavailable", "Forecast worker could not be reached."}
-		}
-		defer response.Body.Close()
-		if response.StatusCode != 200 {
-			return nil, &fault{502, "forecast_failed", "Forecast worker rejected the series or failed."}
-		}
-		result := forecastResult{}
-		if err = json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&result); err != nil {
-			return nil, &fault{502, "invalid_forecast", "Worker returned an invalid result."}
-		}
-		if len(result.Points) != 7 || result.Model == "" || result.Version == "" {
-			return nil, &fault{502, "invalid_forecast", "Worker returned incomplete forecast provenance."}
-		}
-		for index, point := range result.Points {
-			expected := last.AddDate(0, 0, index+1).Format("2006-01-02")
-			if point.Date != expected || point.Quantity < 0 || point.Quantity > inventory.MaxQuantity {
-				return nil, &fault{502, "invalid_forecast", "Forecast horizon or quantity is invalid."}
-			}
-		}
-		return session.object("INSERT INTO forecast_runs(organization_id,branch_id,product_id,result) VALUES($1,$2,$3,$4) RETURNING *", session.org, input.Branch, input.Product, jsonBytes(result))
+		return api.createForecast(session, input.Branch, input.Product, time.Now().UTC(), false, false)
 	})
 	api.route(router, "POST", "/forecast-explanations", "plan", func(session *session, request *http.Request, data []byte) (any, error) {
 		var input struct {
@@ -148,60 +76,7 @@ func (api *API) intelligenceRoutes(router chi.Router) {
 		if err := decode(data, &input); err != nil {
 			return nil, err
 		}
-		if err := session.branch(input.Branch); err != nil {
-			return nil, err
-		}
-		if err := ids(input.Product); err != nil {
-			return nil, err
-		}
-		var forecastID string
-		var result forecastResult
-		var raw []byte
-		err := session.tx.QueryRow(session.ctx, `SELECT id,result FROM forecast_runs WHERE organization_id=$1 AND branch_id=$2 AND product_id=$3 ORDER BY created_at DESC LIMIT 1`, session.org, input.Branch, input.Product).Scan(&forecastID, &raw)
-		if err != nil {
-			return nil, invalid("A current forecast is required before requesting an explanation.")
-		}
-		if err := json.Unmarshal(raw, &result); err != nil || len(result.Points) != 7 {
-			return nil, &fault{502, "invalid_forecast", "Stored forecast provenance is invalid."}
-		}
-		var onHand, reserved, safety int64
-		err = session.tx.QueryRow(session.ctx, `SELECT COALESCE(sum(on_hand_milli),0),COALESCE(sum(reserved_milli),0),p.safety_stock_milli FROM inventory_balances i JOIN products p ON p.organization_id=i.organization_id AND p.id=i.product_id JOIN locations l ON l.organization_id=i.organization_id AND l.id=i.location_id WHERE i.organization_id=$1 AND l.branch_id=$2 AND i.product_id=$3 GROUP BY p.safety_stock_milli`, session.org, input.Branch, input.Product).Scan(&onHand, &reserved, &safety)
-		if err != nil {
-			return nil, invalid("Current inventory is required before requesting an explanation.")
-		}
-		forecastTotal := int64(0)
-		for _, point := range result.Points {
-			forecastTotal += point.Quantity
-		}
-		facts := map[string]int64{"forecast_total_milli": forecastTotal, "on_hand_milli": onHand, "reserved_milli": reserved, "safety_stock_milli": safety}
-		if risks, riskErr := session.risks(input.Branch, input.Product); riskErr == nil && len(risks) == 1 {
-			facts["shortage_milli"] = max(0, risks[0].Projection.ShortageMilli)
-		}
-		body := jsonBytes(map[string]any{"facts": facts})
-		call, err := http.NewRequestWithContext(session.ctx, "POST", api.workerURL+"/explain", bytes.NewReader(body))
-		if err != nil || api.workerURL == "" || api.workerToken == "" {
-			return nil, &fault{503, "worker_unavailable", "Explanation provider is not configured."}
-		}
-		call.Header.Set("Content-Type", "application/json")
-		call.Header.Set("Authorization", "Bearer "+api.workerToken)
-		response, err := api.client.Do(call)
-		if err != nil {
-			return nil, &fault{503, "worker_unavailable", "Explanation provider could not be reached."}
-		}
-		defer response.Body.Close()
-		if response.StatusCode != http.StatusOK {
-			return nil, &fault{502, "explanation_failed", "Live explanation provider rejected the request or is disabled."}
-		}
-		var explanation explanationResult
-		if err := json.NewDecoder(io.LimitReader(response.Body, 64<<10)).Decode(&explanation); err != nil || explanation.Provider != "bedrock" || len(explanation.FactIDs) == 0 || explanation.PromptVersion == "" || explanation.InputSHA256 == "" {
-			return nil, &fault{502, "invalid_explanation", "Explanation provider returned invalid provenance."}
-		}
-		for _, fact := range explanation.FactIDs {
-			if _, ok := facts[fact]; !ok {
-				return nil, &fault{502, "invalid_explanation", "Explanation provider returned ungrounded evidence."}
-			}
-		}
-		return map[string]any{"forecast_id": forecastID, "explanation": explanation, "facts": facts}, nil
+		return api.explainForecast(session, input.Branch, input.Product)
 	})
 	api.route(router, "GET", "/risks", "read", func(session *session, request *http.Request, _ []byte) (any, error) {
 		items, err := session.risks(request.URL.Query().Get("branch_id"), request.URL.Query().Get("product_id"))
@@ -311,4 +186,147 @@ func (session *session) risks(branch, product string) ([]risk, error) {
 		result = append(result, value)
 	}
 	return result, nil
+}
+
+func (api *API) createForecast(session *session, branch, product string, now time.Time, completeDaysOnly, preview bool) (any, error) {
+	if err := session.branch(branch); err != nil {
+		return nil, err
+	}
+	if err := ids(product); err != nil {
+		return nil, err
+	}
+	if err := metadataActiveProduct(session, product); err != nil {
+		return nil, err
+	}
+	cutoff := ""
+	if completeDaysOnly {
+		cutoff = now.UTC().Format("2006-01-02")
+	}
+	rows, err := session.tx.Query(session.ctx, `SELECT day,quantity FROM (
+SELECT to_char(date,'YYYY-MM-DD') AS day,sum(quantity_milli)::bigint AS quantity FROM sales_records
+WHERE organization_id=$1 AND branch_id=$2 AND product_id=$3 AND ($4='' OR date<NULLIF($4,'')::date)
+GROUP BY date ORDER BY date DESC LIMIT 3660) recent ORDER BY day`, session.org, branch, product, cutoff)
+	if err != nil {
+		return nil, err
+	}
+	series := []forecastPoint{}
+	for rows.Next() {
+		var point forecastPoint
+		if err = rows.Scan(&point.Date, &point.Quantity); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		series = append(series, point)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return nil, err
+	}
+	if len(series) == 0 {
+		return nil, invalid("Insufficient sales data. Import daily sales history first.")
+	}
+	last, _ := time.Parse("2006-01-02", series[len(series)-1].Date)
+	if last.Before(now.UTC().Truncate(24*time.Hour).AddDate(0, 0, -1)) {
+		return nil, invalid("Sales history is stale. Import through yesterday before operational forecasting.")
+	}
+	for index := 1; index < len(series); index++ {
+		previous, _ := time.Parse("2006-01-02", series[index-1].Date)
+		current, _ := time.Parse("2006-01-02", series[index].Date)
+		if current.Sub(previous) != 24*time.Hour {
+			return nil, invalid("Daily sales must be contiguous. Explicitly import zero-demand dates after checking data completeness.")
+		}
+	}
+	if preview {
+		return map[string]any{"eligible": true}, nil
+	}
+	if api.workerURL == "" || api.workerToken == "" {
+		return nil, &fault{503, "worker_unavailable", "Configure the forecasting worker and its shared credential."}
+	}
+	body := jsonBytes(map[string]any{"series": series, "horizon_days": 7})
+	call, err := http.NewRequestWithContext(session.ctx, "POST", api.workerURL+"/forecast", bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	call.Header.Set("Content-Type", "application/json")
+	call.Header.Set("Authorization", "Bearer "+api.workerToken)
+	response, err := api.client.Do(call)
+	if err != nil {
+		return nil, &fault{503, "worker_unavailable", "Forecast worker could not be reached."}
+	}
+	defer response.Body.Close()
+	if response.StatusCode != 200 {
+		return nil, &fault{502, "forecast_failed", "Forecast worker rejected the series or failed."}
+	}
+	result := forecastResult{}
+	if err = json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&result); err != nil {
+		return nil, &fault{502, "invalid_forecast", "Worker returned an invalid result."}
+	}
+	if len(result.Points) != 7 || result.Model == "" || result.Version == "" {
+		return nil, &fault{502, "invalid_forecast", "Worker returned incomplete forecast provenance."}
+	}
+	for index, point := range result.Points {
+		expected := last.AddDate(0, 0, index+1).Format("2006-01-02")
+		if point.Date != expected || point.Quantity < 0 || point.Quantity > inventory.MaxQuantity {
+			return nil, &fault{502, "invalid_forecast", "Forecast horizon or quantity is invalid."}
+		}
+	}
+	return session.object("INSERT INTO forecast_runs(organization_id,branch_id,product_id,result) VALUES($1,$2,$3,$4) RETURNING *", session.org, branch, product, jsonBytes(result))
+}
+
+func (api *API) explainForecast(session *session, branch, product string) (any, error) {
+	if err := session.branch(branch); err != nil {
+		return nil, err
+	}
+	if err := ids(product); err != nil {
+		return nil, err
+	}
+	var forecastID string
+	var result forecastResult
+	var raw []byte
+	err := session.tx.QueryRow(session.ctx, `SELECT id,result FROM forecast_runs WHERE organization_id=$1 AND branch_id=$2 AND product_id=$3 ORDER BY created_at DESC LIMIT 1`, session.org, branch, product).Scan(&forecastID, &raw)
+	if err != nil {
+		return nil, invalid("A current forecast is required before requesting an explanation.")
+	}
+	if err := json.Unmarshal(raw, &result); err != nil || len(result.Points) != 7 {
+		return nil, &fault{502, "invalid_forecast", "Stored forecast provenance is invalid."}
+	}
+	var onHand, reserved, safety int64
+	err = session.tx.QueryRow(session.ctx, `SELECT COALESCE(sum(on_hand_milli),0),COALESCE(sum(reserved_milli),0),p.safety_stock_milli FROM inventory_balances i JOIN products p ON p.organization_id=i.organization_id AND p.id=i.product_id JOIN locations l ON l.organization_id=i.organization_id AND l.id=i.location_id WHERE i.organization_id=$1 AND l.branch_id=$2 AND i.product_id=$3 GROUP BY p.safety_stock_milli`, session.org, branch, product).Scan(&onHand, &reserved, &safety)
+	if err != nil {
+		return nil, invalid("Current inventory is required before requesting an explanation.")
+	}
+	forecastTotal := int64(0)
+	for _, point := range result.Points {
+		forecastTotal += point.Quantity
+	}
+	facts := map[string]int64{"forecast_total_milli": forecastTotal, "on_hand_milli": onHand, "reserved_milli": reserved, "safety_stock_milli": safety}
+	if risks, riskErr := session.risks(branch, product); riskErr == nil && len(risks) == 1 {
+		facts["shortage_milli"] = max(0, risks[0].Projection.ShortageMilli)
+	}
+	body := jsonBytes(map[string]any{"facts": facts})
+	call, err := http.NewRequestWithContext(session.ctx, "POST", api.workerURL+"/explain", bytes.NewReader(body))
+	if err != nil || api.workerURL == "" || api.workerToken == "" {
+		return nil, &fault{503, "worker_unavailable", "Explanation provider is not configured."}
+	}
+	call.Header.Set("Content-Type", "application/json")
+	call.Header.Set("Authorization", "Bearer "+api.workerToken)
+	response, err := api.client.Do(call)
+	if err != nil {
+		return nil, &fault{503, "worker_unavailable", "Explanation provider could not be reached."}
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return nil, &fault{502, "explanation_failed", "Live explanation provider rejected the request or is disabled."}
+	}
+	var explanation explanationResult
+	if err := json.NewDecoder(io.LimitReader(response.Body, 64<<10)).Decode(&explanation); err != nil || explanation.Provider != "bedrock" || len(explanation.FactIDs) == 0 || explanation.PromptVersion == "" || explanation.InputSHA256 == "" {
+		return nil, &fault{502, "invalid_explanation", "Explanation provider returned invalid provenance."}
+	}
+	for _, fact := range explanation.FactIDs {
+		if _, ok := facts[fact]; !ok {
+			return nil, &fault{502, "invalid_explanation", "Explanation provider returned ungrounded evidence."}
+		}
+	}
+	return map[string]any{"forecast_id": forecastID, "explanation": explanation, "facts": facts}, nil
 }

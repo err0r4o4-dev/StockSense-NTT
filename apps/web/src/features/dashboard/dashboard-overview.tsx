@@ -11,11 +11,11 @@ import "./dashboard.css";
 type Snapshot = Record<string, unknown>;
 const hasNumber = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value);
 
-function Metric({ label, value, Icon, tone = "mint", note }: { label: string; value?: unknown; Icon: LucideIcon; tone?: string; note?: string }) {
+function Metric({ label, value, Icon, tone = "mint", note, quantity = false }: { label: string; value?: unknown; Icon: LucideIcon; tone?: string; note?: string; quantity?: boolean }) {
   const { t, locale } = useI18n();
   return <article className={`dashboard-metric ${hasNumber(value) ? "metric" : ""}`} aria-label={t(label)}>
     <span className={`dashboard-metric-icon ${tone}`}><Icon size={24} strokeWidth={1.7} aria-hidden="true" /></span>
-    <div className="dashboard-metric-copy"><span className="dashboard-metric-label">{t(label)}</span><strong>{hasNumber(value) ? formatNumber(value, locale) : "—"}</strong>
+    <div className="dashboard-metric-copy"><span className="dashboard-metric-label">{t(label)}</span><strong>{hasNumber(value) ? quantity ? formatQuantity(value, locale) : formatNumber(value, locale) : "—"}</strong>
       <small>{t(hasNumber(value) ? (note ?? "Current organization") : "Data not available yet")}</small>
     </div>
   </article>;
@@ -102,7 +102,7 @@ export function DashboardOverview({ data }: { data: Snapshot }) {
   return <>
     <PageAction><div className="dashboard-scope" title={t("Dashboard totals cover all available dates and authorized branches.")}><span><CalendarDays size={18} aria-hidden="true" />{t("All time")}</span><span><MapPin size={17} aria-hidden="true" />{t("Accessible branches")}</span></div><button className="button dashboard-export" type="button" onClick={exportReport}><Download size={19} aria-hidden="true" />{t("Export report")}</button></PageAction>
     <div className="dashboard-metrics">
-      <Metric label="Total sales" Icon={ShoppingCart} />
+      <Metric label="Total sales" value={series.length ? data.sales_total_milli : undefined} quantity Icon={ShoppingCart} note="Product units sold" />
       <Metric label="product count" value={data.product_count} Icon={Box} tone="blue" note="Product items" />
       <Metric label="branch count" value={data.branch_count} Icon={Store} note="Accessible branches" />
       <Metric label="Gross profit (estimated)" Icon={Coins} />

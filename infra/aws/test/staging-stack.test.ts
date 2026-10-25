@@ -19,7 +19,7 @@ describe('small staging deployment', () => {
     base.resourceCountIs('AWS::EC2::VPCEndpoint', 0);
     base.hasResourceProperties('AWS::EC2::Route', { NatGatewayId: Match.anyValue(), DestinationCidrBlock: '0.0.0.0/0' });
     base.hasResourceProperties('AWS::RDS::DBInstance', {
-      DBInstanceClass: 'db.t4g.micro', AllocatedStorage: '20', StorageType: 'gp3',
+      DBInstanceClass: { Ref: 'DatabaseInstanceClass' }, AllocatedStorage: { Ref: 'DatabaseAllocatedStorage' }, StorageType: 'gp3',
       MultiAZ: false, PubliclyAccessible: false, StorageEncrypted: true,
       DeletionProtection: true, BackupRetentionPeriod: 7,
     });

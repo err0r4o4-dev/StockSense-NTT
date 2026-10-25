@@ -1,4 +1,4 @@
-import { BarChart3, Boxes, ClipboardCheck, ClipboardList, FileUp, LayoutDashboard, MapPin, PackagePlus, Repeat2, Settings, ShoppingCart, Truck, type LucideIcon } from "lucide-react";
+import { BarChart3, Boxes, ClipboardCheck, FileUp, LayoutDashboard, MapPin, PackagePlus, Repeat2, Settings, ShoppingCart, Truck, type LucideIcon } from "lucide-react";
 
 export type NavigationTask = { path: string; label: string; view: string; hidden?: boolean };
 export type NavigationArea = { path: string; label: string; icon: LucideIcon; tasks: readonly NavigationTask[] };
@@ -14,7 +14,6 @@ export const navigation: readonly NavigationArea[] = [
   { path: "/approvals", label: "Approvals", icon: ClipboardCheck, tasks: [task("/approvals", "inbox", "Pending approvals"), task("/approvals", "history", "Approval history"), task("/approvals", "policies", "Approval policies")] },
   { path: "/transfers", label: "Transfers", icon: Truck, tasks: [task("/transfers", "list", "Transfer list"), task("/transfers", "new", "Create transfer", true), task("/transfers", "dispatch", "Dispatch transfers"), task("/transfers", "receive", "Receive transfers"), task("/transfers", "receipts", "Transfer receipt history")] },
   { path: "/replenishments", label: "Replenishments", icon: Repeat2, tasks: [task("/replenishments", "list", "Replenishment list"), task("/replenishments", "new", "Create replenishment", true)] },
-  { path: "/audit", label: "Audit", icon: ClipboardList, tasks: [] },
   { path: "/settings", label: "My account and access", icon: Settings, tasks: [] },
 ];
 

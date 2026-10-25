@@ -48,11 +48,11 @@ it("asks for an organization without fetching or showing endless loading, and hi
 
 it("distinguishes unavailable sales and profit from actual zero counts and offers a report only after data loads", async () => {
   sessionStorage.setItem("stocksense.organizationId", "organization-a");
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ product_count: 0, branch_count: 0, total_on_hand_milli: 0, open_purchase_orders: 0, movement_count: 0, evaluated_at: "2026-10-25T00:00:00Z" }))));
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ product_count: 0, branch_count: 0, total_on_hand_milli: 0, open_purchase_orders: 0, movement_count: 0, sales_total_milli: 12000, sales_series: [{ date: "2026-10-25", quantity_milli: 12000 }], evaluated_at: "2026-10-25T00:00:00Z" }))));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><OrganizationContext><Dashboard /></OrganizationContext></QueryClientProvider>);
   const sales = await screen.findByRole("article", { name: "Total sales" });
-  expect(within(sales).getByText("—")).toBeVisible();
+  expect(within(sales).getByText("12")).toBeVisible();
   expect(within(sales).queryByText("0")).not.toBeInTheDocument();
   expect(within(screen.getByRole("article", { name: "Gross profit (estimated)" })).getByText("—")).toBeVisible();
   expect(within(screen.getByRole("article", { name: "product count" })).getByText("0")).toBeVisible();
@@ -61,6 +61,15 @@ it("distinguishes unavailable sales and profit from actual zero counts and offer
   expect(screen.getByRole("heading", { name: "Best-selling products" })).toBeVisible();
   expect(screen.getByRole("heading", { name: "Sales by branch" })).toBeVisible();
   expect(screen.getByRole("heading", { name: "Inventory status" })).toBeVisible();
+});
+
+it("keeps total sales unavailable when the server has no sales observations", async () => {
+  sessionStorage.setItem("stocksense.organizationId", "organization-a");
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ sales_total_milli: 0, sales_series: [] }))));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><OrganizationContext><Dashboard /></OrganizationContext></QueryClientProvider>);
+  const sales = await screen.findByRole("article", { name: "Total sales" });
+  expect(within(sales).getByText("—")).toBeVisible();
 });
 
 it("shows server-evaluated stock health counts and low-stock total", async () => {

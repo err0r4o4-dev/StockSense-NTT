@@ -153,7 +153,7 @@ export class StagingApplicationStack extends cdk.Stack {
       principals: [new iam.ServicePrincipal('cloudwatch.amazonaws.com')], actions: ['sns:Publish'], resources: [alerts.topicArn],
       conditions: {
         StringEquals: { 'aws:SourceAccount': this.account },
-        ArnLike: { 'aws:SourceArn': this.formatArn({ service: 'cloudwatch', resource: 'alarm', resourceName: `${this.stackName}-*`, arnFormat: cdk.ArnFormat.COLON_RESOURCE_NAME }) },
+        ArnLike: { 'aws:SourceArn': [this.stackName, 'StockSenseStagingForecast'].map((name) => this.formatArn({ service: 'cloudwatch', resource: 'alarm', resourceName: `${name}-*`, arnFormat: cdk.ArnFormat.COLON_RESOURCE_NAME })) },
       },
     }));
     for (const alarm of alarms) {

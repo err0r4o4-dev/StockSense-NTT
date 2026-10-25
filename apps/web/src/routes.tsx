@@ -41,6 +41,7 @@ export function OperationalRoutes() {
         {area.tasks.map((task) => <Route key={task.path} path={task.path} element={<Task key={task.path} view={task.view} />} />)}
       </Route>;
     })}
+    <Route path="/audit" element={<Audit />} />
     <Route path="*" element={<Navigate to="/dashboard" replace />} />
   </Routes></Suspense></RouteBoundary>;
 }

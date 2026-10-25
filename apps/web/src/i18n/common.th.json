@@ -49,6 +49,8 @@
   "Currency": "สกุลเงิน",
   "Current membership": "สมาชิกภาพปัจจุบัน",
   "Dashboard": "แดชบอร์ด",
+  "A server-backed overview of sales, inventory and branch operations.": "ภาพรวมยอดขาย สินค้าคงคลัง และการดำเนินงานสาขาจากเซิร์ฟเวอร์",
+  "Product units sold": "หน่วยสินค้าที่ขาย",
   "Define products and suppliers before stocking or purchasing.": "กำหนดสินค้าและผู้จำหน่ายก่อนจัดเก็บหรือสั่งซื้อ",
   "Enter a whole number from 0 to {p0}.": "กรอกจำนวนเต็มตั้งแต่ 0 ถึง {p0}",
   "Enter an organization name.": "กรอกชื่อองค์กร",

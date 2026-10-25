@@ -3771,6 +3771,8 @@
                     "total_on_hand_milli",
                     "open_purchase_orders",
                     "movement_count",
+                    "sales_total_milli",
+                    "sales_series",
                     "evaluated_at",
                     "healthy_stock_count",
                     "warning_stock_count",
@@ -3794,6 +3796,21 @@
                     },
                     "movement_count": {
                       "type": "integer"
+                    },
+                    "sales_total_milli": {
+                      "$ref": "#/components/schemas/Milli"
+                    },
+                    "sales_series": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["date", "quantity_milli"],
+                        "properties": {
+                          "date": { "type": "string", "format": "date" },
+                          "quantity_milli": { "$ref": "#/components/schemas/Milli" }
+                        }
+                      }
                     },
                     "evaluated_at": {
                       "$ref": "#/components/schemas/Timestamp"

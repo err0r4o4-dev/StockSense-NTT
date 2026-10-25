@@ -171,6 +171,34 @@ WHERE organization_id=$1 AND id=$2`, session.org, id, inserted, duplicates)
 		for key, count := range summarizeStockHealth(riskItems) {
 			result[key] = count
 		}
+		rows, err := session.tx.Query(session.ctx, `SELECT to_char(s.date,'YYYY-MM-DD'),sum(s.quantity_milli)::bigint
+FROM sales_records s
+WHERE s.organization_id=$1 AND (cardinality($2::uuid[])=0 OR s.branch_id=ANY($2::uuid[]))
+GROUP BY s.date ORDER BY s.date`, session.org, session.branches)
+		if err != nil {
+			return nil, err
+		}
+		var sales []dashboardSalesObservation
+		for rows.Next() {
+			var observation dashboardSalesObservation
+			if err := rows.Scan(&observation.Date, &observation.QuantityMilli); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			sales = append(sales, observation)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		rows.Close()
+		sales = aggregateDashboardSales(sales)
+		var totalSalesMilli int64
+		for _, observation := range sales {
+			totalSalesMilli += observation.QuantityMilli
+		}
+		result["sales_series"] = sales
+		result["sales_total_milli"] = totalSalesMilli
 		return result, nil
 	})
 	api.route(router, "GET", "/audit", "admin", func(session *session, request *http.Request, _ []byte) (any, error) {

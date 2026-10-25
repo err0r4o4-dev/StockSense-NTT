@@ -4,6 +4,7 @@ const fields = [
   ["total_on_hand_milli", "thousandths"],
   ["open_purchase_orders", "count"],
   ["movement_count", "count"],
+  ["sales_total_milli", "thousandths"],
 ] as const;
 
 /** Export the received snapshot in its original units; unavailable metrics stay absent. */

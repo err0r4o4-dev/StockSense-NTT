@@ -74,6 +74,18 @@ export class StagingFoundationStack extends cdk.Stack {
       }),
     });
     this.database.secret!.applyRemovalPolicy(cdk.RemovalPolicy.RETAIN);
+    // Explicit parameters preserve deployed capacity on subsequent updates.
+    const databaseClass = new cdk.CfnParameter(this, 'DatabaseInstanceClass', {
+      type: 'String', default: 'db.t4g.micro', allowedValues: ['db.t4g.micro', 'db.t4g.small', 'db.m7g.large'],
+      description: 'Explicitly approved staging database capacity; scaling can interrupt connections.',
+    });
+    const databaseStorage = new cdk.CfnParameter(this, 'DatabaseAllocatedStorage', {
+      type: 'Number', default: 20, minValue: 20, maxValue: 1024,
+      description: 'Approved encrypted gp3 capacity in GiB. Existing RDS storage cannot be reduced.',
+    });
+    const databaseResource = this.database.node.defaultChild as rds.CfnDBInstance;
+    databaseResource.dbInstanceClass = databaseClass.valueAsString;
+    databaseResource.allocatedStorage = databaseStorage.valueAsString;
     const secret = (name: string) => new secretsmanager.Secret(this, name, {
       generateSecretString: { passwordLength: 64, excludePunctuation: true },
       removalPolicy: cdk.RemovalPolicy.RETAIN,

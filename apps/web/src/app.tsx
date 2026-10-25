@@ -224,7 +224,7 @@ export function Shell({ children }: { children: ReactNode }) {
 export function Dashboard() {
   const { organizationId } = useOrganization();
   const query = useQuery({ queryKey: ["dashboard", organizationId], enabled: Boolean(organizationId), queryFn: () => apiRequest<Item>("/dashboard", { organizationId }) });
-  return <Page className="dashboard-page" title="Dashboard" description="A real-time overview of sales, inventory and branch operations.">
+  return <Page className="dashboard-page" title="Dashboard" description="A server-backed overview of sales, inventory and branch operations.">
     {!organizationId ? <p role="status"><Text value="Select an organization to view its dashboard." /></p>
       : query.isPending ? <div className="state" role="status"><LoaderCircle className="loading-icon" aria-hidden="true" size={20} /><Text value="Loading dashboard…" /></div>
       : query.isError ? <ErrorState error={query.error} retry={() => void query.refetch()} />

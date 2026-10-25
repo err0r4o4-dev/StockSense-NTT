@@ -199,6 +199,13 @@ GROUP BY s.date ORDER BY s.date`, session.org, session.branches)
 		}
 		result["sales_series"] = sales
 		result["sales_total_milli"] = totalSalesMilli
+		breakdowns, err := session.dashboardSalesBreakdowns()
+		if err != nil {
+			return nil, err
+		}
+		for key, items := range breakdowns {
+			result[key] = items
+		}
 		return result, nil
 	})
 	api.route(router, "GET", "/audit", "admin", func(session *session, request *http.Request, _ []byte) (any, error) {

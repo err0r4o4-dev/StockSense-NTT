@@ -10,9 +10,20 @@ const safeErrors: Record<string, string> = {
   request_failed: "The request could not be completed.",
 };
 
+// Only these fixed, user-facing diagnostics may override the generic validation
+// text. Never display arbitrary server messages (which can include private data).
+const forecastValidationMessages = new Set([
+  "Insufficient sales data. Import daily sales history first.",
+  "Sales history is stale. Import through yesterday before operational forecasting.",
+  "Daily sales must be contiguous. Explicitly import zero-demand dates after checking data completeness.",
+]);
+
 export function ErrorText({ error }: { error: unknown }) {
   const { t } = useI18n();
-  const message = error instanceof ApiError ? safeErrors[error.code] ?? "The request could not be completed."
+  const forecastValidation = error instanceof ApiError && error.status === 422
+    && error.code === "validation_error" && forecastValidationMessages.has(error.message);
+  const message = forecastValidation ? error.message
+    : error instanceof ApiError ? safeErrors[error.code] ?? "The request could not be completed."
     : error instanceof Error ? error.message : "The request could not be completed.";
   return <>{t(message)}</>;
 }

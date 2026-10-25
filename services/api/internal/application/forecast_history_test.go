@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"testing"
 )
@@ -46,6 +47,15 @@ VALUES($1,$2,$3,'{"model":"seasonal","model_version":"test","points":[]}'::jsonb
 			}
 		}
 	}
+	status, filtered := forecastHistoryAs(t, fixture, actor, "/forecasts?limit=20&product_id="+fixture.product)
+	if status != 200 || len(filtered["items"].([]any)) != 2 || filtered["next_offset"] != nil {
+		t.Fatalf("product filtering must preserve branch scope: %d %+v", status, filtered)
+	}
+	for _, value := range filtered["items"].([]any) {
+		if value.(map[string]any)["branch_id"] != fixture.branch {
+			t.Fatalf("restricted branch leaked with product filter: %+v", value)
+		}
+	}
 }
 
 func forecastHistoryAs(t *testing.T, fixture operationalFixture, actor, path string) (int, map[string]any) {
@@ -60,4 +70,38 @@ func forecastHistoryAs(t *testing.T, fixture operationalFixture, actor, path str
 		t.Fatalf("%s returned %d: %s", path, response.Code, response.Body.String())
 	}
 	return response.Code, result
+}
+
+func TestForecastHistoryFiltersProductBeforePagination(t *testing.T) {
+	fixture := newOperationalFixture(t)
+	status, other := fixture.call("POST", "/products", map[string]any{"sku": "FORECAST-OTHER", "name": "Other forecast product"}, "")
+	if status != 200 {
+		t.Fatalf("create product: %d %+v", status, other)
+	}
+	for index, product := range []string{fixture.product, other["id"].(string), fixture.product} {
+		if _, err := fixture.pool.Exec(context.Background(), `INSERT INTO forecast_runs(organization_id,branch_id,product_id,result,created_at) VALUES($1,$2,$3,'{"points":[]}'::jsonb,now()-($4::integer * interval '1 second'))`, fixture.org, fixture.branch, product, index); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for offset := 0; offset < 2; offset++ {
+		path := fmt.Sprintf("/forecasts?limit=1&offset=%d&product_id=%s", offset, fixture.product)
+		status, page := fixture.call("GET", path, nil, "")
+		if status != 200 || len(page["items"].([]any)) != 1 || page["items"].([]any)[0].(map[string]any)["product_id"] != fixture.product {
+			t.Fatalf("filtered page: %d %+v", status, page)
+		}
+		if (offset == 0 && page["next_offset"] != float64(1)) || (offset == 1 && page["next_offset"] != nil) {
+			t.Fatalf("filtered continuation: %+v", page)
+		}
+	}
+	for _, filter := range []string{"", "invalid", fixture.product + "&product_id=" + fixture.product} {
+		status, page := fixture.call("GET", "/forecasts?product_id="+filter, nil, "")
+		if status != 422 {
+			t.Fatalf("invalid filter: %d %+v", status, page)
+		}
+	}
+	foreign := newOperationalFixture(t)
+	status, page := fixture.call("GET", "/forecasts?product_id="+foreign.product, nil, "")
+	if status != 404 {
+		t.Fatalf("foreign product filter: %d %+v", status, page)
+	}
 }

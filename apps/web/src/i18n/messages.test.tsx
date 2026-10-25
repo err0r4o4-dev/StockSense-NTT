@@ -6,6 +6,25 @@ import { ErrorText } from "./error-text";
 import { createTranslator, localizeMessage, thai } from "./core";
 
 afterEach(cleanup);
+it.each([
+  ["Insufficient sales data. Import daily sales history first.", "ไม่มีข้อมูลยอดขายเพียงพอ กรุณานำเข้ายอดขายรายวันของสาขาและสินค้าที่เลือกก่อน"],
+  ["Sales history is stale. Import through yesterday before operational forecasting.", "ข้อมูลยอดขายเก่าเกินไป กรุณานำเข้ายอดขายให้ครบถึงเมื่อวานก่อนพยากรณ์เพื่อใช้งานจริง"],
+  ["Daily sales must be contiguous. Explicitly import zero-demand dates after checking data completeness.", "ข้อมูลยอดขายรายวันขาดช่วง กรุณาตรวจสอบข้อมูลให้ครบทุกวัน และนำเข้ายอดขายเป็นศูนย์เฉพาะวันที่ยืนยันว่าไม่มีการขาย"],
+])("shows actionable forecast validation: %s", (message, translated) => {
+  const view = render(<I18nProvider initialLocale="en"><ErrorText error={new ApiError("validation_error", message, 422)} /></I18nProvider>);
+  expect(screen.getByText(message)).toBeVisible();
+  view.unmount();
+  render(<I18nProvider initialLocale="th"><ErrorText error={new ApiError("validation_error", message, 422)} /></I18nProvider>);
+  expect(screen.getByText(translated)).toBeVisible();
+});
+it.each([
+  ["validation_error", "private database detail", 422],
+  ["request_failed", "Insufficient sales data. Import daily sales history first.", 500],
+  ["validation_error", "Insufficient sales data. Import daily sales history first.", 500],
+])("conceals diagnostics outside approved forecast validation messages (%s, %s, %s)", (code, message, status) => {
+  render(<I18nProvider initialLocale="en"><ErrorText error={new ApiError(code, message, status)} /></I18nProvider>);
+  expect(screen.queryByText(message)).not.toBeInTheDocument();
+});
 it("localizes known API codes and conceals unknown server diagnostics", () => {
   const view = render(<I18nProvider initialLocale="th"><ErrorText error={new ApiError("conflict", "private database detail", 409)} /></I18nProvider>);
   expect(screen.getByText("ระเบียนนี้มีการเปลี่ยนแปลง รีเฟรชข้อมูลที่บันทึกไว้ก่อนลองอีกครั้ง")).toBeVisible();

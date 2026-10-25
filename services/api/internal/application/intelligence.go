@@ -55,8 +55,12 @@ type risk struct {
 
 func (api *API) intelligenceRoutes(router chi.Router) {
 	api.route(router, "GET", "/forecasts", "read", func(session *session, request *http.Request, _ []byte) (any, error) {
+		product, err := metadataProductFilter(session, request)
+		if err != nil {
+			return nil, err
+		}
 		limit, offset := bounds(request)
-		return session.paginatedList("SELECT f.*,p.name AS product_name,b.name AS branch_name FROM forecast_runs f JOIN products p ON p.organization_id=f.organization_id AND p.id=f.product_id JOIN branches b ON b.organization_id=f.organization_id AND b.id=f.branch_id WHERE f.organization_id=$1 AND (cardinality($2::uuid[])=0 OR f.branch_id=ANY($2::uuid[])) ORDER BY f.created_at DESC,f.id DESC LIMIT $3 OFFSET $4", limit, offset, session.org, session.branches, limit+1, offset)
+		return session.paginatedList("SELECT f.*,p.name AS product_name,b.name AS branch_name FROM forecast_runs f JOIN products p ON p.organization_id=f.organization_id AND p.id=f.product_id JOIN branches b ON b.organization_id=f.organization_id AND b.id=f.branch_id WHERE f.organization_id=$1 AND (cardinality($2::uuid[])=0 OR f.branch_id=ANY($2::uuid[])) AND ($5::uuid IS NULL OR f.product_id=$5) ORDER BY f.created_at DESC,f.id DESC LIMIT $3 OFFSET $4", limit, offset, session.org, session.branches, limit+1, offset, product)
 	})
 	api.route(router, "POST", "/forecasts", "plan", func(session *session, request *http.Request, data []byte) (any, error) {
 		var input struct {

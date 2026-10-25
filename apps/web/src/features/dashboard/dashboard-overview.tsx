@@ -37,25 +37,38 @@ function EmptySalesTrend() {
   </section>;
 }
 
-function CategoryPanel() {
-  const { t } = useI18n();
+type SalesBreakdown = { name: string | null; quantity_milli: number; share_bps: number; sku?: string };
+function salesBreakdown(value: unknown): SalesBreakdown[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((row): row is SalesBreakdown => !!row && typeof row === "object" && (typeof row.name === "string" || row.name === null) && hasNumber(row.quantity_milli) && row.quantity_milli >= 0 && hasNumber(row.share_bps) && row.share_bps >= 0 && row.share_bps <= 10000 && (row.sku === undefined || typeof row.sku === "string"));
+}
+function share(value: number, locale: string) {
+  return new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2 }).format(value / 10000);
+}
+
+function CategoryPanel({ rows }: { rows: SalesBreakdown[] }) {
+  const { t, locale } = useI18n();
   return <section className="panel dashboard-category">
-    <PanelHeading title="Sales by category" Icon={Tags}><span className="dashboard-panel-unit">{t("Sales")}</span></PanelHeading>
-    <div className="dashboard-category-content"><div className="dashboard-empty-ring"><div><strong>—</strong><span>{t("Total sales")}</span></div></div>
+    <PanelHeading title="Sales by category" Icon={Tags}><span className="dashboard-panel-unit">{t("Product units sold")}</span></PanelHeading>
+    {rows.length ? <ul className="dashboard-category-breakdown">{rows.map((row, index) => <li key={index}>
+      <div><strong>{row.name ?? t("Uncategorized")}</strong><span>{share(row.share_bps, locale)}</span></div>
+      <meter min={0} max={10000} value={row.share_bps} aria-label={row.name ?? t("Uncategorized")} />
+      <small>{formatQuantity(row.quantity_milli, locale)} {t("Product units sold")}</small>
+    </li>)}</ul> : <div className="dashboard-category-content"><div className="dashboard-empty-ring"><div><strong>—</strong><span>{t("Total sales")}</span></div></div>
       <div className="dashboard-category-note"><span className="dashboard-note-icon"><Tags size={23} strokeWidth={1.5} aria-hidden="true" /></span><strong>{t("No category breakdown yet")}</strong><p>{t("Category sales shares will appear when a breakdown is available.")}</p></div>
-    </div>
+    </div>}
   </section>;
 }
 
-function SalesTable({ branch = false }: { branch?: boolean }) {
-  const { t } = useI18n();
+function SalesTable({ branch = false, rows }: { branch?: boolean; rows: SalesBreakdown[] }) {
+  const { t, locale } = useI18n();
   const headingId = useId();
   const title = branch ? "Sales by branch" : "Best-selling products";
   return <section className="panel dashboard-ranking" aria-label={t(title)}>
     <PanelHeading title={title} Icon={branch ? MapPin : ChartNoAxesCombined} href={branch ? "/locations/branches" : "/catalog/products"} />
-    <div className="dashboard-table-wrap"><table aria-labelledby={headingId}><caption id={headingId} className="visually-hidden">{t(title)}</caption><thead><tr><th scope="col">#</th><th scope="col">{t(branch ? "Branch" : "Product")}</th><th scope="col">{t("Sales")}</th><th scope="col">{t(branch ? "Share" : "Quantity sold")}</th></tr></thead><tbody><tr><td colSpan={4}>
+    <div className="dashboard-table-wrap"><table aria-labelledby={headingId}><caption id={headingId} className="visually-hidden">{t(title)}</caption><thead><tr><th scope="col">#</th><th scope="col">{t(branch ? "Branch" : "Product")}</th><th scope="col">{t("Quantity sold")}</th><th scope="col">{t("Share")}</th></tr></thead><tbody>{rows.length ? rows.map((row, index) => <tr key={index}><td>{formatNumber(index + 1, locale)}</td><td><strong>{row.name ?? t("Uncategorized")}</strong>{row.sku && <small className="dashboard-ranking-sku">{row.sku}</small>}</td><td>{formatQuantity(row.quantity_milli, locale)}</td><td>{share(row.share_bps, locale)}</td></tr>) : <tr><td colSpan={4}>
       <div className="dashboard-ranking-empty"><span className="dashboard-note-icon">{branch ? <Store size={24} strokeWidth={1.5} aria-hidden="true" /> : <Package size={24} strokeWidth={1.5} aria-hidden="true" />}</span><p>{t(branch ? "Sales by branch are not available yet." : "Product sales rankings are not available yet.")}</p></div>
-    </td></tr></tbody></table></div>
+    </td></tr>}</tbody></table></div>
   </section>;
 }
 
@@ -108,8 +121,8 @@ export function DashboardOverview({ data }: { data: Snapshot }) {
       <Metric label="Gross profit (estimated)" Icon={Coins} />
       <Metric label="Low-stock product-branch pairs" value={data.low_stock_count} Icon={TriangleAlert} tone="amber" note="Critical and warning risks" />
     </div>
-    <div className="dashboard-charts">{series.length ? <SalesTrend series={series} /> : <EmptySalesTrend />}<CategoryPanel /></div>
-    <div className="dashboard-details"><SalesTable /><SalesTable branch /><InventoryPanel data={data} /></div>
+    <div className="dashboard-charts">{series.length ? <SalesTrend series={series} /> : <EmptySalesTrend />}<CategoryPanel rows={salesBreakdown(data.sales_by_category)} /></div>
+    <div className="dashboard-details"><SalesTable rows={salesBreakdown(data.best_selling_products)} /><SalesTable branch rows={salesBreakdown(data.sales_by_branch)} /><InventoryPanel data={data} /></div>
     <p className="dashboard-data-note">{t("Unavailable metrics are shown as a dash.")}{typeof data.evaluated_at === "string" && <> <span>{t("Updated")}: {formatDate(data.evaluated_at, locale)}</span></>}</p>
   </>;
 }

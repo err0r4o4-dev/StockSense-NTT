@@ -3605,6 +3605,12 @@
           },
           {
             "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "in": "query",
+            "name": "product_id",
+            "schema": { "$ref": "#/components/schemas/UUID" },
+            "description": "Optional single tenant-owned product UUID. Filters before pagination."
           }
         ],
         "responses": {
@@ -3773,6 +3779,9 @@
                     "movement_count",
                     "sales_total_milli",
                     "sales_series",
+                    "best_selling_products",
+                    "sales_by_branch",
+                    "sales_by_category",
                     "evaluated_at",
                     "healthy_stock_count",
                     "warning_stock_count",
@@ -3799,6 +3808,112 @@
                     },
                     "sales_total_milli": {
                       "$ref": "#/components/schemas/Milli"
+                    },
+                    "best_selling_products": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "product_id",
+                          "name",
+                          "quantity_milli",
+                          "share_bps",
+                          "sku"
+                        ],
+                        "properties": {
+                          "product_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "quantity_milli": {
+                            "$ref": "#/components/schemas/Milli"
+                          },
+                          "share_bps": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 10000,
+                            "description": "Share of all authorized sales quantities in basis points, rounded to nearest integer."
+                          },
+                          "sku": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "maxItems": 10,
+                      "description": "Top ten products by quantity, deterministic SKU and ID tie-break; shares use all authorized products."
+                    },
+                    "sales_by_branch": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "branch_id",
+                          "name",
+                          "quantity_milli",
+                          "share_bps"
+                        ],
+                        "properties": {
+                          "branch_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "quantity_milli": {
+                            "$ref": "#/components/schemas/Milli"
+                          },
+                          "share_bps": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 10000,
+                            "description": "Share of all authorized sales quantities in basis points, rounded to nearest integer."
+                          }
+                        }
+                      }
+                    },
+                    "sales_by_category": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "category_id",
+                          "name",
+                          "quantity_milli",
+                          "share_bps"
+                        ],
+                        "properties": {
+                          "category_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "quantity_milli": {
+                            "$ref": "#/components/schemas/Milli"
+                          },
+                          "share_bps": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 10000,
+                            "description": "Share of all authorized sales quantities in basis points, rounded to nearest integer."
+                          }
+                        }
+                      },
+                      "description": "Sales by current product category, including a null uncategorized bucket."
                     },
                     "sales_series": {
                       "type": "array",

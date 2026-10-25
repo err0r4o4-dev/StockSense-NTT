@@ -12,6 +12,7 @@ import { ReferenceSelect } from "./reference-selects";
 import { stockAccess } from "./inventory-access";
 import { InventoryCountHistory } from "./inventory-count-history";
 import { countResultSchema } from "./inventory-count-result";
+import { SectionHeader } from "../ui/operational-primitives";
 
 const schema = z.object({
   location_id: z.string().uuid("Choose a saved location."),
@@ -132,10 +133,7 @@ function CountWorkspace({ organizationId, view }: { organizationId: string; view
   const uncertain = Boolean(attempt) && !working;
 
   return <section className="panel" aria-label={tr("Stock count reconciliation")}>
-    <div className="panel-heading">
-      <h2><Text value="Stock count & reconciliation" /></h2>
-      <p><Text value="A count records the observed snapshot. Applying it is never additive and succeeds only while the server confirms balances are unchanged." /></p>
-    </div>
+    <SectionHeader title={<Text value="Stock count & reconciliation" />} description={<Text value="A count records the observed snapshot. Applying it is never additive and succeeds only while the server confirms balances are unchanged." />} />
     {organizations.isPending && <p role="status"><Text value="Checking stock permissions…" /></p>}
     {organizations.isError && <div role="alert"><p><Text value="Unable to verify stock permissions." /></p><button onClick={() => void organizations.refetch()}><Text value="Retry permissions" /></button></div>}
     {organizations.isSuccess && !canManage && <p><Text value="Stock permission is required to create, apply or cancel counts. Existing counts are read-only." /></p>}

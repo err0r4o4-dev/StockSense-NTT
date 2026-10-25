@@ -95,10 +95,50 @@
       }
     },
     "m5": {
-      "status": "AUTHENTICATED_DOWNLOAD_BLOCKED",
-      "official_api_status": 403,
-      "reason": "Official SDK server response confirms RulesAcceptanceRequired; current API account user_has_entered=false",
-      "measured_profile": null,
+      "status": "DOWNLOADED_PREPARED_VALIDATED",
+      "official_api_status": 200,
+      "reason": "Official authenticated download succeeded after competition access was granted",
+      "measured_profile": {
+        "accepted_rows": 59181090,
+        "cancellation_rows": 0,
+        "daily_observations": 59181090,
+        "end_date": "2016-05-22",
+        "exact_duplicates": 0,
+        "exclusions": {},
+        "input_rows": 59181090,
+        "missing": {
+          "cat_id": 0,
+          "dept_id": 0,
+          "item_id": 0,
+          "sales_value": 0,
+          "state_id": 0,
+          "store_id": 0
+        },
+        "negative_price_rows": 0,
+        "negative_quantity_rows": 0,
+        "price_join_missing_observations": 12299413,
+        "price_join_missing_positive_observations": 0,
+        "products": 3049,
+        "raw_end_date": "2016-05-22",
+        "raw_start_date": "2011-01-29",
+        "selected_training_file": "sales_train_evaluation.csv",
+        "sheets": {},
+        "source_branches": [
+          "CA_1",
+          "CA_2",
+          "CA_3",
+          "CA_4",
+          "TX_1",
+          "TX_2",
+          "TX_3",
+          "WI_1",
+          "WI_2",
+          "WI_3"
+        ],
+        "start_date": "2011-01-29",
+        "sub_minor_price_rows": 0,
+        "zero_quantity_rows": 40241819
+      },
       "adapter_evidence": "fixtures only",
       "authentication": "PASS: local OAuth credentials; no secrets displayed/copied",
       "listed_file_count": 5,
@@ -106,21 +146,31 @@
       "official_files_manifest": ".local/datasets/kaggle-access-20261024T205608Z/m5-official-files.json",
       "official_files_manifest_sha256": "b15ff3123d4a8eacd2a7316b1f10edba837f93ec034b9e4b3f35d521487c8cde",
       "download_executed": true,
-      "download_exit_code": 1,
-      "downloaded_archives": 0,
       "rules_url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/rules",
-      "rules_acceptance": "REQUIRED: verified server RulesAcceptanceRequired",
-      "license": "Subject to Competition Rules",
-      "competition_deadline": "2020-06-30 23:59:00",
-      "new_entrant_deadline": "2020-06-23 23:59:00",
-      "user_has_entered": false,
-      "terms_evidence": ".local/datasets/kaggle-diagnostics-20261024T212111Z.json",
-      "rules_content_sha256": "8e31d4739bbcfee5a85a9052aed36a491dee5700f5f0693b0502c51815b06713"
+      "license": "Subject to Competition Rules; official rules permit competition/academic/education/non-commercial use and restrict redistribution",
+      "rules_content_sha256": "8e31d4739bbcfee5a85a9052aed36a491dee5700f5f0693b0502c51815b06713",
+      "continuity": {
+        "eligible_runs_28_days": 30490,
+        "longest_observed_run_days": 1941,
+        "missing_days_filled": 0,
+        "observed_contiguous_runs": 30490,
+        "product_branch_series": 30490
+      },
+      "sales_files": 14800,
+      "prepared_manifest_sha256": "39d6c8c879b278a41cd0f4a6844e9053f2596e70e30a00f10e049151a8b7640f",
+      "archive": {
+        "path": ".local/datasets/m5/raw/m5-forecasting-accuracy.zip",
+        "bytes": 48009163,
+        "sha256": "0349ba38a2efd30d0f5acc6394c1110e140e1a990c650d7b5ca44c5b25dd12f5"
+      },
+      "extraction_provenance": ".local/datasets/m5/raw/extraction-provenance.json",
+      "download_evidence": ".local/datasets/kaggle-download-attempt-20261024T214448Z.json",
+      "evaluation_report": ".local/datasets/m5/evaluation-v1/report.json"
     },
     "favorita": {
       "status": "AUTHENTICATED_DOWNLOAD_BLOCKED",
       "official_api_status": 403,
-      "reason": "Official SDK server response confirms RulesAcceptanceRequired; current API account user_has_entered=false",
+      "reason": "Latest official download attempt after user confirmation still returned HTTP 403; no archive saved",
       "measured_profile": null,
       "adapter_evidence": "fixtures only",
       "authentication": "PASS: local OAuth credentials; no secrets displayed/copied",
@@ -138,7 +188,25 @@
       "new_entrant_deadline": "2018-01-08 23:59:00",
       "user_has_entered": false,
       "terms_evidence": ".local/datasets/kaggle-diagnostics-20261024T212111Z.json",
-      "rules_content_sha256": "8d0165fd0a195aa78579e745e9573b6c0c99cc548cb328283a4b6efed91bbf5d"
+      "rules_content_sha256": "8d0165fd0a195aa78579e745e9573b6c0c99cc548cb328283a4b6efed91bbf5d",
+      "download_evidence": ".local/datasets/favorita-download-attempt-20261024T222706Z.json",
+      "latest_download_attempt": {
+        "checked_at_utc": "2026-10-24T22:27:06.120507+00:00",
+        "exit_code": 1,
+        "http_status": 403,
+        "rules_acceptance_required": false,
+        "files": [],
+        "raw_output_url_count": 2
+      },
+      "prepared": false,
+      "followup_attempt": {
+        "evidence_path": ".local/datasets/favorita-download-retry-20261025.json",
+        "status": "BLOCKED_BY_NETWORK_SANDBOX",
+        "exit_code": 1,
+        "http_status": null,
+        "files": [],
+        "error": "WinError 10013 socket access forbidden by sandbox"
+      }
     }
   },
   "web_parser": {
@@ -214,7 +282,83 @@
         },
         "lightgbm_selection": "SKIP: fewer than 28 contiguous training days"
       }
-    ]
+    ],
+    "m5": {
+      "report": ".local/datasets/m5/evaluation-v1/report.json",
+      "selection": "First three lexicographically ordered SKUs encountered in the first source branch; full contiguous observed series; no rows inferred or filled",
+      "branch": "CA_1",
+      "results": [
+        {
+          "sku": "FOODS_1_001",
+          "model": "lightgbm",
+          "observed_run_days": 1941,
+          "training_days": 1934,
+          "holdout_start": "2016-05-16",
+          "holdout_end": "2016-05-22",
+          "outer_holdout_metrics": {
+            "mae_units": 0.7715714285714286,
+            "wape": 5.401
+          },
+          "outer_candidate_metrics": {
+            "seasonal_naive": {
+              "mae_units": 1.2857142857142858,
+              "wape": 9
+            },
+            "lightgbm": {
+              "mae_units": 0.7715714285714286,
+              "wape": 5.401
+            }
+          },
+          "lightgbm_selection": "executed"
+        },
+        {
+          "sku": "FOODS_1_002",
+          "model": "lightgbm",
+          "observed_run_days": 1941,
+          "training_days": 1934,
+          "holdout_start": "2016-05-16",
+          "holdout_end": "2016-05-22",
+          "outer_holdout_metrics": {
+            "mae_units": 0.6351428571428571,
+            "wape": 0.6351428571428571
+          },
+          "outer_candidate_metrics": {
+            "seasonal_naive": {
+              "mae_units": 0.8571428571428571,
+              "wape": 0.8571428571428571
+            },
+            "lightgbm": {
+              "mae_units": 0.6351428571428571,
+              "wape": 0.6351428571428571
+            }
+          },
+          "lightgbm_selection": "executed"
+        },
+        {
+          "sku": "FOODS_1_003",
+          "model": "seasonal_naive",
+          "observed_run_days": 1941,
+          "training_days": 1934,
+          "holdout_start": "2016-05-16",
+          "holdout_end": "2016-05-22",
+          "outer_holdout_metrics": {
+            "mae_units": 0.42857142857142855,
+            "wape": 0.6
+          },
+          "outer_candidate_metrics": {
+            "seasonal_naive": {
+              "mae_units": 0.42857142857142855,
+              "wape": 0.6
+            },
+            "lightgbm": {
+              "mae_units": 0.852,
+              "wape": 1.1928
+            }
+          },
+          "lightgbm_selection": "executed"
+        }
+      ]
+    }
   },
   "checks": [
     {
@@ -253,30 +397,55 @@
       "scenarios": 3
     },
     {
-      "command": "kaggle competitions files -c m5-forecasting-accuracy --format json",
-      "status": "PASS",
-      "files": 5
-    },
-    {
-      "command": "kaggle competitions files -c favorita-grocery-sales-forecasting --format json",
-      "status": "PASS",
-      "files": 8
-    },
-    {
       "command": "kaggle competitions download -c m5-forecasting-accuracy -p .local/datasets/m5/raw -q",
-      "status": "FAIL/BLOCKED",
-      "http_status": 403,
-      "exit_code": 1
+      "status": "PASS",
+      "exit_code": 0,
+      "archive_bytes": 48009163,
+      "archive_sha256": "0349ba38a2efd30d0f5acc6394c1110e140e1a990c650d7b5ca44c5b25dd12f5"
+    },
+    {
+      "command": "Safe ZIP extraction + archive/member SHA-256 and CRC verification for M5",
+      "status": "PASS",
+      "members": 5
+    },
+    {
+      "command": "services/ai-worker/.venv/Scripts/python.exe scripts/prepare_retail_datasets.py prepare --source m5 --raw .local/datasets/m5/raw/csv --output .local/datasets/m5/prepared-v1",
+      "status": "PASS",
+      "observations": 59181090,
+      "sales_files": 14800
+    },
+    {
+      "command": "services/ai-worker/.venv/Scripts/python.exe scripts/prepare_retail_datasets.py validate --output .local/datasets/m5/prepared-v1",
+      "status": "PASS",
+      "observations": 59181090,
+      "sales_files": 14800
+    },
+    {
+      "command": "Bounded actual-worker M5 evaluation with 7-day outer holdout",
+      "status": "PASS",
+      "series": 3,
+      "report": ".local/datasets/m5/evaluation-v1/report.json"
     },
     {
       "command": "kaggle competitions download -c favorita-grocery-sales-forecasting -p .local/datasets/favorita/raw -q",
       "status": "FAIL/BLOCKED",
       "http_status": 403,
-      "exit_code": 1
+      "exit_code": 1,
+      "archive_count": 0
+    },
+    {
+      "command": "node .local/datasets/validate-parser-bounded.mjs .local/datasets/m5/prepared-v1 .local/datasets/m5/evaluation-v1 .local/datasets/m5/parser-validation.json",
+      "status": "PASS",
+      "sales_files": 14800,
+      "observations": 59181090,
+      "catalog_skus": 3049,
+      "bounded_source_id_index": "SQLite disk-backed WITHOUT ROWID primary key",
+      "max_estimated_api_body_bytes": 924175,
+      "demo_rows": 5823
     }
   ],
   "skipped": [
-    "Kaggle profiles, preparation, evaluation and competition terms: authenticated downloads attempted but blocked with 403",
+    "Favorita profile, preparation and evaluation: latest authenticated download still blocked with 403",
     "UCI LightGBM selection: no 28-day contiguous observed runs",
     "Saved tenant/branch/product UUID resolution and operational import",
     "PostgreSQL integration, AWS and operational transfer/purchase acceptance"
@@ -366,5 +535,26 @@
     "account_match": "UNVERIFIED: browser account identity cannot be inspected; public Kaggle username comparison is the next diagnostic",
     "next_step": "Compare browser public Kaggle username with the existing CLI account without displaying credentials, then confirm completion of the final rule-acceptance dialog",
     "rules_accepted_by_agent": false
+  },
+  "web_parser_m5": {
+    "status": "PASS",
+    "actual_web_parser": true,
+    "bounded_source_id_index": "SQLite disk-backed WITHOUT ROWID primary key",
+    "sales_files": 14800,
+    "observations": 59181090,
+    "catalog_skus": 3049,
+    "max_file_bytes": 399836,
+    "max_estimated_api_body_bytes": 924175,
+    "demo_files": 2,
+    "demo_rows": 5823,
+    "http_requests": 0,
+    "saved_uuid_resolution": "SKIP: no approved saved tenant/catalog/branch context",
+    "validator": ".local/datasets/validate-parser-bounded.mjs",
+    "previous_unbounded_attempt": {
+      "status": "FAIL_VALIDATOR_LIMITATION",
+      "command": "node .local/datasets/validate-parser.mjs .local/datasets/m5/prepared-v1 .local/datasets/m5/evaluation-v1",
+      "error": "RangeError: Set maximum size exceeded",
+      "cause": "JavaScript Set could not hold all 59,181,090 source IDs; this did not indicate a dataset/schema failure"
+    }
   }
 }

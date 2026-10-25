@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { ApiError, apiRequest } from "../../lib/api";
 import { useOrganization } from "../../app";
+import { AsyncState, PaginationBar } from "../../ui/operational-primitives";
 
 export const pageSize = 20;
 export type Collection<T> = { items: T[]; next_offset: number | null };
@@ -63,18 +64,14 @@ export function useRefreshApprovals() {
 
 export function CollectionState<T>({ query, empty, children }: { query: UseQueryResult<Collection<T>, Error>; empty: string; children: (items: T[]) => ReactNode }) {
   const { t: tr } = useI18n();
-  if (query.isPending) return <p className="state" role="status"><Text value="Loading operational data…" /></p>;
-  if (query.isError) return <div className="state error" role="alert"><div><strong>{query.error instanceof ApiError && query.error.status === 403 ? tr("Permission required") : tr("Unable to load records")}</strong><p>{<ErrorText error={query.error} />}</p></div><button type="button" onClick={() => void query.refetch()}><Text value="Retry" /></button></div>;
-  if (!query.data.items.length) return <p className="state empty">{tr(empty)}</p>;
+  if (query.isPending) return <AsyncState status="loading" loading={<Text value="Loading operational data…" />} />;
+  if (query.isError) return <AsyncState status="error" error={<><strong>{query.error instanceof ApiError && query.error.status === 403 ? tr("Permission required") : tr("Unable to load records")}</strong><p><ErrorText error={query.error} /></p></>} retryLabel={<Text value="Retry" />} onRetry={() => void query.refetch()} />;
+  if (!query.data.items.length) return <AsyncState status="empty" empty={tr(empty)} />;
   return <>{children(query.data.items)}</>;
 }
 
 export function Pagination({ offset, next, onChange, busy, label }: { offset: number; next: number | null; onChange: (value: number) => void; busy: boolean; label: string }) {
-  return <nav className="approval-pagination" aria-label={label}>
-    <button type="button" disabled={busy || offset === 0} onClick={() => onChange(Math.max(0, offset - pageSize))}><Text value="Previous page" /></button>
-    <span><Text value="Page" />{" "}{Math.floor(offset / pageSize) + 1}</span>
-    <button type="button" disabled={busy || next === null} onClick={() => next !== null && onChange(next)}><Text value="Next page" /></button>
-  </nav>;
+  return <PaginationBar label={label} page={Math.floor(offset / pageSize) + 1} previousDisabled={busy || offset === 0} nextDisabled={busy || next === null} onPrevious={() => onChange(Math.max(0, offset - pageSize))} onNext={() => { if (next !== null) onChange(next); }} previousLabel={<Text value="Previous page" />} nextLabel={<Text value="Next page" />} pageLabel={<Text value="Page" />} />;
 }
 
 export function MutationError({ error }: { error: Error | null }) {

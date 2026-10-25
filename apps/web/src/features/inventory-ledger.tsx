@@ -7,6 +7,7 @@ import { z } from "zod";
 import { ApiError, apiRequest } from "../lib/api";
 import { formatNumber } from "../i18n/core";
 import { CopyValue, DetailFields, RecordDetails, ShortReference, TableDate, TableIdentity } from "../ui/table-content";
+import { PaginationBar } from "../ui/operational-primitives";
 
 const movementsSchema = z.object({ items: z.array(z.object({
   id: z.string().uuid(), organization_id: z.string().uuid(), location_id: z.string().uuid(), product_id: z.string().uuid(),
@@ -50,10 +51,7 @@ export function InventoryLedger({ organizationId }: { organizationId: string }) 
                 <td><TableDate value={item.created_at} /></td><td><TableIdentity primary={`${item.sku} · ${item.product_name}`} secondary={<ShortReference value={item.product_id} />} /></td><td><TableIdentity primary={item.location_name} secondary={<ShortReference value={item.location_id} />} /></td><td className={item.quantity_milli < 0 ? "numeric-cell quantity-negative" : "numeric-cell quantity-positive"}>{item.quantity_milli > 0 ? "+" : ""}{formatNumber(item.quantity_milli, locale)}</td><td><span className="table-summary">{item.reason}</span></td><td><ShortReference value={item.actor} /></td><td><RecordDetails title="Movement details"><DetailFields fields={[["Saved at (server timestamp)", <TableDate value={item.created_at} />], ["Product SKU", item.sku], ["Product name", item.product_name], ["Product ID", <CopyValue value={item.product_id} label="Product ID" />], ["Location", item.location_name], ["Location ID", <CopyValue value={item.location_id} label="Location ID" />], ["Signed quantity (thousandths)", formatNumber(item.quantity_milli, locale)], ["Saved reason", item.reason], ["Actor", <CopyValue value={item.actor} label="Actor" />], ["Reference ID", <CopyValue value={item.reference_id} label="Reference ID" />], ["Movement ID", <CopyValue value={item.id} label="Movement ID" />]]} /></RecordDetails></td>
               </tr>)}</tbody></table></div>
             </>}
-            <nav className="count-actions" aria-label={tr("Movement history pages")}>
-              <button className="secondary-button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 20))}><Text value="Newer movements" /></button>
-              <button className="secondary-button" disabled={(query.data?.length ?? 0) <= 20 || offset >= 100_000} onClick={() => setOffset(Math.min(100_000, offset + 20))}><Text value="Older movements" /></button>
-            </nav>
+            <PaginationBar label={tr("Movement history pages")} page={Math.floor(offset / 20) + 1} previousDisabled={offset === 0} nextDisabled={(query.data?.length ?? 0) <= 20 || offset >= 100_000} onPrevious={() => setOffset(Math.max(0, offset - 20))} onNext={() => setOffset(Math.min(100_000, offset + 20))} previousLabel={<Text value="Newer movements" />} nextLabel={<Text value="Older movements" />} pageLabel={<Text value="Page" />} />
             {offset >= 100_000 && <p><Text value="The server offset limit is reached. This view cannot browse further movements." /></p>}
           </>}
     </>}

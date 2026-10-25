@@ -9,6 +9,7 @@ import { countLineSchema, countResourceBase, validateCountResult } from "./inven
 import { formatDate, formatNumber } from "../i18n/core";
 import "./inventory-count-history.css";
 import { CopyValue, DetailFields, RecordDetails, TableDate, TableIdentity } from "../ui/table-content";
+import { PaginationBar } from "../ui/operational-primitives";
 
 const countSchema = countResourceBase.extend({
   location_name: z.string().min(1).max(500),
@@ -74,10 +75,7 @@ export function InventoryCountHistory({ organizationId, canManage, isActing, onA
                 {canManage && count.status === "draft" && <div className="count-actions"><button disabled={isActing} onClick={() => onAction(count.id, "apply")}><Text value="Apply snapshot" /></button><button disabled={isActing} onClick={() => onAction(count.id, "cancel")}><Text value="Cancel draft" /></button></div>}
               </article>)}</div>
             </>}
-            <nav className="count-actions" aria-label={tr("Count history pages")}>
-              <button className="secondary-button" disabled={offset === 0 || isActing} onClick={() => setOffset(Math.max(0, offset - 20))}><Text value="Newer counts" /></button>
-              <button className="secondary-button" disabled={(query.data?.length ?? 0) <= 20 || offset >= 100_000 || isActing} onClick={() => setOffset(Math.min(100_000, offset + 20))}><Text value="Older counts" /></button>
-            </nav>
+            <PaginationBar label={tr("Count history pages")} page={Math.floor(offset / 20) + 1} previousDisabled={offset === 0 || isActing} nextDisabled={(query.data?.length ?? 0) <= 20 || offset >= 100_000 || isActing} onPrevious={() => setOffset(Math.max(0, offset - 20))} onNext={() => setOffset(Math.min(100_000, offset + 20))} previousLabel={<Text value="Newer counts" />} nextLabel={<Text value="Older counts" />} pageLabel={<Text value="Page" />} />
             {offset >= 100_000 && <p><Text value="The server offset limit is reached. This view cannot browse further counts." /></p>}
           </>}
     </>}

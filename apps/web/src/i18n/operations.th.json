@@ -344,6 +344,7 @@
   "Save category name": "บันทึกชื่อหมวดหมู่",
   "Save count draft": "บันทึกฉบับร่างการนับ",
   "Save exact purchasing prices and order constraints for a supplier and product. These terms do not change inventory or silently reprice existing orders.": "บันทึกราคาจัดซื้อที่แน่นอนและข้อจำกัดการสั่งซื้อสำหรับซัพพลายเออร์และสินค้า เงื่อนไขเหล่านี้ไม่เปลี่ยนสินค้าคงคลังหรือปรับราคาคำสั่งซื้อเดิมโดยไม่มีการแจ้ง",
+  "Save supplier prices and order constraints.": "บันทึกราคาและเงื่อนไขการสั่งซื้อของซัพพลายเออร์",
   "Save product details": "บันทึกรายละเอียดสินค้า",
   "Save product terms": "บันทึกเงื่อนไขสินค้า",
   "Save supplier details": "บันทึกรายละเอียดซัพพลายเออร์",

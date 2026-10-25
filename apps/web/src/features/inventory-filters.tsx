@@ -5,6 +5,7 @@ import { Search, RotateCcw } from "lucide-react";
 import { Field } from "../app";
 import { useI18n } from "../i18n/provider";
 import { ReferenceSelect } from "./reference-selects";
+import { FormActions } from "../ui/operational-primitives";
 
 export type InventoryFilter = { search: string; branch_id: string; location_id: string; sort: string };
 export const emptyInventoryFilter: InventoryFilter = { search: "", branch_id: "", location_id: "", sort: "sku" };
@@ -30,7 +31,7 @@ export function InventoryFilters({ onApply }: { onApply: (filter: InventoryFilte
       <option value="sku">{t("SKU")}</option><option value="name">{t("Product name")}</option>
       <option value="available_asc">{t("Available: low to high")}</option><option value="available_desc">{t("Available: high to low")}</option><option value="updated_desc">{t("Recently updated")}</option>
     </Select></Field>
-    <div className="filter-actions"><button type="submit" className="button"><Search size={17} aria-hidden="true" />{t("Apply filters")}</button><button type="button" className="secondary-button" onClick={() => { reset(emptyInventoryFilter); onApply(emptyInventoryFilter); }}><RotateCcw size={16} aria-hidden="true" />{t("Clear filters")}</button></div>
+    <FormActions><button type="submit" className="button"><Search size={17} aria-hidden="true" />{t("Apply filters")}</button><button type="button" className="secondary-button" onClick={() => { reset(emptyInventoryFilter); onApply(emptyInventoryFilter); }}><RotateCcw size={16} aria-hidden="true" />{t("Clear filters")}</button></FormActions>
     <p className="field-help filter-help">{t("Search and filters cover all stock records you can access. Leave branch and location blank to include all.")}</p>
   </form>;
 }

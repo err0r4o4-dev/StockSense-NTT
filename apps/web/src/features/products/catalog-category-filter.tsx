@@ -5,6 +5,7 @@ import { z } from "zod";
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
 import { ApiError, apiRequest } from "../../lib/api";
+import { PaginationBar } from "../../ui/operational-primitives";
 
 const pageSize = 20;
 const maximumOffset = 100_000;
@@ -49,10 +50,7 @@ export function CatalogCategoryFilter({ organizationId, value, onChange }: { org
       : query.isError ? <div role="alert" className="form-error"><p>{denied ? tr("Permission required") : tr("Unable to load this data")}</p><button type="button" className="secondary-button" onClick={() => void query.refetch()}><Text value="Retry category choices" /></button></div>
         : <>
           {!choices.length && <p><Text value="No categories on this choice page." /></p>}
-          <nav className="catalog-directory-pages" aria-label={tr("Category choices")}>
-            <button type="button" className="secondary-button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - pageSize))}><Text value="Previous category choices" /></button>
-            <button type="button" className="secondary-button" disabled={query.data.items.length !== pageSize + 1 || offset >= maximumOffset} onClick={() => setOffset(Math.min(maximumOffset, offset + pageSize))}><Text value="Next category choices" /></button>
-          </nav>
+          <PaginationBar label={tr("Category choices")} page={Math.floor(offset / pageSize) + 1} previousDisabled={offset === 0} nextDisabled={query.data.items.length !== pageSize + 1 || offset >= maximumOffset} onPrevious={() => setOffset(Math.max(0, offset - pageSize))} onNext={() => setOffset(Math.min(maximumOffset, offset + pageSize))} previousLabel={<Text value="Previous category choices" />} nextLabel={<Text value="Next category choices" />} pageLabel={<Text value="Page" />} />
           {offset >= maximumOffset && <p><Text value="The server offset limit is reached. Refresh the directory to return to the first page." /></p>}
         </>}
   </div>;

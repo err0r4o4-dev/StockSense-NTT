@@ -52,11 +52,18 @@
 .app-shell .section-toolbar { align-items: start; display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; margin-bottom: 20px; }
 .app-shell .section-toolbar h2 { margin: 0 0 6px; }
 .app-shell .section-toolbar p { margin: 0; max-width: 65ch; }
+.app-shell .section-header { align-items: start; display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; margin-bottom: 20px; }
+.app-shell .section-header-copy { min-width: 0; }
+.app-shell .section-header h2, .app-shell .section-header h3 { margin: 0 0 6px; }
+.app-shell .section-header p { color: var(--ss-muted); margin: 0; max-width: 65ch; }
+.app-shell .section-header-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; }
 .app-shell .inventory-filter-form { align-items: start; display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 24px; }
 .app-shell .inventory-filter-form .reference-select-group { min-width: 0; }
 .app-shell .inventory-filter-form .field { font-size: 13px; }
 .app-shell .inventory-filter-form .input { min-height: 44px; }
-.app-shell .filter-actions { display: flex; flex-wrap: wrap; gap: 10px; grid-column: 1 / -1; }
+.app-shell .form-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; }
+.app-shell .inventory-filter-form .form-actions { grid-column: 1 / -1; }
+.app-shell .catalog-directory-search .form-actions { margin-top: 1rem; }
 .app-shell .filter-help { grid-column: 1 / -1; margin: 0; }
 .app-shell .field .quantity-entry-help { color: var(--ss-muted); font-size: 12px; font-weight: 400; line-height: 1.6; }
 .app-shell .table-wrap { background: var(--ss-surface); border: 1px solid var(--ss-line); border-radius: 10px; max-height: 65vh; overflow: auto; overscroll-behavior-inline: contain; scrollbar-color: #a5bdb5 #f2f7f5; scrollbar-width: thin; }
@@ -91,6 +98,14 @@
 .app-shell .loading-line:nth-child(3) { width: 94%; }
 .app-shell .table-loading p { color: var(--ss-muted); font-size: 13px; margin: 0; }
 .app-shell .count-actions { flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.app-shell .pagination-bar, .app-shell .action-group { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; }
+.app-shell .pagination-bar { justify-content: flex-end; margin-top: 20px; }
+.app-shell .pagination-bar > span { color: var(--ss-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.app-shell .confirm-dialog { border: 0; border-radius: 14px; box-shadow: 0 18px 48px rgb(28 85 70 / .2); max-width: min(480px, calc(100vw - 32px)); padding: 24px; width: 100%; }
+.app-shell .confirm-dialog::backdrop { background: rgb(16 44 56 / .34); }
+.app-shell .confirm-dialog h2 { font-size: 20px; line-height: 1.5; margin: 0 0 10px; }
+.app-shell .confirm-dialog > div:not(.action-group) { color: var(--ss-muted); line-height: 1.6; }
+.app-shell .confirm-dialog .action-group { justify-content: flex-end; margin-top: 20px; }
 .app-shell .document-progress { background: #f4f9f6; border-radius: 10px; margin: 16px 0 24px; padding: 16px; }
 .app-shell .document-current-status { align-items: center; display: flex; flex-wrap: wrap; font-size: 13px; gap: 10px; margin: 0; }
 .app-shell .document-progress ol { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); list-style: none; margin: 20px 0 0; padding: 0; }
@@ -109,7 +124,7 @@
 }
 @media (max-width: 640px) {
   .app-shell .inventory-filter-form { grid-template-columns: minmax(0, 1fr); }
-  .app-shell :is(.section-toolbar, .filter-actions) > button { min-height: 44px; }
+  .app-shell :is(.section-toolbar, .form-actions) > button { min-height: 44px; }
   .app-shell .inventory-table { min-width: 0; }
   .app-shell .inventory-table .inventory-optional { display: none; }
   .app-shell .inventory-table th:first-child { width: auto; }
@@ -120,7 +135,10 @@
   .app-shell .mobile-stock-context { color: var(--ss-muted); display: block; font-size: 12px; margin-top: 4px; }
   .app-shell .document-progress ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .app-shell .record-details summary { min-height: 44px; }
-  .app-shell .filter-actions > button { flex: 1 1 120px; }
+  .app-shell .form-actions > button { flex: 1 1 120px; }
+  .app-shell .section-header { align-items: stretch; flex-direction: column; }
+  .app-shell .section-header-actions, .app-shell .pagination-bar { justify-content: stretch; }
+  .app-shell .section-header-actions > button, .app-shell .pagination-bar > button { flex: 1 1 120px; }
 }
 @media (forced-colors: active) {
   .app-shell .status-badge { border: 1px solid CanvasText; }

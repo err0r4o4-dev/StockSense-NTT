@@ -1,10 +1,11 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { RecordTable } from "../app";
 import { formatQuantity } from "../i18n/core";
 import { I18nProvider } from "../i18n/provider";
 import { StatusBadge } from "./status-badge";
 import { DocumentProgress } from "./document-progress";
+import { AsyncState, ConfirmDialog, FormActions, PaginationBar, SectionHeader } from "./operational-primitives";
 
 afterEach(cleanup);
 
@@ -53,4 +54,55 @@ it("shows the actual transit step and never labels a cancelled document complete
   view.rerender(<DocumentProgress kind="transfer" status="cancelled" />);
   expect(screen.getByText("Cancelled")).toHaveAttribute("data-tone", "danger");
   expect(screen.queryByRole("list")).not.toBeInTheDocument();
+});
+
+it("renders a shared section header with an optional action region", () => {
+  render(<SectionHeader title="Inventory balances" description="Current stock by location." actions={<button type="button">Refresh</button>} />);
+  const header = document.querySelector(".section-header");
+  expect(header).toBeInTheDocument();
+  expect(within(header as HTMLElement).getByRole("heading", { name: "Inventory balances" })).toBeVisible();
+  expect(within(header as HTMLElement).getByText("Current stock by location.")).toBeVisible();
+  expect(within(header as HTMLElement).getByRole("button", { name: "Refresh" })).toBeVisible();
+});
+
+it("uses one shared form action group for search and reset controls", () => {
+  render(<FormActions><button type="submit">Apply</button><button type="button">Clear</button></FormActions>);
+  const actions = document.querySelector(".form-actions");
+  expect(actions).toBeInTheDocument();
+  expect(within(actions as HTMLElement).getAllByRole("button")).toHaveLength(2);
+});
+
+it("keeps pagination controls semantic and calls only the enabled direction", async () => {
+  const previous = vi.fn();
+  const next = vi.fn();
+  render(<PaginationBar label="Inventory pages" page={2} previousDisabled={false} nextDisabled={true} onPrevious={previous} onNext={next} />);
+  const nav = screen.getByRole("navigation", { name: "Inventory pages" });
+  expect(within(nav).getByText("Page 2")).toBeVisible();
+  await import("@testing-library/user-event").then(({ default: userEvent }) => userEvent.click(within(nav).getByRole("button", { name: "Previous page" })));
+  expect(previous).toHaveBeenCalledOnce();
+  expect(within(nav).getByRole("button", { name: "Next page" })).toBeDisabled();
+  expect(next).not.toHaveBeenCalled();
+});
+
+it("uses one confirmation dialog shell for cancel and destructive actions", async () => {
+  const cancel = vi.fn();
+  const confirm = vi.fn();
+  render(<I18nProvider initialLocale="en"><ConfirmDialog open title="Discard changes" description="Your edits will be lost." cancelLabel="Keep editing" confirmLabel="Discard" danger onCancel={cancel} onConfirm={confirm} /></I18nProvider>);
+  const dialog = screen.getByRole("dialog", { name: "Discard changes" });
+  expect(within(dialog).getByText("Your edits will be lost.")).toBeVisible();
+  const userEvent = (await import("@testing-library/user-event")).default;
+  await userEvent.click(within(dialog).getByRole("button", { name: "Keep editing" }));
+  await userEvent.click(within(dialog).getByRole("button", { name: "Discard" }));
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(confirm).toHaveBeenCalledOnce();
+});
+
+it("keeps loading, empty and error states in one accessible shell", () => {
+  const view = render(<AsyncState status="loading" />);
+  expect(screen.getByRole("status")).toBeVisible();
+  view.rerender(<AsyncState status="empty" empty="No records" />);
+  expect(screen.getByText("No records")).toBeVisible();
+  view.rerender(<AsyncState status="error" error="Unable to load" retryLabel="Try again" onRetry={() => undefined} />);
+  expect(screen.getByRole("alert")).toHaveTextContent("Unable to load");
+  expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
 });

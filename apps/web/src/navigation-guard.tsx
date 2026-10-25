@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { UNSAFE_DataRouterContext, useBlocker } from "react-router-dom";
 import { useI18n } from "./i18n/provider";
+import { ConfirmDialog } from "./ui/operational-primitives";
 
 const draftSelector = '#main form:not([data-navigation-safe]), #main [data-navigation-draft], .action-dialog[data-navigation-draft]';
 const retained = (root: HTMLElement) => Boolean(root.closest('.action-dialog[data-navigation-uncertain="true"]:not([data-navigation-busy="true"])'));
@@ -56,8 +57,6 @@ function Guard({ protection }: { protection?: DraftProtection }) {
   const { t } = useI18n();
   const fallback = useUnsavedChanges("", !protection);
   const { hasChanges, discardChanges } = protection ?? fallback;
-  const dialog = useRef<HTMLDialogElement>(null);
-  const stay = useRef<HTMLButtonElement>(null);
   const [pending, setPending] = useState(false);
   const blocker = useBlocker(({ currentLocation, nextLocation }) => currentLocation.pathname !== nextLocation.pathname && hasChanges());
   useEffect(() => {
@@ -66,17 +65,11 @@ function Guard({ protection }: { protection?: DraftProtection }) {
       check();
       const observer = new MutationObserver(check);
       observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-navigation-busy"] });
-      if (dialog.current?.showModal && !dialog.current.open) dialog.current.showModal();
-      else dialog.current?.setAttribute("open", "");
-      stay.current?.focus();
       return () => observer.disconnect();
     }
   }, [blocker.state]);
   if (blocker.state !== "blocked") return null;
-  return <dialog ref={dialog} aria-labelledby="unsaved-title" className="navigation-confirm" onCancel={(event) => { event.preventDefault(); blocker.reset(); }}>
-    <h2 id="unsaved-title">{t("Unsaved changes")}</h2><p>{t(pending ? "An operation is still being confirmed. Wait for its outcome." : "Leave this page and discard unsaved changes?")}</p>
-    <div className="count-actions"><button ref={stay} className="button" onClick={() => blocker.reset()}>{t("Stay on page")}</button><button className="secondary-button danger-text" disabled={pending} onClick={() => { if (document.querySelector('.action-dialog[data-navigation-busy="true"]')) return; discardChanges(); blocker.proceed(); }}>{t("Leave page")}</button></div>
-  </dialog>;
+  return <ConfirmDialog open title={t("Unsaved changes")} description={t(pending ? "An operation is still being confirmed. Wait for its outcome." : "Leave this page and discard unsaved changes?")} cancelLabel={t("Stay on page")} confirmLabel={t("Leave page")} pending={pending} onCancel={() => blocker.reset()} onConfirm={() => { if (document.querySelector('.action-dialog[data-navigation-busy="true"]')) return; discardChanges(); blocker.proceed(); }} />;
 }
 
 export function NavigationGuard({ protection }: { protection?: DraftProtection } = {}) {

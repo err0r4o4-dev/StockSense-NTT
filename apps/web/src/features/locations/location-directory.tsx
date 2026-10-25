@@ -7,6 +7,7 @@ import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
 import { CopyValue, DetailFields, RecordDetails, TableIdentity } from "../../ui/table-content";
 import { ApiError, apiRequest } from "../../lib/api";
+import { PaginationBar } from "../../ui/operational-primitives";
 import { branchChoiceSchema } from "./branch-choice-contract";
 import "./location-directory.css";
 
@@ -100,10 +101,7 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
             </table>
           </div>
         </>}
-    <div className="location-directory-pages">
-      <button type="button" className="secondary-button" disabled={!data || offset === 0} onClick={() => move(offset - pageSize)}>{tr(label.previous)}</button>
-      <button type="button" className="secondary-button" disabled={!more} onClick={() => move(offset + pageSize)}>{tr(label.next)}</button>
-    </div>
+    <PaginationBar label={tr(label.title)} page={Math.floor(offset / pageSize) + 1} previousDisabled={!data || offset === 0} nextDisabled={!more} onPrevious={() => move(offset - pageSize)} onNext={() => move(offset + pageSize)} previousLabel={tr(label.previous)} nextLabel={tr(label.next)} />
     {offset >= maximumOffset && <p><Text value="The server offset limit is reached. Refresh the directory to return to the first page." /></p>}
   </section>;
 }

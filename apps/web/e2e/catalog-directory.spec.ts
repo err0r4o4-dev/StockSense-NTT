@@ -95,7 +95,7 @@ test.describe("catalog directories presentation (intercepted API)", () => {
       await page.screenshot({ path: categoryScreenshot });
       await testInfo.attach("category-filter.png", { path: categoryScreenshot, contentType: "image/png" });
       await page.getByRole("button", { name: "EN", exact: true }).click();
-      await productDirectory.getByRole("button", { name: "Clear product search", exact: true }).click();
+      await productSearch.fill("");
       await expect(productSearch).toHaveValue("");
       await expect(filter).toHaveValue(category(21, organization).id);
       await filter.selectOption("none");
@@ -123,7 +123,7 @@ test.describe("catalog directories presentation (intercepted API)", () => {
       await page.screenshot({ path: searchScreenshot });
       await testInfo.attach("supplier-search.png", { path: searchScreenshot, contentType: "image/png" });
       await page.getByRole("button", { name: "EN", exact: true }).click();
-      await suppliers.getByRole("button", { name: "Clear supplier search", exact: true }).click();
+      await search.fill("");
       await expect(suppliers.getByText("Suppliers 1–20", { exact: true })).toBeVisible();
       await expect(search).toHaveValue("");
       await search.fill("ไทย"); await search.press("Enter");

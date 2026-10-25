@@ -14,6 +14,7 @@ import { Field, fieldClass, useOrganization } from "../../app";
 import { nonnegativeIntegerText } from "../../lib/integer-text";
 import { ReferenceSelect } from "../reference-selects";
 import { CollectionState, MutationError, Pagination, useCollection, useRefreshApprovals } from "./shared";
+import { SectionHeader } from "../../ui/operational-primitives";
 
 const expiryMessage = "Enter a whole number from 1 to 720.";
 const policySchema = z.object({
@@ -154,7 +155,7 @@ export function ApprovalPolicies({ canManage }: { canManage: boolean }) {
   const select = (policy: Policy, action: PolicySelection["action"]) => { setSaved(""); setSelection({ policy, action }); setEditing(true); };
   return <>
     <section className="panel">
-      <div className="approval-heading"><h2><Text value="Configured policies" /></h2><button className="secondary-button" disabled={busy || policies.isFetching} onClick={() => { setSelection(null); setSaved(""); void policies.refetch(); }}><Text value="Refresh policies" /></button></div>
+      <SectionHeader title={<Text value="Configured policies" />} actions={<button className="secondary-button" disabled={busy || policies.isFetching} onClick={() => { setSelection(null); setSaved(""); void policies.refetch(); }}><Text value="Refresh policies" /></button>} />
       {saved && <p className="success" role="status">{tr(saved)}</p>}
       <CollectionState query={policies} empty={tr("No approval policies configured.")}>{(items) => <ul className="approval-policy-list">{items.map((policy) => <li key={policy.id}>
         <h3>{policy.name}</h3>

@@ -1,10 +1,11 @@
 import { Select } from "../../ui/select";
-import { useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { useOrganization } from "../../app";
 import { formatNumber, formatQuantity } from "../../i18n/core";
 import { StatusBadge } from "../../ui/status-badge";
+import { PaginationBar, SectionHeader } from "../../ui/operational-primitives";
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
 import { ApiError, apiRequest } from "../../lib/api";
@@ -66,39 +67,36 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
   const items = query.data?.items.slice(0, pageSize) ?? [];
   const more = query.data?.items.length === pageSize + 1 && offset < maximumOffset;
   const denied = query.error instanceof ApiError && (query.error.status === 401 || query.error.status === 403);
+  const applySearch = useCallback(() => {
+    // Product search preserves the existing server pattern, including spaces.
+    const term = resource === "suppliers" ? draftSearch.trim() : draftSearch;
+    if (resource === "suppliers" && Array.from(term).length > 200) { setSearchError(true); return; }
+    setSearchError(false); setSearch(term); setOffset(0);
+  }, [draftSearch, resource]);
+  useEffect(() => {
+    const timer = window.setTimeout(applySearch, 350);
+    return () => window.clearTimeout(timer);
+  }, [applySearch]);
   const refresh = () => {
     setOffset(0);
     void client.invalidateQueries({ queryKey: [resource, organizationId, "directory", 0, search, category, status], exact: true, refetchType: "all" });
   };
   const headings = resource === "products" ? ["SKU", "Name", "Unit", "Safety stock"] : ["Name", "Lead time (days)"];
   return <section className="panel catalog-directory" aria-label={tr(label.title)}>
-    <div className="section-toolbar catalog-directory-toolbar">
-      <div><h2>{tr(label.title)}</h2><p className="field-help"><Text value="Find and manage products or suppliers." /></p></div>
-      {organizationId && <button type="button" className="secondary-button" disabled={busy} onClick={refresh}>
-        <RefreshCw size={16} aria-hidden="true" />{tr(label.refresh)}
-      </button>}
-    </div>
+    <SectionHeader title={tr(label.title)} description={<Text value="Find and manage products or suppliers." />} actions={organizationId && <button type="button" className="secondary-button" disabled={busy} onClick={refresh}>
+      <RefreshCw size={16} aria-hidden="true" />{tr(label.refresh)}
+    </button>} />
     {!organizationId ? <p><Text value="Select an organization to browse the catalog directory." /></p> : <>
       <label htmlFor={`${searchID}-status`}>{tr("Catalog status")}</label>
       <Select id={`${searchID}-status`} className="input" value={status} onChange={(event) => { setStatus(event.target.value as CatalogStatus); setOffset(0); }}>
         <option value="active">{tr("Active records")}</option><option value="archived">{tr("Archived records")}</option><option value="all">{tr("All records")}</option>
       </Select>
       {resource === "products" && <CatalogCategoryFilter organizationId={organizationId} value={category} onChange={(value) => { setCategory(value); setOffset(0); }} />}
-      <form data-navigation-safe className="catalog-directory-search" noValidate onSubmit={(event) => {
-        event.preventDefault();
-        // Product search preserves the existing server pattern, including spaces.
-        const term = resource === "suppliers" ? draftSearch.trim() : draftSearch;
-        if (resource === "suppliers" && Array.from(term).length > 200) { setSearchError(true); return; }
-        setSearchError(false); setSearch(term); setOffset(0);
-      }}>
+      <form data-navigation-safe className="catalog-directory-search" noValidate onSubmit={(event) => { event.preventDefault(); applySearch(); }}>
         <label htmlFor={searchID}>{tr(resource === "products" ? "Search product SKU or name" : "Search supplier names")}</label>
         <input id={searchID} className="input" type="search" value={draftSearch} aria-invalid={searchError} aria-describedby={`${searchID}-help${searchError ? ` ${searchID}-error` : ""}`} onChange={(event) => { setDraftSearch(event.target.value); setSearchError(false); }} />
-        <p id={`${searchID}-help`} className="field-help">{tr(resource === "products" ? "Search saved product names or SKUs." : "Search saved supplier names.")}</p>
+        <p id={`${searchID}-help`} className="field-help">{tr("Search automatically as you type. Clear the field to show all records.")}</p>
         {searchError && <p id={`${searchID}-error`} role="alert"><Text value="Use at most 200 characters for supplier search." /></p>}
-        <div className="catalog-directory-search-actions">
-          <button type="submit" className="button">{tr(resource === "products" ? "Search product directory" : "Search suppliers")}</button>
-          {(search || draftSearch) && <button type="button" className="secondary-button" onClick={() => { setSearch(""); setDraftSearch(""); setSearchError(false); setOffset(0); }}>{tr(resource === "products" ? "Clear product search" : "Clear supplier search")}</button>}
-        </div>
       </form>
       {search && <p aria-live="polite">{tr("Search results for “{p0}”", { p0: search })}</p>}
       {busy ? <p role="status">{tr(label.loading)}</p>
@@ -124,10 +122,7 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
                 </table>
               </div>
             </>}
-            <nav className="catalog-directory-pages" aria-label={tr(label.title)}>
-              <button type="button" className="secondary-button" disabled={offset === 0} onClick={() => setOffset((value) => Math.max(0, value - pageSize))}>{tr(label.previous)}</button>
-              <button type="button" className="secondary-button" disabled={!more} onClick={() => { if (more) setOffset((value) => Math.min(maximumOffset, value + pageSize)); }}>{tr(label.next)}</button>
-            </nav>
+            <PaginationBar label={tr(label.title)} page={Math.floor(offset / pageSize) + 1} previousDisabled={offset === 0} nextDisabled={!more} onPrevious={() => setOffset((value) => Math.max(0, value - pageSize))} onNext={() => { if (more) setOffset((value) => Math.min(maximumOffset, value + pageSize)); }} previousLabel={tr(label.previous)} nextLabel={tr(label.next)} />
             {offset >= maximumOffset && <p><Text value="The server offset limit is reached. Refresh the directory to return to the first page." /></p>}
           </>}
     </>}

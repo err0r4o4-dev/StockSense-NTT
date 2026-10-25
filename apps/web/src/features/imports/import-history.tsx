@@ -8,6 +8,7 @@ import { z } from "zod";
 import { ApiError, apiRequest } from "../../lib/api";
 import { formatNumber } from "../../i18n/core";
 import { InfoDetails } from "../../ui/info-details";
+import { PaginationBar } from "../../ui/operational-primitives";
 
 const importsSchema = z.object({ items: z.array(z.object({
   id: z.string().uuid(), organization_id: z.string().uuid(), source: z.string().min(1),
@@ -55,10 +56,7 @@ export function ImportHistory({ organizationId }: { organizationId: string }) {
               <div className="table-wrap" role="region" aria-label={tr("Scroll saved import history")} tabIndex={0}><table aria-label={tr("Saved sales import history")}><thead><tr>{["Source", "Actor", "Submitted rows", "Inserted rows", "Duplicates", "Status", "Saved at (server timestamp)", "Details"].map((label) => <th scope="col" key={label}>{tr(label)}</th>)}</tr></thead><tbody>{items.slice(currentOffset, currentOffset + 20).map((item) => <tr key={item.id}>
                 <td><TableIdentity primary={item.source} secondary={<ShortReference value={item.id} />} /></td><td><ShortReference value={item.actor} /></td><td className="numeric-cell">{item.submitted_count === null ? tr("Not recorded") : formatNumber(item.submitted_count, locale)}</td><td className="numeric-cell">{formatNumber(item.row_count, locale)}</td><td className="numeric-cell">{item.duplicate_count === null ? tr("Not recorded") : formatNumber(item.duplicate_count, locale)}</td><td><StatusBadge value="committed" /></td><td><TableDate value={item.created_at} /></td><td><RecordDetails title="Import details"><DetailFields fields={[["Source", item.source], ["Job ID", <CopyValue value={item.id} label="Job ID" />], ["Submitted rows", item.submitted_count === null ? tr("Not recorded") : formatNumber(item.submitted_count, locale)], ["Inserted rows", formatNumber(item.row_count, locale)], ["Duplicates", item.duplicate_count === null ? tr("Not recorded") : formatNumber(item.duplicate_count, locale)], ["Status", tr("Committed")], ["Actor", <CopyValue value={item.actor} label="Actor" />], ["Saved at (server timestamp)", <TableDate value={item.created_at} />], ["Completed at (server timestamp)", item.completed_at === null ? tr("Not recorded") : <TableDate value={item.completed_at} />]]} /></RecordDetails></td>
               </tr>)}</tbody></table></div>
-              {items.length > 20 && <nav className="sales-import-pagination" aria-label={tr("Import history pages")}>
-                <button className="secondary-button" disabled={currentOffset === 0} onClick={() => setOffset(Math.max(0, currentOffset - 20))}><Text value="Previous history rows" /></button>
-                <button className="secondary-button" disabled={currentOffset + 20 >= items.length} onClick={() => setOffset(currentOffset + 20)}><Text value="Next history rows" /></button>
-              </nav>}
+              {items.length > 20 && <PaginationBar label={tr("Import history pages")} page={Math.floor(currentOffset / 20) + 1} previousDisabled={currentOffset === 0} nextDisabled={currentOffset + 20 >= items.length} onPrevious={() => setOffset(Math.max(0, currentOffset - 20))} onNext={() => setOffset(currentOffset + 20)} previousLabel={<Text value="Previous history rows" />} nextLabel={<Text value="Next history rows" />} pageLabel={<Text value="Page" />} />}
             </>}
     </>}
   </section>;

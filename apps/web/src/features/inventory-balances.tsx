@@ -7,6 +7,7 @@ import { ApiError, apiRequest } from "../lib/api";
 import { formatDate, formatNumber, formatQuantity } from "../i18n/core";
 import { RefreshCw, PackageSearch } from "lucide-react";
 import { InventoryFilters, emptyInventoryFilter, type InventoryFilter } from "./inventory-filters";
+import { PaginationBar, SectionHeader } from "../ui/operational-primitives";
 
 const quantity = z.number().int().safe().min(0).max(1_000_000_000_000);
 const balancesSchema = z.object({ items: z.array(z.object({
@@ -47,7 +48,7 @@ export function InventoryBalances({ organizationId }: { organizationId: string }
   const items = query.data?.slice(0, 20) ?? [];
   const denied = query.error instanceof ApiError && query.error.status === 403;
   return <section className="panel inventory-workspace" aria-label={tr("Inventory balance snapshot")}>
-    <div className="section-toolbar"><div><h2><Text value="Stock by location" /></h2><p className="field-help"><Text value="Available stock excludes reserved goods and goods in transit." /></p></div>{organizationId && <button className="secondary-button" disabled={query.isFetching} onClick={refresh}><RefreshCw size={16} aria-hidden="true" /><Text value="Refresh latest balances" /></button>}</div>
+    <SectionHeader title={<Text value="Stock by location" />} description={<Text value="Available stock excludes reserved goods and goods in transit." />} actions={organizationId && <button type="button" className="secondary-button" disabled={query.isFetching} onClick={refresh}><RefreshCw size={16} aria-hidden="true" /><Text value="Refresh latest balances" /></button>} />
     {!organizationId ? <p><Text value="Select an organization to inspect saved balances." /></p> : <>
       <InventoryFilters onApply={(value) => { setFilter(value); setOffset(0); }} />
       {query.isFetching || query.isPending ? <div className="table-loading" role="status"><span className="loading-line" /><span className="loading-line" /><span className="loading-line" /><p><Text value="Loading saved balances…" /></p></div>
@@ -66,10 +67,7 @@ export function InventoryBalances({ organizationId }: { organizationId: string }
                 </dl></details></td>
               </tr>)}</tbody></table></div>
             </>}
-            <nav className="count-actions" aria-label={tr("Balance pages")}>
-              <button className="secondary-button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 20))}><Text value="Newer balances" /></button>
-              <button className="secondary-button" disabled={(query.data?.length ?? 0) <= 20 || offset >= 100_000} onClick={() => setOffset(Math.min(100_000, offset + 20))}><Text value="Older balances" /></button>
-            </nav>
+            <PaginationBar label={tr("Balance pages")} page={Math.floor(offset / 20) + 1} previousDisabled={offset === 0} nextDisabled={(query.data?.length ?? 0) <= 20 || offset >= 100_000} onPrevious={() => setOffset(Math.max(0, offset - 20))} onNext={() => setOffset(Math.min(100_000, offset + 20))} previousLabel={<Text value="Newer balances" />} nextLabel={<Text value="Older balances" />} />
             {offset >= 100_000 && <p><Text value="The server offset limit is reached. This view cannot browse further balances." /></p>}
           </>}
       <details className="data-notes"><summary><Text value="About these quantities" /></summary><p><Text value="Quantities are shown in product units, with up to three decimal places. Available stock is supplied by the system. Results may move between pages as stock changes; no total count or complete export is provided." /></p></details>

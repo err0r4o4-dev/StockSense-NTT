@@ -10,6 +10,7 @@ import { readBranchChoicePage } from "./branch-choice-contract";
 import { useLocationCreationAccess } from "./location-creation-access";
 import { locationCreationDefinitions, type LocationCreationInput, type LocationCreationNoun } from "./location-creation-contract";
 import { useLocationCreationRecovery } from "./location-creation-recovery";
+import { SectionHeader } from "../../ui/operational-primitives";
 
 export function LocationCreation({ noun }: { noun?: LocationCreationNoun } = {}) {
   const { organizationId } = useOrganization();
@@ -39,7 +40,7 @@ function CreationForm({ organizationId, noun, access }: { organizationId: string
   useDialogForm({ dirty: form.formState.isDirty, busy: recovery.working || form.formState.isSubmitting, uncertain: recovery.uncertain, onDiscard: () => form.reset(definition.blank) });
   // Controllers remain mounted while current access is unavailable, preserving retained attempts.
   return <form id={dialog.formId} data-navigation-dirty={form.formState.isDirty} className="panel form-panel" aria-label={tr(definition.title)} hidden={!readable && !recovery.attempt} noValidate onSubmit={form.handleSubmit(recovery.submit)}>
-    {!dialog.formId && <div className="panel-heading"><h2>{tr(definition.title)}</h2></div>}
+    {!dialog.formId && <SectionHeader title={tr(definition.title)} />}
     {readable && (noun === "branch" ? <>
       <Field label={tr("Branch name")} error={form.formState.errors.name?.message}><input className={fieldClass} {...form.register("name")} disabled={fieldsLocked} /></Field>
       <Field label={tr("Branch code")} error={form.formState.errors.code?.message}><input className={fieldClass} {...form.register("code")} disabled={fieldsLocked} /></Field>

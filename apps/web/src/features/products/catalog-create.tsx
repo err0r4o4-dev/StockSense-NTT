@@ -10,6 +10,7 @@ import { ApiError, apiRequest, list } from "../../lib/api";
 import { nonnegativeIntegerText } from "../../lib/integer-text";
 import "./catalog-create.css";
 import { ActionDialog, DialogSubmit, useActionDialog, useDialogForm } from "../../ui/action-dialog";
+import { SectionHeader } from "../../ui/operational-primitives";
 
 type Noun = "product" | "supplier";
 type Attempt = { input: Record<string, unknown>; key: string; uncertain: boolean };
@@ -128,7 +129,7 @@ function CreationForm({ organizationId, noun, canSubmit, onDenied }: { organizat
   return <form id={formId} className="panel form-panel" aria-label={tr(definition.title)} noValidate onSubmit={form.handleSubmit((input) => {
     if (!client.getQueryData(attemptKey)) send({ input: { ...input }, key: crypto.randomUUID(), uncertain: false });
   })}>
-    {!formId && <div className="panel-heading"><h2>{tr(definition.title)}</h2></div>}
+    {!formId && <SectionHeader title={tr(definition.title)} />}
     <fieldset className="catalog-create-fields" aria-label={tr(definition.title)} disabled={Boolean(attempt) || working}>
       {definition.fields.map((field) => <Field key={field.name} label={tr(field.label)} error={form.formState.errors[field.name]?.message as string}>
         <input className={fieldClass} type="text" inputMode={field.numeric ? "numeric" : undefined} placeholder={field.name === "unit" ? "each" : undefined} {...form.register(field.name)} />

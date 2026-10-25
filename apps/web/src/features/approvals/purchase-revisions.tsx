@@ -15,6 +15,7 @@ import { StatusBadge } from "../../ui/status-badge";
 import { DocumentProgress } from "../../ui/document-progress";
 import { ReferenceSelect } from "../reference-selects";
 import { CollectionState, MutationError, OrderFacts, Pagination, useCollection, useRefreshApprovals, type PurchaseOrder } from "./shared";
+import { SectionHeader } from "../../ui/operational-primitives";
 
 const draftSchema = z.object({
   supplier_id: z.string().uuid("Enter a UUID from a saved resource."), location_id: z.string().uuid("Enter a UUID from a saved resource."),
@@ -83,7 +84,7 @@ function RevisionWorkspace({ actions }: { actions: boolean }) {
   const orders = useCollection<PurchaseOrder>("purchase-orders", offset);
   const current = actions ? (orders.isSuccess ? orders.data.items.find((order) => order.id === selected?.id) : undefined) : selected;
   return <section className="panel" aria-label={tr("Purchase revisions")}>
-    <div className="approval-heading"><div><h2><Text value="Revise saved orders" /></h2><p><Text value="Edit drafts or recall unreleased orders for another approval cycle." /></p></div><button className="secondary-button" disabled={orders.isFetching} onClick={() => { setSelected(null); void orders.refetch(); }}><Text value="Reload orders" /></button></div>
+    <SectionHeader title={<Text value="Revise saved orders" />} description={<Text value="Edit drafts or recall unreleased orders for another approval cycle." />} actions={<button className="secondary-button" disabled={orders.isFetching} onClick={() => { setSelected(null); void orders.refetch(); }}><Text value="Reload orders" /></button>} />
     {message && <p className="success" role="status">{tr(message)}</p>}
     <CollectionState query={orders} empty={tr("No saved purchase orders.")}>{(items) => <ul className="approval-order-list">{items.map((order) => <li key={order.id}>
       <div><h3>{order.supplier_name}</h3><p>{order.location_name} · <StatusBadge value={order.status} /> {" "}<Text value="· Version" />{" "}{order.version}</p><p className="resource-id">{order.id}</p></div>

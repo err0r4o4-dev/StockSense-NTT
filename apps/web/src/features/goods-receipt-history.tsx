@@ -8,6 +8,7 @@ import { useOrganization } from "../app";
 import { ApiError, apiRequest } from "../lib/api";
 import { formatDate, formatNumber } from "../i18n/core";
 import { InfoDetails } from "../ui/info-details";
+import { PaginationBar } from "../ui/operational-primitives";
 
 const quantity = z.number().int().safe().min(0).max(1_000_000_000_000);
 const timestamp = z.string().datetime({ offset: true });
@@ -79,10 +80,7 @@ function ReceiptHistory({ organizationId, documentType }: { organizationId: stri
                 </table></div>}
               </details>)}
             </>}
-            <nav className="count-actions" aria-label={tr("Receipt history pages")}>
-              <button className="secondary-button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 20))}><Text value="Newer receipts" /></button>
-              <button className="secondary-button" disabled={query.data?.next_offset == null || offset >= 100_000} onClick={() => { if (query.data?.next_offset != null) setOffset(Math.min(100_000, query.data.next_offset)); }}><Text value="Older receipts" /></button>
-            </nav>
+            <PaginationBar label={tr("Receipt history pages")} page={Math.floor(offset / 20) + 1} previousDisabled={offset === 0} nextDisabled={query.data?.next_offset == null || offset >= 100_000} onPrevious={() => setOffset(Math.max(0, offset - 20))} onNext={() => { if (query.data?.next_offset != null) setOffset(Math.min(100_000, query.data.next_offset)); }} previousLabel={<Text value="Newer receipts" />} nextLabel={<Text value="Older receipts" />} pageLabel={<Text value="Page" />} />
             {offset >= 100_000 && <p><Text value="The server offset limit is reached. This view cannot browse further receipts." /></p>}
           </>}
     </>}

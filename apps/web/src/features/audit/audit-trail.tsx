@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { Page, useOrganization } from "../../app";
 import { ApiError, apiRequest } from "../../lib/api";
+import { PaginationBar } from "../../ui/operational-primitives";
 
 const eventsSchema = z.object({ items: z.array(z.object({
   id: z.string().uuid(), organization_id: z.string().uuid(), actor: z.string().min(1),
@@ -56,10 +57,7 @@ export function AuditTrail({ organizationId }: { organizationId: string }) {
             <p aria-live="polite"><Text value="Events" />{" "}{formatNumber(offset + 1, locale)}–{formatNumber(offset + items.length, locale)} {" "}<Text value="in the current server order. No total count is provided." /></p>
             <div className="table-wrap" role="region" tabIndex={0} aria-label={tr("Scroll saved audit events")}><table aria-label={tr("Saved audit events")}><thead><tr>{["Saved at (server timestamp)", "Actor", "Action", "Resource", "Details"].map((label) => <th scope="col" key={label}>{tr(label)}</th>)}</tr></thead><tbody>{items.map((item) => <tr key={item.id}><td><TableDate value={item.created_at} /></td><td><ShortReference value={item.actor} /></td><td><span className="table-summary">{item.action}</span></td><td><span className="table-summary">{item.resource_id}</span></td><td><RecordDetails title="Audit event details"><DetailFields fields={[["Saved at (server timestamp)", <TableDate value={item.created_at} />], ["Actor", <CopyValue value={item.actor} label="Actor" />], ["Action", item.action], ["Resource reference", <CopyValue value={item.resource_id} label="Resource reference" />], ["Event ID", <CopyValue value={item.id} label="Event ID" />]]} /></RecordDetails></td></tr>)}</tbody></table></div>
           </>}
-          <nav className="count-actions" aria-label={tr("Audit event pages")}>
-            <button className="secondary-button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 20))}><Text value="Newer audit events" /></button>
-            <button className="secondary-button" disabled={(query.data?.length ?? 0) <= 20 || offset >= 100_000} onClick={() => setOffset(Math.min(100_000, offset + 20))}><Text value="Older audit events" /></button>
-          </nav>
+          <PaginationBar label={tr("Audit event pages")} page={Math.floor(offset / 20) + 1} previousDisabled={offset === 0} nextDisabled={(query.data?.length ?? 0) <= 20 || offset >= 100_000} onPrevious={() => setOffset(Math.max(0, offset - 20))} onNext={() => setOffset(Math.min(100_000, offset + 20))} previousLabel={<Text value="Newer audit events" />} nextLabel={<Text value="Older audit events" />} pageLabel={<Text value="Page" />} />
           {offset >= 100_000 && <p><Text value="The server offset limit is reached. This view cannot browse further history; no complete export is available here." /></p>}
         </>}
   </section>;

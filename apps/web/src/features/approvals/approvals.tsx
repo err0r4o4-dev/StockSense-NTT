@@ -16,6 +16,7 @@ import { list } from "../../lib/api";
 import { ApprovalHistory } from "./approval-history";
 import { ApprovalPolicies } from "./approval-policies";
 import { CollectionState, MutationError, OrderFacts, Pagination, dateTime, useCollection, useRefreshApprovals, type PurchaseOrder, type TransferOrder } from "./shared";
+import { SectionHeader } from "../../ui/operational-primitives";
 
 const decisionSchema = z.object({
   action: z.enum(["approve", "reject", "request-changes"]),
@@ -53,7 +54,7 @@ function PurchaseOrderApprovalInbox({ canDecide }: { canDecide: boolean }) {
   const orders = useCollection<PurchaseOrder>("purchase-orders", offset, "status=pending_approval");
   return <>
     <section className="panel">
-      <div className="approval-heading"><div><h2><Text value="Pending purchase orders" /></h2><p><Text value="All pending orders in your authorized branches, not only requests assigned to your role." /></p></div><button className="secondary-button" disabled={orders.isFetching} onClick={() => { setSelected(null); void orders.refetch(); }}><Text value="Refresh orders" /></button></div>
+      <SectionHeader title={<Text value="Pending purchase orders" />} description={<Text value="All pending orders in your authorized branches, not only requests assigned to your role." />} actions={<button className="secondary-button" disabled={orders.isFetching} onClick={() => { setSelected(null); void orders.refetch(); }}><Text value="Refresh orders" /></button>} />
       {saved && <p className="success" role="status"><Text value="Decision recorded. Supplier release remains a separate action." /></p>}
       <CollectionState query={orders} empty={tr("No pending purchase orders.")}>{(items) => <ul className="approval-order-list">{items.map((order) => <li key={order.id}>
         <div><h3>{order.supplier_name}</h3><p>{order.location_name} {" "}<Text value="· Version" />{" "}{order.version} {" "}<Text value="· Step" />{" "}{order.approval_step_index + 1} {" "}<Text value="of" />{" "}{order.approval_steps?.length ?? 0}</p><p>{formatMoney(order.total_minor, order.currency, locale)}</p></div>
@@ -102,7 +103,7 @@ function TransferApprovalInbox({ canDecide }: { canDecide: boolean }) {
   const transfers = useCollection<TransferOrder>("transfers", offset, "status=pending_approval");
   return <>
     <section className="panel">
-      <div className="approval-heading"><div><h2><Text value="Pending transfers" /></h2><p><Text value="All pending transfers in your authorized branches awaiting supervisor or manager approval." /></p></div><button className="secondary-button" disabled={transfers.isFetching} onClick={() => { setSelected(null); void transfers.refetch(); }}><Text value="Refresh transfers" /></button></div>
+      <SectionHeader title={<Text value="Pending transfers" />} description={<Text value="All pending transfers in your authorized branches awaiting supervisor or manager approval." />} actions={<button className="secondary-button" disabled={transfers.isFetching} onClick={() => { setSelected(null); void transfers.refetch(); }}><Text value="Refresh transfers" /></button>} />
       {saved && <p className="success" role="status"><Text value="Transfer decision recorded." /></p>}
       <CollectionState query={transfers} empty={tr("No pending transfers.")}>{(items) => <ul className="approval-order-list">{items.map((transfer) => <li key={transfer.id}>
         <div><h3>{transfer.source_name ?? transfer.source_location_id} → {transfer.destination_name ?? transfer.destination_location_id}</h3><p><Text value="Version" />{" "}{transfer.version} {" "}<Text value="· Step" />{" "}{transfer.approval_step_index + 1} {" "}<Text value="of" />{" "}{transfer.approval_steps?.length ?? 1} · {transfer.items?.length ?? 0} {" "}<Text value="items" /></p>{transfer.expected_date && <p><Text value="Expected:" />{" "}{formatDate(transfer.expected_date, locale)}</p>}</div>

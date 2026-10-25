@@ -81,7 +81,6 @@ it("submits product SKU/name search with its exact pattern and selected category
   const before = fetcher.mock.calls.length;
   fireEvent.change(view.getByLabelText("Search product SKU or name"), { target: { value: "  ไทย %_ & SKU  " } });
   expect(fetcher.mock.calls).toHaveLength(before);
-  fireEvent.click(view.getByRole("button", { name: "Search product directory" }));
   await view.findByText("Products saved 99");
   expect(view.getByText("Products 1–1")).toBeVisible();
   const url = new URL(String(fetcher.mock.calls.at(-1)?.[0]), "http://localhost");
@@ -90,18 +89,25 @@ it("submits product SKU/name search with its exact pattern and selected category
   expect(url.searchParams.get("offset")).toBe("0");
   fireEvent.click(view.getByRole("button", { name: "Refresh products directory" }));
   await view.findByText("Products saved 99");
-  fireEvent.click(view.getByRole("button", { name: "Clear product search" }));
+  fireEvent.change(view.getByLabelText("Search product SKU or name"), { target: { value: "" } });
   await view.findByText("Products 1–20");
   expect(view.getByLabelText("Filter products by category")).toHaveValue(categoryRow().id);
   expect(view.getByLabelText("Search product SKU or name")).toHaveValue("");
 });
 
-it("keeps the clear action out of the initial directory toolbar until a search is entered", async () => {
-  mount(async (resource) => json({ items: rows(resource) }));
-  const view = directory("products");
-  await view.findByText("Products 1–20");
-  expect(view.queryByRole("button", { name: "Clear product search" })).not.toBeInTheDocument();
-  expect(view.getByRole("button", { name: "Refresh products directory" })).toBeVisible();
+it("searches after a short debounce and resets when the search input is cleared", async () => {
+  const { fetcher } = mount(async (resource, _offset, _options, search) => json({ items: search ? [row(resource, 99)] : rows(resource) }));
+  const view = directory("suppliers");
+  await view.findByText("Suppliers 1–20");
+  const input = view.getByLabelText("Search supplier names");
+  fireEvent.change(input, { target: { value: "Vendor" } });
+  await view.findByText('Search results for “Vendor”');
+  expect(String(fetcher.mock.calls.at(-1)?.[0])).toContain("search=Vendor");
+  fireEvent.change(input, { target: { value: "" } });
+  await waitFor(() => expect(view.queryByText('Search results for “Vendor”')).not.toBeInTheDocument());
+  expect(input).toHaveValue("");
+  expect(view.getByRole("button", { name: "Refresh suppliers directory" })).toBeVisible();
+  expect(view.queryByRole("button", { name: "Search suppliers" })).not.toBeInTheDocument();
 });
 
 it("preserves product search across pages/category/locale and resets it for a different tenant", async () => {
@@ -109,7 +115,6 @@ it("preserves product search across pages/category/locale and resets it for a di
   const view = directory("products");
   await view.findByText("Products 1–20");
   fireEvent.change(view.getByLabelText("Search product SKU or name"), { target: { value: "SKU_" } });
-  fireEvent.click(view.getByRole("button", { name: "Search product directory" }));
   await view.findByText('Search results for “SKU_”');
   await view.findByText("Products 1–20");
   fireEvent.click(view.getByRole("button", { name: "Next products page" }));
@@ -136,10 +141,8 @@ it("cancels old product searches, hides denied results and uses product-specific
   const view = directory("products");
   await view.findByText("Products 1–20");
   fireEvent.change(view.getByLabelText("Search product SKU or name"), { target: { value: "old" } });
-  fireEvent.click(view.getByRole("button", { name: "Search product directory" }));
   await waitFor(() => expect(finish).toBeDefined());
   fireEvent.change(view.getByLabelText("Search product SKU or name"), { target: { value: "new" } });
-  fireEvent.click(view.getByRole("button", { name: "Search product directory" }));
   expect(await view.findByRole("alert")).toHaveTextContent("Permission required");
   expect(view.queryByRole("table")).not.toBeInTheDocument();
   expect(fetcher.mock.calls.find(([url]) => String(url).includes("search=old"))?.[1]?.signal?.aborted).toBe(true);
@@ -261,7 +264,6 @@ it("submits a supplier server search from the first page without filtering a cac
   const before = fetcher.mock.calls.length;
   fireEvent.change(view.getByLabelText("Search supplier names"), { target: { value: "  ไทย %_ & Vendor  " } });
   expect(fetcher.mock.calls).toHaveLength(before);
-  fireEvent.click(view.getByRole("button", { name: "Search suppliers" }));
   await view.findByText("Suppliers saved 99");
   expect(view.getByText("Suppliers 1–1")).toBeVisible();
   const request = fetcher.mock.calls.at(-1);
@@ -277,7 +279,6 @@ it("keeps search across pages and refresh, and clears it explicitly", async () =
   const view = directory("suppliers");
   await view.findByText("Suppliers 1–20");
   fireEvent.change(view.getByLabelText("Search supplier names"), { target: { value: "Vendor" } });
-  fireEvent.click(view.getByRole("button", { name: "Search suppliers" }));
   await view.findByText('Search results for “Vendor”');
   await view.findByText("Suppliers 1–20");
   fireEvent.click(view.getByRole("button", { name: "Next suppliers page" }));
@@ -286,7 +287,7 @@ it("keeps search across pages and refresh, and clears it explicitly", async () =
   fireEvent.click(view.getByRole("button", { name: "Refresh suppliers directory" }));
   await view.findByText("Suppliers 1–20");
   expect(String(fetcher.mock.calls.at(-1)?.[0])).toContain("search=Vendor");
-  fireEvent.click(view.getByRole("button", { name: "Clear supplier search" }));
+  fireEvent.change(view.getByLabelText("Search supplier names"), { target: { value: "" } });
   await waitFor(() => expect(view.queryByText('Search results for “Vendor”')).not.toBeInTheDocument());
   expect(view.getByLabelText("Search supplier names")).toHaveValue("");
   await view.findByText("Suppliers 1–20");
@@ -303,11 +304,9 @@ it("cancels an old supplier search and conceals its cached rows on denial", asyn
   const view = directory("suppliers");
   await view.findByText("Suppliers 1–20");
   fireEvent.change(view.getByLabelText("Search supplier names"), { target: { value: "old" } });
-  fireEvent.click(view.getByRole("button", { name: "Search suppliers" }));
   await waitFor(() => expect(finish).toBeDefined());
   expect(view.queryByRole("table")).not.toBeInTheDocument();
   fireEvent.change(view.getByLabelText("Search supplier names"), { target: { value: "new" } });
-  fireEvent.click(view.getByRole("button", { name: "Search suppliers" }));
   expect(await view.findByRole("alert")).toHaveTextContent("Permission required");
   const old = fetcher.mock.calls.find(([url]) => String(url).includes("search=old"));
   expect(old?.[1]?.signal?.aborted).toBe(true);
@@ -325,7 +324,6 @@ it("rejects overlong supplier searches before a network request", async () => {
   await view.findByText("Suppliers 1–20");
   const before = fetcher.mock.calls.length;
   fireEvent.change(view.getByLabelText("Search supplier names"), { target: { value: "ก".repeat(201) } });
-  fireEvent.click(view.getByRole("button", { name: "Search suppliers" }));
   expect(await view.findByRole("alert")).toHaveTextContent("Use at most 200 characters for supplier search.");
   expect(fetcher.mock.calls).toHaveLength(before);
 });
@@ -335,7 +333,6 @@ it("preserves supplier search while switching locale and clears it on tenant cha
   const view = directory("suppliers");
   await view.findByText("Suppliers 1–1");
   fireEvent.change(view.getByLabelText("Search supplier names"), { target: { value: "ไทย" } });
-  fireEvent.click(view.getByRole("button", { name: "Search suppliers" }));
   await view.findByText('Search results for “ไทย”');
   fireEvent.click(screen.getByRole("button", { name: "TH" }));
   const thai = within(screen.getByRole("region", { name: "รายการผู้จำหน่าย" }));

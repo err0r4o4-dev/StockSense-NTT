@@ -19,6 +19,7 @@ import { SupplierChoiceSelect } from "./supplier-choice-select";
 import { productDetailSchema } from "./catalog-detail-contract";
 import { useSupplierTermEligibility } from "./supplier-term-eligibility";
 import { ActionDialog, DialogSubmit, useActionDialog, useDialogForm } from "../../ui/action-dialog";
+import { FormActions, PaginationBar, SectionHeader } from "../../ui/operational-primitives";
 
 const integerField = (minimum: number, maximum: number) => z.string().max(32, "Use at most 32 digits.").regex(/^\d+$/, "Enter an exact whole integer.").refine((value) => Number(value) >= minimum && Number(value) <= maximum, `Enter an integer from ${minimum} to ${maximum}.`);
 const termsSchema = z.object({
@@ -51,8 +52,7 @@ function SupplierCatalogWorkspace({ organizationId, detailsOnly }: { organizatio
   const role = organizations.data?.items.find((organization) => organization.id === organizationId)?.role;
   const canWrite = organizations.isSuccess && (role === "organization_admin" || role === "purchasing_manager");
   return <section className="panel product-metadata supplier-catalog" aria-label={tr(detailsOnly ? "Supplier details" : "Supplier catalog terms")}>
-    <h2><Text value={detailsOnly ? "Supplier details" : "Supplier catalog terms"} /></h2>
-    {!detailsOnly && <p><Text value="Save exact purchasing prices and order constraints for a supplier and product. These terms do not change inventory or silently reprice existing orders." /></p>}
+    <SectionHeader title={<Text value={detailsOnly ? "Supplier details" : "Supplier catalog terms"} />} description={!detailsOnly ? <Text value="Save supplier prices and order constraints." /> : undefined} />
     {organizations.isPending && <p role="status"><Text value="Checking catalog permissions…" /></p>}
     {organizations.isError && <div role="alert"><p><Text value="Unable to verify catalog permissions." /></p><button onClick={() => void organizations.refetch()}><Text value="Retry catalog permissions" /></button></div>}
     {organizations.isSuccess && !canWrite && <p><Text value="Catalog permission is required to save terms. Saved terms are read-only." /></p>}
@@ -66,10 +66,10 @@ function SupplierCatalogWorkspace({ organizationId, detailsOnly }: { organizatio
       <input id={searchID} className="input" type="search" value={draftSearch} aria-invalid={searchError} aria-describedby={`${searchID}-help${searchError ? ` ${searchID}-error` : ""}`} onChange={(event) => { setDraftSearch(event.target.value); setSearchError(false); }} />
       <p id={`${searchID}-help`} className="field-help"><Text value="Search saved supplier names." /></p>
       {searchError && <p id={`${searchID}-error`} role="alert"><Text value="Use at most 200 characters for supplier search." /></p>}
-      <div className="catalog-directory-pages">
+      <FormActions>
         <button type="submit" className="secondary-button"><Text value="Find supplier choices" /></button>
         <button type="button" className="secondary-button" disabled={!search && !draftSearch} onClick={() => { setSearch(""); setDraftSearch(""); setSearchError(false); }}><Text value="Clear supplier choice search" /></button>
-      </div>
+      </FormActions>
     </form>
     {search && <p aria-live="polite">{tr("Search results for “{p0}”", { p0: search })}</p>}
     <SupplierChoiceSelect organizationId={organizationId} search={search} register={selection.register} />
@@ -97,7 +97,7 @@ function SupplierTerms({ organizationId, supplierID, canWrite }: { organizationI
   };
   return <div className="metadata-layout">
     <section aria-label={tr("Saved supplier terms")}>
-      <h3><Text value="Saved product terms" /></h3>
+      <SectionHeader level={3} title={<Text value="Saved product terms" />} />
       <button type="button" className="secondary-button" disabled={saving || !data} onClick={refresh}><Text value="Refresh saved supplier terms" /></button>
       {busy ? <p role="status"><Text value="Loading saved supplier terms…" /></p> : !data ? <div role="alert" className="form-error"><p>{tr(denied ? "Permission required" : "Unable to load this data")}</p><button type="button" className="secondary-button" onClick={() => void terms.retry()}><Text value="Retry saved supplier terms" /></button></div>
         : !data!.items.length ? <p><Text value="No saved terms for this supplier" /></p> : <div className="table-wrap" role="region" aria-label={tr("Supplier product terms table")} tabIndex={0}><table>
@@ -107,10 +107,7 @@ function SupplierTerms({ organizationId, supplierID, canWrite }: { organizationI
           {canWrite && <td><button type="button" disabled={saving} aria-label={tr("Edit terms for {p0}", { p0: term.product_name })} onClick={() => { if (!writeLocked() && terms.ready(term)) { setEditing(term); setTermsOpen(true); setNotice(""); } }}><Text value="Edit terms" /></button></td>}
         </tr>)}</tbody>
       </table></div>}
-      <div className="metadata-pagination" aria-label={tr("Supplier terms pages")}>
-        <button type="button" disabled={saving || offset === 0 || !data} onClick={() => movePage(Math.max(0, offset - supplierTermsPageSize))}><Text value="Previous terms page" /></button>
-        <button type="button" disabled={saving || data?.next_offset == null || offset >= supplierTermsMaximumOffset} onClick={() => { const next = terms.snapshot()?.next_offset; if (next != null) movePage(next); }}><Text value="Next terms page" /></button>
-      </div>
+      <PaginationBar label={tr("Supplier terms pages")} page={Math.floor(offset / supplierTermsPageSize) + 1} previousDisabled={saving || offset === 0 || !data} nextDisabled={saving || data?.next_offset == null || offset >= supplierTermsMaximumOffset} onPrevious={() => movePage(Math.max(0, offset - supplierTermsPageSize))} onNext={() => { const next = terms.snapshot()?.next_offset; if (next != null) movePage(next); }} previousLabel={<Text value="Previous terms page" />} nextLabel={<Text value="Next terms page" />} pageLabel={<Text value="Page" />} />
       {offset >= supplierTermsMaximumOffset && <p><Text value="The server offset limit is reached. Refresh the directory to return to the first page." /></p>}
     </section>
     {canWrite && <section hidden={!data}>

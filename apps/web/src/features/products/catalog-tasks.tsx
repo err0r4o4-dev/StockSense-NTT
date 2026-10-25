@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Page, useOrganization } from "../../app";
 import { Text } from "../../i18n/text";
+import { useI18n } from "../../i18n/provider";
 import { list } from "../../lib/api";
 import { CatalogCreation } from "./catalog-create";
 import { CatalogDirectory } from "./catalog-directory";
-import { ProductMetadata } from "./product-metadata";
+import { SelectedProductMetadata } from "./product-metadata";
 import { SupplierCatalog } from "./supplier-catalog";
 import { CategoryManagementForms, useCategoryManagement } from "./product-category-management";
 import { useCategoryMetadataRead } from "./category-metadata-read";
@@ -27,16 +28,22 @@ function Categories() {
       {!categories.data!.items.length && <p><Text value="No categories on this page." /></p>}
       <MetadataPager name="categories" offset={offset} more={categories.data!.items.length === 21} setOffset={setOffset} />
     </>}
-    <CategoryManagementForms management={management} readable={categories.visible} />
+    <CategoryManagementForms placement="page" management={management} readable={categories.visible} />
   </section>;
 }
 
 export function CatalogTasks({ view }: { view: string }) {
+  const { t: tr } = useI18n();
+  const [selectedID, select] = useState("");
+  const detail = useRef<HTMLElement>(null);
+  useEffect(() => { if (selectedID) detail.current?.focus(); }, [selectedID]);
   if (view === "categories") return <Page title="Product categories"><Categories /></Page>;
   if (view === "supplier-terms") return <Page title="Supplier catalog terms"><SupplierCatalog /></Page>;
   const product = view === "products";
   return <TaskCreationPage title={product ? "Products" : "Suppliers"} actionLabel={product ? "Add product" : "Add supplier"} creation={<CatalogCreation noun={product ? "product" : "supplier"} />}>
-    <CatalogDirectory resource={product ? "products" : "suppliers"} />
-    {product ? <ProductMetadata manageCategories={false} /> : <SupplierCatalog detailsOnly />}
+    <CatalogDirectory resource={product ? "products" : "suppliers"} onSelect={select} selectedID={selectedID} />
+    {selectedID && <section ref={detail} tabIndex={-1} className="selected-record" aria-label={tr(product ? "Product details" : "Supplier details")}>
+      {product ? <SelectedProductMetadata key={selectedID} productID={selectedID} /> : <SupplierCatalog detailsOnly selectedSupplierID={selectedID} />}
+    </section>}
   </TaskCreationPage>;
 }

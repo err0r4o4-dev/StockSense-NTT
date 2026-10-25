@@ -68,6 +68,25 @@ function ProductDetails({ organizationId, product, categories, categoryRead, rea
   </div>;
 }
 export function ProductMetadata({ manageCategories = true }: { manageCategories?: boolean } = {}) { const { organizationId } = useOrganization(); return <Workspace key={organizationId} organizationId={organizationId} manageCategories={manageCategories}/>; }
+
+/** Directory selection uses the same validated detail reader without a second picker. */
+export function SelectedProductMetadata({ productID }: { productID: string }) {
+  const { organizationId } = useOrganization();
+  const [notice, setNotice] = useState("");
+  const categories = useCategoryMetadataRead(organizationId, 0);
+  const selected = useMetadataSelectedProduct(organizationId, productID);
+  const organizations = useQuery({ queryKey: ["organizations"], queryFn: ({ signal }) => listWithSignal<Organization>("/organizations", "", signal, organizationListItem, 500) });
+  const canWrite = organizations.isSuccess && ["organization_admin", "purchasing_manager"].includes(organizations.data.items.find((item) => item.id === organizationId)?.role ?? "");
+  const readContext: ProductReadContext = { readable: selected.visible, ready: selected.ready, retry: selected.retry };
+  // Keep a validated identity mounted during refresh; nested fields and writes
+  // remain concealed/locked until the current detail read is ready again.
+  return <section className="product-metadata panel">
+    <SectionHeader title={<Text value="Product details" />} />
+    {selected.busy ? <p role="status"><Text value="Loading selected product…" /></p> : !selected.visible && <ErrorState name="selected product" retry={() => void selected.retry()} />}
+    {selected.visible && notice && <p role="status" className="success"><Text value="Product details saved." /></p>}
+    {selected.data && <ProductDetails organizationId={organizationId} product={selected.data} categories={categories.visible ? categories.data!.items.slice(0, pageSize) : []} categoryRead={categories} readContext={readContext} canWrite={canWrite} onProductSaved={() => setNotice("Product details saved.")} />}
+  </section>;
+}
 function Workspace({ organizationId, manageCategories }: {
     manageCategories: boolean;
     organizationId: string;

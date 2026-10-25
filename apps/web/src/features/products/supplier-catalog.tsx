@@ -36,19 +36,20 @@ function readProductChoicePage(value: unknown, organizationId: string) {
 }
 type TermsInput = z.infer<typeof termsSchema>;
 
-export function SupplierCatalog({ detailsOnly = false }: { detailsOnly?: boolean } = {}) {
+export function SupplierCatalog({ detailsOnly = false, selectedSupplierID }: { detailsOnly?: boolean; selectedSupplierID?: string } = {}) {
   const { organizationId } = useOrganization();
-  return <SupplierCatalogWorkspace key={organizationId} organizationId={organizationId} detailsOnly={detailsOnly} />;
+  return <SupplierCatalogWorkspace key={organizationId} organizationId={organizationId} detailsOnly={detailsOnly} selectedSupplierID={selectedSupplierID} />;
 }
 
-function SupplierCatalogWorkspace({ organizationId, detailsOnly }: { organizationId: string; detailsOnly: boolean }) {
+function SupplierCatalogWorkspace({ organizationId, detailsOnly, selectedSupplierID }: { organizationId: string; detailsOnly: boolean; selectedSupplierID?: string }) {
   const { t: tr } = useI18n();
   const [search, setSearch] = useState("");
   const [draftSearch, setDraftSearch] = useState("");
   const [searchError, setSearchError] = useState(false);
   const searchID = useId();
   const selection = useForm({ defaultValues: { supplier_id: "" } });
-  const supplierID = useWatch({ control: selection.control, name: "supplier_id" });
+  const choiceID = useWatch({ control: selection.control, name: "supplier_id" });
+  const supplierID = selectedSupplierID ?? choiceID;
   const organizations = useQuery({ queryKey: ["organizations"], queryFn: () => list<{ id: string; role?: string }>("/organizations", "") });
   const role = organizations.data?.items.find((organization) => organization.id === organizationId)?.role;
   const canWrite = organizations.isSuccess && (role === "organization_admin" || role === "purchasing_manager");
@@ -57,7 +58,7 @@ function SupplierCatalogWorkspace({ organizationId, detailsOnly }: { organizatio
     {organizations.isPending && <p role="status"><Text value="Checking catalog permissions…" /></p>}
     {organizations.isError && <div role="alert"><p><Text value="Unable to verify catalog permissions." /></p><button onClick={() => void organizations.refetch()}><Text value="Retry catalog permissions" /></button></div>}
     {organizations.isSuccess && !canWrite && <p><Text value="Catalog permission is required to save terms. Saved terms are read-only." /></p>}
-    <form data-navigation-safe className="catalog-directory-search" noValidate onSubmit={(event) => {
+    {selectedSupplierID === undefined && <><form data-navigation-safe className="catalog-directory-search" noValidate onSubmit={(event) => {
       event.preventDefault();
       const term = draftSearch.trim();
       if (Array.from(term).length > 200) { setSearchError(true); return; }
@@ -73,7 +74,7 @@ function SupplierCatalogWorkspace({ organizationId, detailsOnly }: { organizatio
       </FormActions>
     </form>
     {search && <p aria-live="polite">{tr("Search results for “{p0}”", { p0: search })}</p>}
-    <SupplierChoiceSelect organizationId={organizationId} search={search} register={selection.register} />
+    <SupplierChoiceSelect organizationId={organizationId} search={search} register={selection.register} /></>}
     {supplierID ? <div key={supplierID}><SupplierDetails organizationId={organizationId} supplierID={supplierID} canWrite={canWrite} />{!detailsOnly && <SupplierTerms organizationId={organizationId} supplierID={supplierID} canWrite={canWrite} />}</div> : <p><Text value="Choose a supplier to inspect or save its product terms." /></p>}
   </section>;
 }

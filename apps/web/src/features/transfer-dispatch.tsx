@@ -1,3 +1,4 @@
+import { Truck } from "lucide-react";
 import { ActionDialog, DialogSubmit, useActionDialog, useDialogForm } from "../ui/action-dialog";
 import { Select } from "../ui/select";
 import { useI18n } from "../i18n/provider";
@@ -10,6 +11,7 @@ import { Field, fieldClass, useOrganization } from "../app";
 import { ApiError, apiRequest, list } from "../lib/api";
 import { stockAccess } from "./inventory-access";
 import { PaginationBar } from "../ui/operational-primitives";
+import { LiveRefresh } from "./realtime/live-data";
 
 const transferSchema = z.object({
   id: z.string().uuid(), organization_id: z.string().uuid(), source_location_id: z.string().uuid(), destination_location_id: z.string().uuid(),
@@ -21,7 +23,7 @@ type Attempt = { id: string; key: string; uncertain?: boolean };
 
 export function TransferDispatch() {
   const { organizationId } = useOrganization();
-  return <ActionDialog triggerIcon={false} key={organizationId} title={"Dispatch transfer"} triggerLabel={"Dispatch transfer"} size="large"><DispatchAccess organizationId={organizationId} /></ActionDialog>;
+  return <ActionDialog placement="page" icon={Truck} variant="primary" key={organizationId} title={"Dispatch transfer"} triggerLabel={"Dispatch transfer"} size="large"><DispatchAccess organizationId={organizationId} /></ActionDialog>;
 }
 
 function DispatchAccess({ organizationId }: { organizationId: string }) {
@@ -136,7 +138,7 @@ function DispatchForm({ organizationId, canSubmit, onDenied }: { organizationId:
   return <form id={dialog.formId} className="panel form-panel" noValidate onSubmit={(event) => { event.preventDefault(); newDispatch(); }}>
     <p className="field-help"><Text value="Dispatch an approved transfer." /></p>
     <InfoDetails summary="About dispatch"><ul><li><Text value="Approval, branch access and reserved stock are checked before dispatch." /></li><li><Text value="Goods in transit are not available for sale." /></li></ul></InfoDetails>
-    <button className="secondary-button" type="button" disabled={loading || Boolean(attempt) || working} onClick={refresh}><Text value="Refresh approved transfers" /></button>
+    <LiveRefresh className="secondary-button" type="button" disabled={loading || Boolean(attempt) || working} onClick={refresh}><Text value="Refresh approved transfers" /></LiveRefresh>
     {loading ? <p role="status"><Text value="Loading approved transfers…" /></p> : query.isError ? <div className="form-error" role="alert"><p>{query.error instanceof ApiError && query.error.status === 403 ? tr("Approved transfers are not permitted for your current membership.") : tr("Unable to load approved transfers. Retry or contact your administrator.")}</p><button className="secondary-button" type="button" onClick={() => void query.refetch()}><Text value="Retry approved transfers" /></button></div> : !query.data?.items.length && <p><Text value="No approved transfers on this page." /></p>}
     {(ready || attempt) && <Field label={tr("Approved transfer")}><Select className={fieldClass} value={attempt?.id ?? selected} disabled={!ready || Boolean(attempt) || working} onChange={(event) => setSelected(event.target.value)}>
       <option value=""><Text value="Choose an approved transfer" /></option>

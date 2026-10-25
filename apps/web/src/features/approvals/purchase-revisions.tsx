@@ -2,6 +2,7 @@ import { ActionDialog, DialogForm, DialogSubmit } from "../../ui/action-dialog";
 import { useRetainedRequest } from "../../lib/use-retained-request";
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
+import { LiveRefresh } from "../realtime/live-data";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useFieldArray, useForm } from "react-hook-form";
@@ -84,7 +85,7 @@ function RevisionWorkspace({ actions }: { actions: boolean }) {
   const orders = useCollection<PurchaseOrder>("purchase-orders", offset);
   const current = actions ? (orders.isSuccess ? orders.data.items.find((order) => order.id === selected?.id) : undefined) : selected;
   return <section className="panel" aria-label={tr("Purchase revisions")}>
-    <SectionHeader title={<Text value="Revise saved orders" />} description={<Text value="Edit drafts or recall unreleased orders for another approval cycle." />} actions={<button className="secondary-button" disabled={orders.isFetching} onClick={() => { setSelected(null); void orders.refetch(); }}><Text value="Reload orders" /></button>} />
+    <SectionHeader title={<Text value="Revise saved orders" />} description={<Text value="Edit drafts or recall unreleased orders for another approval cycle." />} actions={<LiveRefresh className="secondary-button" disabled={orders.isFetching} onClick={() => { setSelected(null); void orders.refetch(); }}><Text value="Reload orders" /></LiveRefresh>} />
     {message && <p className="success" role="status">{tr(message)}</p>}
     <CollectionState query={orders} empty={tr("No saved purchase orders.")}>{(items) => <ul className="approval-order-list">{items.map((order) => <li key={order.id}>
       <div><h3>{order.supplier_name}</h3><p>{order.location_name} · <StatusBadge value={order.status} /> {" "}<Text value="· Version" />{" "}{order.version}</p><p className="resource-id">{order.id}</p></div>

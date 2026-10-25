@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type ButtonHTMLAttributes, type FormHTMLAttributes, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { Plus, X } from "lucide-react";
+import { Plus, X, type LucideIcon } from "lucide-react";
+import { PageAction } from "./page-actions";
 import { useI18n } from "../i18n/provider";
 import "./action-dialog.css";
 
@@ -55,6 +56,9 @@ export type ActionDialogProps = {
   title: string;
   triggerLabel?: string;
   triggerIcon?: boolean;
+  icon?: LucideIcon;
+  variant?: "primary" | "secondary" | "danger";
+  placement?: "inline" | "page";
   closeLabel?: string;
   children: ReactNode;
   size?: "small" | "large";
@@ -64,7 +68,7 @@ export type ActionDialogProps = {
   onDiscard?: () => void;
 };
 
-export function ActionDialog({ id: suppliedId, title, triggerLabel, triggerIcon = true, closeLabel, children, size, open, onOpenChange, initialOpen = false, onDiscard }: ActionDialogProps) {
+export function ActionDialog({ id: suppliedId, title, triggerLabel, triggerIcon = true, icon: Icon, variant, placement = "inline", closeLabel, children, size, open, onOpenChange, initialOpen = false, onDiscard }: ActionDialogProps) {
   const { t } = useI18n();
   const generatedId = useId();
   const id = suppliedId ?? generatedId;
@@ -139,10 +143,13 @@ export function ActionDialog({ id: suppliedId, title, triggerLabel, triggerIcon 
     setConfirmDiscard(false);
     setOpen(false);
   };
+  const TriggerIcon = Icon ?? (triggerIcon ? Plus : undefined);
+  const triggerVariant = variant ?? (triggerIcon ? "primary" : "secondary");
+  const trigger = triggerLabel && <button type="button" className={`${triggerVariant === "secondary" ? "secondary-button" : triggerVariant === "danger" ? "button button-danger" : "button"} task-create-trigger`} aria-hidden={visible || undefined} tabIndex={visible ? -1 : undefined} aria-haspopup="dialog" aria-expanded={visible} aria-controls={id} onClick={() => { setNotice(""); setOpen(true); }}>
+    {TriggerIcon && <TriggerIcon size={18} aria-hidden="true" />}{t(triggerLabel)}
+  </button>;
   return <>
-    {triggerLabel && <button type="button" className={triggerIcon ? "button task-create-trigger" : "secondary-button"} aria-hidden={visible || undefined} tabIndex={visible ? -1 : undefined} aria-haspopup="dialog" aria-expanded={visible} aria-controls={id} onClick={() => { setNotice(""); setOpen(true); }}>
-      {triggerIcon && <Plus size={18} aria-hidden="true" />}{t(triggerLabel)}
-    </button>}
+    {placement === "page" ? <PageAction>{trigger}</PageAction> : trigger}
     {notice && <p className="success action-dialog-notice" role="status">{t(notice)}</p>}
     <dialog ref={dialog} id={id} data-navigation-draft data-navigation-dirty={snapshots.some((state) => state.dirty) || busy} data-navigation-busy={busy} data-navigation-uncertain={uncertain} className={`action-dialog${size ? ` action-dialog-${size}` : ""}`} aria-labelledby={`${id}-title`} onCancel={(event) => { event.preventDefault(); if (confirmDiscard) setConfirmDiscard(false); else close(); }}>
       <Context.Provider value={context}>

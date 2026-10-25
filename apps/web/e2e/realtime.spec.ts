@@ -5,7 +5,7 @@ const product = "00000000-0000-4000-8000-000000000004";
 
 // Browser presentation fixtures only; these do not prove Cognito or database acceptance.
 async function fixture(page: Page, locale: string, polling = false) {
-  const state = { revision: "a", scope: "b", name: "Rice", reads: 0, held: false, waiting: false, denied: false, release: () => undefined as void };
+  const state = { revision: "a", scope: "b", name: "Rice", category: "Staples", reads: 0, held: false, waiting: false, denied: false, release: () => undefined as void };
   await page.addInitScript(({ org, locale }) => {
     sessionStorage.setItem("stocksense.organizationId", org);
     localStorage.setItem("stocksense.locale", locale);
@@ -26,6 +26,7 @@ async function fixture(page: Page, locale: string, polling = false) {
       await route.fulfill({ json: { subject: "realtime-browser-fixture", memberships: [{ organization_id: org, role: "organization_admin", branch_ids: [] }] } }); return;
     }
     if (endpoint === "/organizations") { await route.fulfill({ json: { items: [{ id: org, name: "Realtime fixture", role: "organization_admin" }] } }); return; }
+    if (endpoint === "/product-categories") { await route.fulfill({ json: { items: [{ id: "00000000-0000-4000-8000-000000000006", organization_id: org, name: state.category }], next_offset: null } }); return; }
     if (endpoint === "/products") {
       state.reads++;
       await route.fulfill({ json: { items: [{ id: product, organization_id: org, sku: "RICE-1", name: state.name, unit: "each", safety_stock_milli: 0, lifecycle_version: 1, archived_at: null, created_at: "2026-10-25T00:00:00Z" }], next_offset: null } }); return;
@@ -42,8 +43,11 @@ for (const locale of ["en", "th"]) for (const width of [1440, 390]) {
     await page.goto("/catalog/products");
     await expect(page.locator('.live-data-status[data-state="live"]')).toBeVisible();
     await expect(page.getByRole("cell", { name: "Rice", exact: true })).toBeVisible();
-    state.name = "Rice updated"; state.revision = "c";
+    await expect(page.getByRole("button", { name: /^(Refresh|Reload)\b|รีเฟรช/i })).toHaveCount(0);
+    await expect(page.getByRole("option", { name: "Staples", exact: true })).toHaveCount(1);
+    state.name = "Rice updated"; state.category = "Dry goods"; state.revision = "c";
     await expect(page.getByRole("cell", { name: "Rice updated", exact: true })).toBeVisible();
+    await expect(page.getByRole("option", { name: "Dry goods", exact: true })).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: `../../.local/verify/realtime/${locale}-${width}.png`, fullPage: true });
     await page.getByRole("button", { name: locale === "en" ? "Add product" : "เพิ่มสินค้า", exact: true }).click();
@@ -85,3 +89,21 @@ test("buffered delivery is labelled as polling and reconnects after offline", as
   await expect(page.getByRole("cell", { name: "Rice after reconnect", exact: true })).toBeVisible();
   await expect(page.locator(".live-data-status")).toContainText("Updates every 5 seconds");
 });
+
+for (const area of ["orders", "dispatch", "references"]) {
+  test(`routine refresh controls are absent from ${area}`, async ({ page }) => {
+    await fixture(page, "en");
+    await page.goto(area === "orders" ? "/purchase-orders/list" : area === "dispatch" ? "/transfers/dispatch" : "/sales/new");
+    await expect(page.locator('.live-data-status[data-state="live"]')).toBeVisible();
+    if (area === "orders") await expect(page.getByText("No saved purchase orders.", { exact: true })).toBeVisible();
+    if (area === "dispatch") {
+      await page.getByRole("button", { name: "Dispatch transfer", exact: true }).click();
+      await expect(page.getByText("No approved transfers on this page.", { exact: true })).toBeVisible();
+    }
+    if (area === "references") {
+      await page.getByRole("combobox", { name: "Product reference type", exact: true }).selectOption("sku");
+      await expect(page.getByText("saved product references loaded.", { exact: false })).toBeVisible();
+    }
+    await expect(page.getByRole("button", { name: /^(Refresh|Reload)\b|รีเฟรช/i })).toHaveCount(0);
+  });
+}

@@ -1,3 +1,4 @@
+import { FileUp } from "lucide-react";
 import { Select } from "../../ui/select";
 import { Link } from "react-router-dom";
 import { DialogLifecycle, DialogSubmit } from "../../ui/action-dialog";
@@ -18,6 +19,7 @@ import { loadProductReferences, resolveProductReferences, type ProductReferenceI
 import { ImportHistory } from "./import-history";
 import { useSalesImportRecovery } from "./sales-import-recovery";
 import "./sales-import.css";
+import { LiveRefresh } from "../realtime/live-data";
 
 const labels = { source_id: "Source row ID", product_id: "Product UUID", date: "Sale date", quantity_milli: "Quantity (thousandths)" };
 const emptyMapping = (): SalesMapping => ({ source_id: -1, product_id: -1, date: -1, quantity_milli: -1 });
@@ -36,7 +38,7 @@ export function SalesImport({ view }: { view?: string } = {}) {
     {organizations.isPending && <p role="status"><Text value="Checking import permissions…" /></p>}
     {organizations.isError && <div role="alert"><p><Text value="Unable to verify import permissions." /></p><button onClick={() => void organizations.refetch()}><Text value="Retry permissions" /></button></div>}
     {view !== "history" && organizations.isSuccess && !canImport && <p><Text value="Stock permission is required to import sales. Select an authorized organization or ask its administrator." /></p>}
-    {canImport && <RoutedActionDialog key={`${organizationId}:${subject}`} title="Import sales data" triggerLabel="Import sales data" size="large" direct={view === "new"} returnTo="/sales/history"><ImportWorkspace organizationId={organizationId} subject={subject} historyLink={view === "new"} /></RoutedActionDialog>}
+    {canImport && <RoutedActionDialog placement="page" icon={FileUp} variant="primary" key={`${organizationId}:${subject}`} title="Import sales data" triggerLabel="Import sales data" size="large" direct={view === "new"} returnTo="/sales/history"><ImportWorkspace organizationId={organizationId} subject={subject} historyLink={view === "new"} /></RoutedActionDialog>}
     {organizations.isSuccess && role && <ImportHistory key={`history:${organizationId}`} organizationId={organizationId} />}
   </Page>;
 }
@@ -149,7 +151,7 @@ function ImportWorkspace({ organizationId, subject, historyLink }: { organizatio
     {referenceKind !== "uuid" && <div>
       {references.isFetching && <p role="status"><Text value="Loading saved product references…" /></p>}
       {references.isError && <div role="alert"><p>{<ErrorText error={references.error} />}</p><button className="secondary-button" disabled={recovery.locked || references.isFetching} onClick={() => { setReview(undefined); void references.refetch(); }}><Text value="Retry product references" /></button></div>}
-      {references.isSuccess && !references.isFetching && <><p className="field-help">{references.data.size} {" "}<Text value="saved product references loaded." /></p><InfoDetails summary="About product references"><ul><li><Text value="Matching preserves case and leading zeros." /></li><li><Text value="Ownership is checked again when the import is saved." /></li></ul></InfoDetails><button className="secondary-button" disabled={recovery.locked} onClick={() => { setReview(undefined); void references.refetch(); }}><Text value="Refresh product references" /></button></>}
+      {references.isSuccess && !references.isFetching && <><p className="field-help">{references.data.size} {" "}<Text value="saved product references loaded." /></p><InfoDetails summary="About product references"><ul><li><Text value="Matching preserves case and leading zeros." /></li><li><Text value="Ownership is checked again when the import is saved." /></li></ul></InfoDetails><LiveRefresh className="secondary-button" disabled={recovery.locked} onClick={() => { setReview(undefined); void references.refetch(); }}><Text value="Refresh product references" /></LiveRefresh></>}
     </div>}
     {reading && <p role="status"><Text value="Reading sales file…" /></p>}
     {fileError && <p className="form-error" role="alert">{tr(fileError)}</p>}

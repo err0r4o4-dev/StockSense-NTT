@@ -1,3 +1,4 @@
+import { SlidersHorizontal } from "lucide-react";
 import { ActionDialog, DialogSubmit, useActionDialog, useDialogForm } from "../ui/action-dialog";
 import { useI18n } from "../i18n/provider";
 import { Text } from "../i18n/text";
@@ -29,7 +30,7 @@ type Attempt = { input: Input; key: string; uncertain?: boolean };
 
 export function InventoryAdjustment() {
   const { organizationId } = useOrganization();
-  return <ActionDialog triggerIcon={false} key={organizationId} title={"Record inventory adjustment"} triggerLabel={"Record inventory adjustment"}><AdjustmentWorkspace organizationId={organizationId} /></ActionDialog>;
+  return <ActionDialog placement="page" icon={SlidersHorizontal} variant="primary" key={organizationId} title={"Record inventory adjustment"} triggerLabel={"Record inventory adjustment"}><AdjustmentWorkspace organizationId={organizationId} /></ActionDialog>;
 }
 
 function AdjustmentWorkspace({ organizationId }: { organizationId: string }) {

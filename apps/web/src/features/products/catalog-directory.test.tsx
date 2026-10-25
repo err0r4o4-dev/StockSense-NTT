@@ -48,6 +48,7 @@ it("requests archived status explicitly and renders the saved lifecycle state", 
   const view = directory("products");
   await view.findByText("Products 1–1");
   fireEvent.change(view.getByLabelText("Catalog status"), { target: { value: "archived" } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText("Archived");
   const request = new URL(String(fetcher.mock.calls.at(-1)?.[0]), "http://localhost");
   expect(request.searchParams.get("status")).toBe("archived");
@@ -75,12 +76,14 @@ it("submits product SKU/name search with its exact pattern and selected category
   await view.findByText("Products 1–20");
   await view.findByRole("option", { name: "Category 1" });
   fireEvent.change(view.getByLabelText("Filter products by category"), { target: { value: categoryRow().id } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText("Products 1–20");
   fireEvent.click(view.getByRole("button", { name: "Next products page" }));
   await view.findByText("Products 21–40");
   const before = fetcher.mock.calls.length;
   fireEvent.change(view.getByLabelText("Search product SKU or name"), { target: { value: "  ไทย %_ & SKU  " } });
   expect(fetcher.mock.calls).toHaveLength(before);
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText("Products saved 99");
   expect(view.getByText("Products 1–1")).toBeVisible();
   const url = new URL(String(fetcher.mock.calls.at(-1)?.[0]), "http://localhost");
@@ -90,24 +93,27 @@ it("submits product SKU/name search with its exact pattern and selected category
   fireEvent.click(view.getByRole("button", { name: "Refresh products directory" }));
   await view.findByText("Products saved 99");
   fireEvent.change(view.getByLabelText("Search product SKU or name"), { target: { value: "" } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText("Products 1–20");
   expect(view.getByLabelText("Filter products by category")).toHaveValue(categoryRow().id);
   expect(view.getByLabelText("Search product SKU or name")).toHaveValue("");
 });
 
-it("searches after a short debounce and resets when the search input is cleared", async () => {
+it("applies supplier search and clearing on explicit submission", async () => {
   const { fetcher } = mount(async (resource, _offset, _options, search) => json({ items: search ? [row(resource, 99)] : rows(resource) }));
   const view = directory("suppliers");
   await view.findByText("Suppliers 1–20");
   const input = view.getByLabelText("Search supplier names");
   fireEvent.change(input, { target: { value: "Vendor" } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText('Search results for “Vendor”');
   expect(String(fetcher.mock.calls.at(-1)?.[0])).toContain("search=Vendor");
   fireEvent.change(input, { target: { value: "" } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await waitFor(() => expect(view.queryByText('Search results for “Vendor”')).not.toBeInTheDocument());
   expect(input).toHaveValue("");
   expect(view.getByRole("button", { name: "Refresh suppliers directory" })).toBeVisible();
-  expect(view.queryByRole("button", { name: "Search suppliers" })).not.toBeInTheDocument();
+  expect(view.getByRole("button", { name: "Search" })).toBeVisible();
 });
 
 it("preserves product search across pages/category/locale and resets it for a different tenant", async () => {
@@ -115,12 +121,14 @@ it("preserves product search across pages/category/locale and resets it for a di
   const view = directory("products");
   await view.findByText("Products 1–20");
   fireEvent.change(view.getByLabelText("Search product SKU or name"), { target: { value: "SKU_" } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText('Search results for “SKU_”');
   await view.findByText("Products 1–20");
   fireEvent.click(view.getByRole("button", { name: "Next products page" }));
   await view.findByText("Products 21–21");
   expect(String(fetcher.mock.calls.at(-1)?.[0])).toContain("search=SKU_");
   fireEvent.change(view.getByLabelText("Filter products by category"), { target: { value: categoryRow().id } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText("Products 1–20");
   expect(String(fetcher.mock.calls.at(-1)?.[0])).toContain("search=SKU_");
   fireEvent.click(screen.getByRole("button", { name: "TH" }));
@@ -141,8 +149,10 @@ it("cancels old product searches, hides denied results and uses product-specific
   const view = directory("products");
   await view.findByText("Products 1–20");
   fireEvent.change(view.getByLabelText("Search product SKU or name"), { target: { value: "old" } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await waitFor(() => expect(finish).toBeDefined());
   fireEvent.change(view.getByLabelText("Search product SKU or name"), { target: { value: "new" } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   expect(await view.findByRole("alert")).toHaveTextContent("Permission required");
   expect(view.queryByRole("table")).not.toBeInTheDocument();
   expect(fetcher.mock.calls.find(([url]) => String(url).includes("search=old"))?.[1]?.signal?.aborted).toBe(true);
@@ -165,6 +175,7 @@ it("filters products on the server using a category beyond the first choice page
   fireEvent.click(view.getByRole("button", { name: "Next category choices" }));
   await view.findByRole("option", { name: "Category 21" });
   fireEvent.change(view.getByLabelText("Filter products by category"), { target: { value: categoryRow(21).id } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText("Products saved 99");
   expect(view.getByText("Products 1–1")).toBeVisible();
   expect(fetcher.mock.calls.some(([url]) => String(url).includes(`category_id=${categoryRow(21).id}`) && String(url).includes("offset=0"))).toBe(true);
@@ -175,6 +186,7 @@ it("filters products on the server using a category beyond the first choice page
   await view.findByText("Products saved 99");
   expect(view.getByLabelText("Filter products by category")).toHaveValue(categoryRow(21).id);
   fireEvent.change(view.getByLabelText("Filter products by category"), { target: { value: "" } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText("Products 1–20");
 });
 
@@ -183,6 +195,7 @@ it("filters uncategorized products, preserves locale state and resets filter on 
   const view = directory("products");
   await view.findByText("Products 1–1");
   fireEvent.change(view.getByLabelText("Filter products by category"), { target: { value: "none" } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText("Products saved 99");
   fireEvent.click(screen.getByRole("button", { name: "TH" }));
   expect(screen.getByLabelText("กรองสินค้าตามหมวดหมู่")).toHaveValue("none");
@@ -196,6 +209,7 @@ it.each(["wrong-category", "missing-category", "lookahead"])("rejects a product 
   const view = directory("products");
   await view.findByRole("option", { name: "Category 1" });
   fireEvent.change(view.getByLabelText("Filter products by category"), { target: { value: categoryRow().id } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   expect(await view.findByRole("alert")).toHaveTextContent("Unable to load this data");
   expect(view.queryByRole("table")).not.toBeInTheDocument();
 });
@@ -207,6 +221,7 @@ it("conceals failed category choices without broadening the selected product fil
   const view = directory("products");
   await view.findByRole("option", { name: "Category 1" });
   fireEvent.change(view.getByLabelText("Filter products by category"), { target: { value: categoryRow().id } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText("Products 1–1");
   fail = true;
   fireEvent.click(view.getByRole("button", { name: "Refresh category choices" }));
@@ -235,9 +250,11 @@ it("cancels old product-filter requests and rejects non-null uncategorized resul
   const view = directory("products");
   await view.findByRole("option", { name: "Category 1" });
   fireEvent.change(view.getByLabelText("Filter products by category"), { target: { value: categoryRow().id } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await waitFor(() => expect(finish).toBeDefined());
   expect(view.queryByRole("table")).not.toBeInTheDocument();
   fireEvent.change(view.getByLabelText("Filter products by category"), { target: { value: "none" } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   expect(await view.findByRole("alert")).toHaveTextContent("Unable to load this data");
   expect(fetcher.mock.calls.find(([url]) => String(url).includes(`category_id=${categoryRow().id}`))?.[1]?.signal?.aborted).toBe(true);
   await act(async () => finish(json({ items: [{ ...row("products", 99), category_id: categoryRow().id }] })));
@@ -264,6 +281,7 @@ it("submits a supplier server search from the first page without filtering a cac
   const before = fetcher.mock.calls.length;
   fireEvent.change(view.getByLabelText("Search supplier names"), { target: { value: "  ไทย %_ & Vendor  " } });
   expect(fetcher.mock.calls).toHaveLength(before);
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText("Suppliers saved 99");
   expect(view.getByText("Suppliers 1–1")).toBeVisible();
   const request = fetcher.mock.calls.at(-1);
@@ -279,6 +297,7 @@ it("keeps search across pages and refresh, and clears it explicitly", async () =
   const view = directory("suppliers");
   await view.findByText("Suppliers 1–20");
   fireEvent.change(view.getByLabelText("Search supplier names"), { target: { value: "Vendor" } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText('Search results for “Vendor”');
   await view.findByText("Suppliers 1–20");
   fireEvent.click(view.getByRole("button", { name: "Next suppliers page" }));
@@ -288,6 +307,7 @@ it("keeps search across pages and refresh, and clears it explicitly", async () =
   await view.findByText("Suppliers 1–20");
   expect(String(fetcher.mock.calls.at(-1)?.[0])).toContain("search=Vendor");
   fireEvent.change(view.getByLabelText("Search supplier names"), { target: { value: "" } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await waitFor(() => expect(view.queryByText('Search results for “Vendor”')).not.toBeInTheDocument());
   expect(view.getByLabelText("Search supplier names")).toHaveValue("");
   await view.findByText("Suppliers 1–20");
@@ -304,9 +324,11 @@ it("cancels an old supplier search and conceals its cached rows on denial", asyn
   const view = directory("suppliers");
   await view.findByText("Suppliers 1–20");
   fireEvent.change(view.getByLabelText("Search supplier names"), { target: { value: "old" } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await waitFor(() => expect(finish).toBeDefined());
   expect(view.queryByRole("table")).not.toBeInTheDocument();
   fireEvent.change(view.getByLabelText("Search supplier names"), { target: { value: "new" } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   expect(await view.findByRole("alert")).toHaveTextContent("Permission required");
   const old = fetcher.mock.calls.find(([url]) => String(url).includes("search=old"));
   expect(old?.[1]?.signal?.aborted).toBe(true);
@@ -324,6 +346,7 @@ it("rejects overlong supplier searches before a network request", async () => {
   await view.findByText("Suppliers 1–20");
   const before = fetcher.mock.calls.length;
   fireEvent.change(view.getByLabelText("Search supplier names"), { target: { value: "ก".repeat(201) } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   expect(await view.findByRole("alert")).toHaveTextContent("Use at most 200 characters for supplier search.");
   expect(fetcher.mock.calls).toHaveLength(before);
 });
@@ -333,6 +356,7 @@ it("preserves supplier search while switching locale and clears it on tenant cha
   const view = directory("suppliers");
   await view.findByText("Suppliers 1–1");
   fireEvent.change(view.getByLabelText("Search supplier names"), { target: { value: "ไทย" } });
+  fireEvent.submit(view.getByRole("searchbox").closest("form")!);
   await view.findByText('Search results for “ไทย”');
   fireEvent.click(screen.getByRole("button", { name: "TH" }));
   const thai = within(screen.getByRole("region", { name: "รายการผู้จำหน่าย" }));

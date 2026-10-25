@@ -172,7 +172,7 @@ export function ApprovalPolicies({ canManage }: { canManage: boolean }) {
       {policies.isSuccess && <Pagination label={tr("Policy pages")} offset={offset} next={policies.data.next_offset} onChange={(value) => { setSelection(null); setOffset(value); }} busy={busy || policies.isFetching} />}
     </section>
     {canManage ? <>
-      <ActionDialog title="Create approval policy" triggerLabel="Create approval policy" size="large"><PolicyForm onSaved={onSaved} onCancel={() => undefined} onBusy={setBusy} /></ActionDialog>
+      <ActionDialog placement="page" title="Create approval policy" triggerLabel="Create approval policy" size="large"><PolicyForm onSaved={onSaved} onCancel={() => undefined} onBusy={setBusy} /></ActionDialog>
       {selection && <ActionDialog key={`${selection.policy.id}:${selection.policy.version}:${selection.action}`} title={selection.action === "edit" ? "Edit policy" : "Policy status confirmation"} size={selection.action === "edit" ? "large" : "small"} open={editing} onOpenChange={setEditing}>
         {selection.action === "edit" ? <PolicyForm policy={selection.policy} onSaved={onSaved} onCancel={() => setEditing(false)} onBusy={setBusy} /> : <PolicyStateForm selection={selection} onSaved={onSaved} onCancel={() => setEditing(false)} onBusy={setBusy} />}
       </ActionDialog>}

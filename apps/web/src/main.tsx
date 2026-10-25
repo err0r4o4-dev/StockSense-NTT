@@ -9,6 +9,7 @@ import "../../../packages/design-tokens/tokens.css";
 import "./styles.css";
 import "./shell-theme.css";
 import "./operational-ux.css";
+import "./workspace-standards.css";
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 20_000 } } });
 function App() { return <SessionGate><Shell><OperationalRoutes /></Shell></SessionGate>; }

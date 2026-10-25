@@ -1,3 +1,4 @@
+import { PackageCheck } from "lucide-react";
 import { ActionDialog, DialogSubmit, useActionDialog, useDialogForm } from "../ui/action-dialog";
 import { Select } from "../ui/select";
 import { useI18n } from "../i18n/provider";
@@ -36,7 +37,7 @@ const defaults = () => ({ id: "", items: [{ product_id: "", quantity_milli: "0",
 
 export function GoodsReceiptForm({ noun, selectDocument = false }: { noun: Noun; selectDocument?: boolean }) {
   const { organizationId } = useOrganization();
-  return <ActionDialog triggerIcon={false} key={`${organizationId}:${noun}`} title={noun === "transfers" ? "Receive transfer" : "Receive order"} triggerLabel={noun === "transfers" ? "Receive transfer" : "Receive order"} size="large"><ReceiptAccess organizationId={organizationId} noun={noun} selectDocument={selectDocument} /></ActionDialog>;
+  return <ActionDialog placement="page" icon={PackageCheck} variant="primary" key={`${organizationId}:${noun}`} title={noun === "transfers" ? "Receive transfer" : "Receive order"} triggerLabel={noun === "transfers" ? "Receive transfer" : "Receive order"} size="large"><ReceiptAccess organizationId={organizationId} noun={noun} selectDocument={selectDocument} /></ActionDialog>;
 }
 
 function ReceiptAccess({ organizationId, noun, selectDocument }: { organizationId: string; noun: Noun; selectDocument: boolean }) {

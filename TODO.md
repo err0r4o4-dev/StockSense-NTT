@@ -6,7 +6,14 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 
 ## Open delivery work
 
+### Workspace layout and action standards
+- [x] Add shared page-action placement and semantic buttons; preserve mounted drafts, current permissions and uncertain-request recovery.
+- [x] Apply consistent page actions across all task routes, compact supported search/filter tools and remove repeated catalog lookup through selected-record details.
+- [/] Verify affected/full web tests, EN/TH desktop/mobile browser coverage, build/lint/typecheck, bundle/contracts and independent review; record scope and skipped integrations in `docs/ux/workspace-standards.md`.
+
 ### System-wide live data
+- [x] Audit every navigation route and its action dialogs in EN/TH desktop/mobile; verify revision-driven reads, populated states and absence of routine refresh controls while preserving explicit recovery. Chromium route matrix: 128/128 (32 routes × EN/TH × 1440/390), with no routine refresh controls, no unexpected writes or page errors. Evidence: `.local/realtime-all-routes-final.log` and `apps/web/e2e/realtime-routes.spec.ts`.
+- [x] Remove remaining routine category, dispatch, purchase-order and import-reference refresh controls, including before organization selection. RED→GREEN provider/browser regressions verify the actual controls and automatic category updates. Web 1,400/1,400; focused 148/148; Chromium 8/8; typecheck/lint/build pass. Explicit error/permission/conflict recovery remains available. Evidence: `docs/workflows/realtime.md` and `.local/realtime-controls-*`.
 - [x] Add transactional audience revisions, authenticated SSE and explicit JSON fallback for buffered Lambda delivery. Disposable PostgreSQL application suite: 107 passed, one opt-in worker skip; commit/rollback/replay and tenant/branch/scope regressions pass.
 - [x] Connect workspace server reads to batched updates, reconnect/resume, stable paging and protected drafts/attempts; reduce routine refresh controls. Native dialog state survives temporary scope concealment through a suspended boundary.
 - [x] Verify web tests 1,399/1,399, lint/typecheck/build, five EN/TH desktop/mobile Chromium fixtures, contract drift, bundle 3/3, Go vet/build, available Go package regressions and independent review. Latest auth/e2e executables remain blocked by Windows Application Control; worker, race and deployed signed-session acceptance remain open. Evidence/limits: `docs/workflows/realtime.md`. No deployment or operational migration.
@@ -30,7 +37,7 @@ Statuses: [ ] pending; [/] in progress; [x] verified within the stated scope; [?
 - [x] Download, extract, profile and validate real M5: official archive and member hashes/CRC, 59,181,090 observations, 3,049 SKUs, 10 stores, 14,800 bounded CSVs and no inferred dates. Output: `.local/datasets/m5/prepared-v1/`.
 - [x] Validate all M5 generated files with the actual web CSV parser using a disk-backed source-ID index; 14,800/14,800 files and 59,181,090/59,181,090 observations pass. Evidence: `.local/datasets/m5/parser-validation.json`.
 - [x] Download/extract and profile all Favorita training rows: 125,497,040 rows, 4,036 observed products, 54 source stores; archive/member hashes, full source-ID/daily-key checks and 7,795 separated returns PASS. Prepare explicit store-1 subset: 18,259 observations, 18 products, five actual-parser-validated CSVs. Evidence `.local/datasets/favorita/preparation-provenance-v1.json`.
-- [?] Export all Favorita observations in one adapter run: measured 100,000-row pilot projects 44.4 GB working space with 20% margin, versus 38.4 GB available. Resume after sufficient disk space or a separately validated store-partitioned export; raw download, complete profile and partial demo/evaluation already succeeded.
+- [/] Export all Favorita observations with the existing adapter and disk-backed validation; the disk blocker is resolved (196.7 GB free). Reconcile all 125,497,040 input rows, preserve returns/promotion lineage, and validate bounded files with the actual web parser; no operational import.
 - [x] Measure actual worker LightGBM versus seasonal-naive on three complete M5 series with a separate seven-day chronological holdout. Results: `.local/datasets/m5/evaluation-v1/report.json`.
 - [x] Measure actual worker on three eligible real Favorita subset series, with 279/138/54 training days and separate seven-day holdouts; selected models LightGBM/seasonal-naive/seasonal-naive. Evidence `.local/datasets/favorita/evaluation-subset-v1/report.json`. UCI LightGBM remains SKIP due insufficient contiguous history; no dates filled or shifted.
 

@@ -93,7 +93,7 @@ export function useCategoryManagement(organizationId: string, canWrite: boolean,
   };
 }
 
-export function CategoryManagementForms({ management, readable = true }: { management: ReturnType<typeof useCategoryManagement>; readable?: boolean }) {
+export function CategoryManagementForms({ management, readable = true, placement = "inline" }: { management: ReturnType<typeof useCategoryManagement>; readable?: boolean; placement?: "inline" | "page" }) {
   const { selected, confirmed, working, canWrite, access, attempt, uncertain, error } = management;
   const feedback = <>
     {working && <p role="status"><Text value="Saving category…" /></p>}
@@ -104,7 +104,7 @@ export function CategoryManagementForms({ management, readable = true }: { manag
   if (!readable) return null;
   return <>
     {confirmed && <p className="success" role="status"><Text value="Saved. The server returned the persisted metadata." /></p>}
-    {canWrite && <ActionDialog title="Add category" triggerLabel="Add category" initialOpen={management.attempt?.operation === "create"}><CategoryManagementForm management={management} operation="create" />{!selected && feedback}</ActionDialog>}
+    {canWrite && <ActionDialog placement={placement} title="Add category" triggerLabel="Add category" initialOpen={management.attempt?.operation === "create"}><CategoryManagementForm management={management} operation="create" />{!selected && feedback}</ActionDialog>}
     {canWrite && selected && <ActionDialog title="Save category name" triggerIcon={false} triggerLabel={uncertain ? "Retry same category rename" : undefined} initialOpen onOpenChange={(open) => { if (!open && !management.attempt) management.clearSelection(); }}><CategoryManagementForm management={management} operation="rename" />{feedback}</ActionDialog>}
     {!canWrite && !access.allowed && feedback}
   </>;

@@ -1,0 +1,44 @@
+/* Shared workspace rhythm: heading, task tools, records, selected details. */
+.app-shell .page-title-with-actions { align-items: flex-start; }
+.app-shell .page-title-copy { flex: 1 1 32rem; }
+.app-shell .page-actions { align-items: center; display: flex; flex: 0 1 auto; flex-wrap: wrap; gap: 10px; justify-content: flex-end; max-width: 100%; }
+.app-shell .page-actions:empty { display: none; }
+.app-shell .page-actions .task-create-trigger { min-height: 44px; overflow-wrap: anywhere; text-align: center; white-space: normal; }
+.app-shell .page > .panel, .app-shell .page > .selected-record { margin-bottom: 24px; }
+.app-shell .collection-tools { align-items: start; background: #f4f9f6; border-radius: 10px; display: grid; gap: 16px; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); padding: 16px; }
+.app-shell .collection-tools > * { min-width: 0; }
+.app-shell .collection-tools label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+.app-shell .collection-tools .catalog-category-filter { margin: 0; }
+.app-shell .collection-tools .collection-submit { grid-column: 1 / -1; margin: 0; }
+.app-shell .collection-tools .collection-help, .app-shell .collection-tools > [role="alert"] { grid-column: 1 / -1; margin: 0; }
+.app-shell .collection-tools .pagination-bar { gap: 6px; justify-content: flex-start; margin-top: 12px; }
+.app-shell .collection-tools .pagination-bar button { font-size: 12px; padding-inline: 10px; }
+.app-shell .collection-tools .field-help { font-size: 12px; }
+.app-shell .selected-record { min-width: 0; scroll-margin-top: 110px; }
+.app-shell .selected-record:focus { outline: 2px solid var(--ss-primary-deep); outline-offset: 4px; border-radius: 14px; }
+.app-shell .catalog-directory button[aria-pressed="true"] { background: var(--ss-selection, #e2f5ee); border-color: var(--ss-primary-deep); }
+.app-shell .selected-record .metadata-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.app-shell .selected-record .product-maintenance { grid-column: 1 / -1; }
+.app-shell .selected-record .panel { margin-bottom: 0; }
+.app-shell .page :is(.form-panel, .filter-form, .reference-select-group, .metadata-layout, .action-grid) { min-width: 0; }
+.app-shell .page :is(input, select, textarea) { max-width: 100%; }
+.app-shell .page :is(.resource-id, dd, h1, h2, h3) { overflow-wrap: anywhere; }
+.app-shell .page .pagination-bar { row-gap: 10px; }
+.app-shell .inventory-filter-form { background: #f4f9f6; border-radius: 10px; padding: 16px; }
+.app-shell .workspace-filter-form { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; }
+.app-shell .workspace-filter-form > h2 { grid-column: 1 / -1; margin: 0; }
+.app-shell .workspace-filter-form > button { grid-column: 1 / -1; justify-self: start; }
+@media (max-width: 900px) {
+  .app-shell .collection-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-shell .collection-tools .collection-search { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .app-shell .page-title-with-actions { align-items: stretch; flex-direction: column; gap: 16px; }
+  .app-shell .page-title-copy { flex-basis: auto; }
+  .app-shell .page-actions { justify-content: stretch; width: 100%; }
+  .app-shell .page-actions .task-create-trigger { flex: 1 1 100%; width: 100%; }
+  .app-shell .collection-tools, .app-shell .selected-record .metadata-details { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .workspace-filter-form { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .collection-tools { padding: 12px; }
+  .app-shell .collection-submit > button { flex: 1 1 100px; }
+}

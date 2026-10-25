@@ -12,7 +12,8 @@ import { readCurrentAccess } from "./access";
 
 type State = ConnectionState | "offline" | "paused";
 type LiveContext = { state: State; pending: boolean; blocked: boolean; protected: boolean; checkedAt: number; apply: () => void; reconnect: () => void };
-const Context = createContext<LiveContext | null>(null);
+// Undefined means a standalone feature; null is a workspace awaiting organization selection.
+const Context = createContext<LiveContext | null | undefined>(undefined);
 const identity = z.object({ subject: z.string().trim().min(1), memberships: z.array(z.object({
   organization_id: z.string().uuid(), role: z.enum(["organization_admin", "purchasing_manager", "branch_manager", "inventory_operator", "viewer"]), branch_ids: z.array(z.string().uuid()).max(500),
 }).passthrough()).max(500) }).passthrough();
@@ -179,5 +180,5 @@ export function LiveDataStatus() {
 /** Existing feature-only consumers retain their recovery control outside a live workspace. */
 export function LiveRefresh(props: ButtonHTMLAttributes<HTMLButtonElement>) {
   const live = useContext(Context);
-  return live ? null : <button type="button" {...props} />;
+  return live !== undefined ? null : <button type="button" {...props} />;
 }

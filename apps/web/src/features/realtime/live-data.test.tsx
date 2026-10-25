@@ -112,6 +112,12 @@ it("aborts the previous source when the organization changes", async () => {
   expect(state.connections[1].aborted).toBe(false);
 });
 
+it("suppresses routine refresh controls in a workspace before an organization is selected", async () => {
+  const state = mount(); await screen.findByText("original");
+  state.view.rerender(state.tree(""));
+  expect(screen.queryByRole("button", { name: "Refresh data" })).not.toBeInTheDocument();
+});
+
 it("treats client-side pagination as an older page and leaves it stable", async () => {
   const state = mount(); await screen.findByText("original"); state.emit("a"); await screen.findByText("Live updates");
   const pages = document.createElement("nav"); pages.dataset.livePage = "2"; document.body.append(pages);

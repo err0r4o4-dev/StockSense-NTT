@@ -1,6 +1,6 @@
 import { LiveRefresh } from "../realtime/live-data";
 import { Select } from "../../ui/select";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { useOrganization } from "../../app";
@@ -10,7 +10,7 @@ import { PaginationBar, SectionHeader } from "../../ui/operational-primitives";
 import { useI18n } from "../../i18n/provider";
 import { Text } from "../../i18n/text";
 import { ApiError, apiRequest } from "../../lib/api";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, Search, RotateCcw } from "lucide-react";
 import { CatalogCategoryFilter } from "./catalog-category-filter";
 import { CatalogLifecycleAction } from "./catalog-lifecycle-recovery";
 import "./catalog-directory.css";
@@ -29,12 +29,12 @@ const labels = {
   suppliers: { title: "Suppliers directory", loading: "Loading suppliers directory…", empty: "No suppliers on this page.", range: "Suppliers {p0}–{p1}", previous: "Previous suppliers page", next: "Next suppliers page", refresh: "Refresh suppliers directory", retry: "Retry suppliers directory", scroll: "Scroll suppliers directory" },
 };
 
-export function CatalogDirectory({ resource }: { resource: Resource }) {
+export function CatalogDirectory({ resource, onSelect, selectedID }: { resource: Resource; onSelect?: (id: string) => void; selectedID?: string }) {
   const { organizationId } = useOrganization();
-  return <Directory key={`${organizationId}:${resource}`} organizationId={organizationId} resource={resource} />;
+  return <Directory key={`${organizationId}:${resource}`} organizationId={organizationId} resource={resource} onSelect={onSelect} selectedID={selectedID} />;
 }
 
-function Directory({ organizationId, resource }: { organizationId: string; resource: Resource }) {
+function Directory({ organizationId, resource, onSelect, selectedID }: { organizationId: string; resource: Resource; onSelect?: (id: string) => void; selectedID?: string }) {
   const { t: tr, locale } = useI18n();
   const client = useQueryClient();
   const [offset, setOffset] = useState(0);
@@ -42,6 +42,8 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState<CatalogStatus>("active");
   const [draftSearch, setDraftSearch] = useState("");
+  const [draftCategory, setDraftCategory] = useState("");
+  const [draftStatus, setDraftStatus] = useState<CatalogStatus>("active");
   const [searchError, setSearchError] = useState(false);
   const searchID = useId();
   const label = labels[resource];
@@ -68,16 +70,12 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
   const items = query.data?.items.slice(0, pageSize) ?? [];
   const more = query.data?.items.length === pageSize + 1 && offset < maximumOffset;
   const denied = query.error instanceof ApiError && (query.error.status === 401 || query.error.status === 403);
-  const applySearch = useCallback(() => {
+  const applySearch = () => {
     // Product search preserves the existing server pattern, including spaces.
     const term = resource === "suppliers" ? draftSearch.trim() : draftSearch;
     if (resource === "suppliers" && Array.from(term).length > 200) { setSearchError(true); return; }
-    setSearchError(false); setSearch(term); setOffset(0);
-  }, [draftSearch, resource]);
-  useEffect(() => {
-    const timer = window.setTimeout(applySearch, 350);
-    return () => window.clearTimeout(timer);
-  }, [applySearch]);
+    setSearchError(false); setSearch(term); setCategory(draftCategory); setStatus(draftStatus); setOffset(0);
+  };
   const refresh = () => {
     setOffset(0);
     void client.invalidateQueries({ queryKey: [resource, organizationId, "directory", 0, search, category, status], exact: true, refetchType: "all" });
@@ -88,15 +86,22 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
       <RefreshCw size={16} aria-hidden="true" />{tr(label.refresh)}
     </LiveRefresh>} />
     {!organizationId ? <p><Text value="Select an organization to browse the catalog directory." /></p> : <>
-      <label htmlFor={`${searchID}-status`}>{tr("Catalog status")}</label>
-      <Select id={`${searchID}-status`} className="input" value={status} onChange={(event) => { setStatus(event.target.value as CatalogStatus); setOffset(0); }}>
-        <option value="active">{tr("Active records")}</option><option value="archived">{tr("Archived records")}</option><option value="all">{tr("All records")}</option>
-      </Select>
-      {resource === "products" && <CatalogCategoryFilter organizationId={organizationId} value={category} onChange={(value) => { setCategory(value); setOffset(0); }} />}
-      <form data-navigation-safe className="catalog-directory-search" noValidate onSubmit={(event) => { event.preventDefault(); applySearch(); }}>
+      <form data-navigation-safe className="catalog-directory-search collection-tools" noValidate onSubmit={(event) => { event.preventDefault(); applySearch(); }}>
+        <div className="collection-search">
         <label htmlFor={searchID}>{tr(resource === "products" ? "Search product SKU or name" : "Search supplier names")}</label>
         <input id={searchID} className="input" type="search" value={draftSearch} aria-invalid={searchError} aria-describedby={`${searchID}-help${searchError ? ` ${searchID}-error` : ""}`} onChange={(event) => { setDraftSearch(event.target.value); setSearchError(false); }} />
-        <p id={`${searchID}-help`} className="field-help">{tr("Search automatically as you type. Clear the field to show all records.")}</p>
+        </div>
+        <div className="collection-status"><label htmlFor={`${searchID}-status`}>{tr("Catalog status")}</label>
+          <Select id={`${searchID}-status`} className="input" value={draftStatus} onChange={(event) => setDraftStatus(event.target.value as CatalogStatus)}>
+            <option value="active">{tr("Active records")}</option><option value="archived">{tr("Archived records")}</option><option value="all">{tr("All records")}</option>
+          </Select>
+        </div>
+        {resource === "products" && <CatalogCategoryFilter organizationId={organizationId} value={draftCategory} onChange={setDraftCategory} />}
+        <div className="form-actions collection-submit">
+          <button type="submit" className="secondary-button"><Search size={16} aria-hidden="true" />{tr("Search")}</button>
+          <button type="button" className="secondary-button" disabled={!draftSearch && !search && !draftCategory && !category && draftStatus === "active" && status === "active"} onClick={() => { setDraftSearch(""); setSearch(""); setDraftCategory(""); setCategory(""); setDraftStatus("active"); setStatus("active"); setSearchError(false); setOffset(0); }}><RotateCcw size={16} aria-hidden="true" />{tr("Clear filters")}</button>
+        </div>
+        <p id={`${searchID}-help`} className="field-help collection-help">{tr("Press Enter or Search to apply all filters.")}</p>
         {searchError && <p id={`${searchID}-error`} role="alert"><Text value="Use at most 200 characters for supplier search." /></p>}
       </form>
       {search && <p aria-live="polite">{tr("Search results for “{p0}”", { p0: search })}</p>}
@@ -106,12 +111,14 @@ function Directory({ organizationId, resource }: { organizationId: string; resou
             {items.length === 0 ? <p>{search ? tr(resource === "products" ? "No products match this server search." : "No suppliers match this server search.") : tr(label.empty)}</p> : <>
               <p aria-live="polite">{tr(label.range, { p0: formatNumber(offset + 1, locale), p1: formatNumber(offset + items.length, locale) })}</p>
               <div className="table-wrap" role="region" tabIndex={0} aria-label={tr(label.scroll)}>
-                <table aria-label={tr(label.title)}><thead><tr>{[...headings, "Catalog status", "Lifecycle"].map((heading) => <th scope="col" key={heading}>{tr(heading)}</th>)}</tr></thead>
+                <table aria-label={tr(label.title)}><thead><tr>{[...headings, "Catalog status", ...(onSelect ? ["Details"] : []), "Lifecycle"].map((heading) => <th scope="col" key={heading}>{tr(heading)}</th>)}</tr></thead>
                   <tbody>{items.map((item) => <tr key={item.id}>
                     {"sku" in item && <td>{item.sku}</td>}<td>{item.name}</td>
                     {"unit" in item && <td>{item.unit}</td>}
                     {"safety_stock_milli" in item && <td className="numeric-cell">{formatQuantity(item.safety_stock_milli, locale)}</td>}
-                    {"lead_time_days" in item && <td className="numeric-cell">{formatNumber(item.lead_time_days, locale)}</td>}<td><StatusBadge value={item.archived_at ? "archived" : "active"} /></td><CatalogLifecycleAction organizationId={organizationId} resource={resource} id={item.id} archived={Boolean(item.archived_at)} version={item.lifecycle_version} readReady={() => {
+                    {"lead_time_days" in item && <td className="numeric-cell">{formatNumber(item.lead_time_days, locale)}</td>}<td><StatusBadge value={item.archived_at ? "archived" : "active"} /></td>
+                    {onSelect && <td><button type="button" className="secondary-button" aria-label={tr("View details for {p0}", { p0: item.name })} aria-pressed={selectedID === item.id} onClick={() => onSelect(item.id)}>{tr("View details")}</button></td>}
+                    <CatalogLifecycleAction organizationId={organizationId} resource={resource} id={item.id} archived={Boolean(item.archived_at)} version={item.lifecycle_version} readReady={() => {
                       const state = client.getQueryState([resource, organizationId, "directory", offset, search, category, status]);
                       if (state?.status !== "success" || state.fetchStatus !== "idle") return false;
                       try {

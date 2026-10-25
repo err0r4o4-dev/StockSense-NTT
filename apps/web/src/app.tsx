@@ -1,6 +1,7 @@
 import { RecordTable } from "./ui/record-table";
 import { Select } from "./ui/select";
 import { ActionDialog, DialogSubmit, useActionDialog, useDialogForm } from "./ui/action-dialog";
+import { PageActionProvider, PageActionSlot } from "./ui/page-actions";
 import { useNavigationDrawer } from "./use-navigation-drawer";
 import { NavigationGuard, useUnsavedChanges } from "./navigation-guard";
 import { formatNumber } from "./i18n/core";
@@ -246,12 +247,12 @@ export function Dashboard() {
 export function Page({ title, description, actions, children }: { title: string; description?: string; actions?: ReactNode; children: ReactNode }) {
   const { t: tr } = useI18n();
   const heading = <><h1 tabIndex={-1}>{tr(title)}</h1>{description && <p>{tr(description)}</p>}</>;
-  return <section className="page">
-    <div className={actions ? "page-title page-title-with-actions" : "page-title"}>
-      {actions ? <><div className="page-title-copy">{heading}</div><div className="page-actions">{actions}</div></> : heading}
+  return <PageActionProvider><section className="page">
+    <div className="page-title page-title-with-actions">
+      <div className="page-title-copy">{heading}</div><PageActionSlot>{actions}</PageActionSlot>
     </div>
     {children}
-  </section>;
+  </section></PageActionProvider>;
 }
 
 function OrganizationCatalog() {

@@ -55,9 +55,14 @@ it("opens submenu tasks with keyboard and retains active selection after switchi
 it("does not expose create shortcuts that are already available as list page actions", async () => {
   mount("/dashboard");
 
-  for (const createLabel of ["Create purchase order", "Create transfer", "Create replenishment"] as const) {
+  for (const createLabel of ["Create purchase order", "Create transfer", "Create replenishment", "Import sales data"] as const) {
     expect(screen.queryByRole("link", { name: createLabel })).not.toBeInTheDocument();
   }
+});
+
+it("opens sales import history from the sales area entry after hiding the import shortcut", async () => {
+  mount("/sales");
+  expect(await screen.findByRole("heading", { level: 1, name: "Sales import history" })).toBeVisible();
 });
 
 it.each([

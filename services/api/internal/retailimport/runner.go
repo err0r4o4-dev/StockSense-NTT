@@ -88,6 +88,8 @@ func connectRuntime(ctx context.Context, raw string) (*pgx.Conn, error) {
 	}
 	var user string
 	var bypass bool
+	var version int
+	var dirty bool
 	if err = conn.QueryRow(ctx, "SELECT current_user,rolbypassrls FROM pg_roles WHERE rolname=current_user").Scan(&user, &bypass); err != nil {
 		conn.Close(ctx)
 		return nil, err
@@ -96,12 +98,9 @@ func connectRuntime(ctx context.Context, raw string) (*pgx.Conn, error) {
 		conn.Close(ctx)
 		return nil, fmt.Errorf("restricted runtime role required")
 	}
-	var compatible bool
-	if err = conn.QueryRow(ctx, `SELECT to_regclass('public.import_jobs') IS NOT NULL
-		AND to_regclass('public.realtime_audience_revisions') IS NOT NULL
-		AND to_regclass('public.stock_alerts') IS NOT NULL`).Scan(&compatible); err != nil || !compatible {
+	if err = conn.QueryRow(ctx, "SELECT version,dirty FROM schema_migrations").Scan(&version, &dirty); err != nil || version != 19 || dirty {
 		conn.Close(ctx)
-		return nil, fmt.Errorf("runtime schema is not compatible with migration 19: %w", err)
+		return nil, fmt.Errorf("schema must be version 19 and clean: %d/%v: %w", version, dirty, err)
 	}
 	return conn, nil
 }

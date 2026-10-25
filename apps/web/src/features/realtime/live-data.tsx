@@ -168,12 +168,13 @@ export function LiveDataStatus() {
   const live = useContext(Context); const { t, locale } = useI18n(); if (!live) return null;
   const labels: Record<State, string> = { connecting: "Connecting updates…", live: "Live updates", polling: "Updates every 5 seconds", reconnecting: "Reconnecting updates…", denied: "Update access unavailable", offline: "Offline · showing previously loaded data", paused: "Updates paused" };
   const connected = live.state === "live" || live.state === "polling";
+  const reconnecting = live.state === "reconnecting";
   const Icon = connected ? Radio : WifiOff;
   return <div className="live-data-status" data-state={live.state}>
     <span className="live-connection" role="status"><Icon size={15} aria-hidden="true" /><span>{t(labels[live.state])}</span></span>
-    {live.checkedAt > 0 && <time className="live-last-check" dateTime={new Date(live.checkedAt).toISOString()}>{t("Checked at {p0}", { p0: new Intl.DateTimeFormat(locale === "th" ? "th-TH" : "en-US", { hour: "2-digit", minute: "2-digit" }).format(live.checkedAt) })}</time>}
-    {live.pending && <><span role="status">{t("New data available")}</span><button type="button" className="secondary-button" disabled={live.protected || live.blocked} onClick={live.apply}>{t("Update data")}</button>{live.protected && <small>{t("Updates will apply after your current task is finished.")}</small>}</>}
-    {(live.state === "denied" || live.state === "reconnecting") && <button type="button" className="secondary-button" onClick={live.reconnect}>{t("Reconnect updates")}</button>}
+    {live.checkedAt > 0 && !reconnecting && <time className="live-last-check" dateTime={new Date(live.checkedAt).toISOString()}>{t("Checked at {p0}", { p0: new Intl.DateTimeFormat(locale === "th" ? "th-TH" : "en-US", { hour: "2-digit", minute: "2-digit" }).format(live.checkedAt) })}</time>}
+    {live.pending && !reconnecting && <><span role="status">{t("New data available")}</span><button type="button" className="secondary-button" disabled={live.protected || live.blocked} onClick={live.apply}>{t("Update data")}</button>{live.protected && <small>{t("Updates will apply after your current task is finished.")}</small>}</>}
+    {(live.state === "denied" || reconnecting) && <button type="button" className="secondary-button" onClick={live.reconnect}>{t("Reconnect updates")}</button>}
   </div>;
 }
 

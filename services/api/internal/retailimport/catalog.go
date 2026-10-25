@@ -55,15 +55,18 @@ func ProvisionSource(ctx context.Context, conn *pgx.Conn, actor, source, name, c
 		return Target{}, nil, nil, err
 	}
 	defer tx.Rollback(context.Background())
+	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1::text,0))", name+"|"+currency); err != nil {
+		return Target{}, nil, nil, err
+	}
 	var org string
-	err = tx.QueryRow(ctx, "SELECT id FROM organizations WHERE name=$1 AND currency=$2 ORDER BY id LIMIT 1 FOR UPDATE", name, currency).Scan(&org)
+	err = tx.QueryRow(ctx, "SELECT id FROM organizations WHERE name=$1 AND currency=$2 ORDER BY id LIMIT 1", name, currency).Scan(&org)
 	if err == pgx.ErrNoRows {
 		err = tx.QueryRow(ctx, "INSERT INTO organizations(name,currency) VALUES($1,$2) RETURNING id", name, currency).Scan(&org)
 	}
 	if err != nil {
 		return Target{}, nil, nil, err
 	}
-	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0)),set_config('app.organization_id',$1,true)", org); err != nil {
+	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1::text,0)),set_config('app.organization_id',$1::text,true)", org); err != nil {
 		return Target{}, nil, nil, err
 	}
 	if _, err = tx.Exec(ctx, "INSERT INTO users(subject) VALUES($1) ON CONFLICT DO NOTHING", actor); err != nil {
